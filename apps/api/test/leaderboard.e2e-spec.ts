@@ -354,6 +354,24 @@ describe('Leaderboard and live events (e2e)', () => {
       expect((await stream.next()).type).toBe('leaderboard');
     });
 
+    it('pushes the bracket when a start time changes', async () => {
+      const { id, match1 } = await running();
+      const stream = await open(id);
+      await stream.next(); // sync
+      await as(admin)
+        .put(`/matches/${match1.id}/schedule`)
+        .send({ scheduledAt: '2099-12-05T14:00:00Z' })
+        .expect(200);
+      const version = String(
+        (await prisma.scoreAuditLog.findFirstOrThrow()).id,
+      );
+      expect(await stream.next()).toEqual({
+        type: 'bracket',
+        id: version,
+        data: { version },
+      });
+    });
+
     it('only sends the changes of its own tournament', async () => {
       const winter = await running();
       const spring = await running('Spring Cup');
