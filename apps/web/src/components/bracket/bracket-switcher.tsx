@@ -22,9 +22,12 @@ export function BracketSwitcher({
   onOpen,
   busy,
   renderPrediction,
+  timeZone,
   children,
 }: {
   bracket: Bracket;
+  // The tournament's: start times are shown in it
+  timeZone: string;
   onOpen?: (match: BracketMatch, button: HTMLButtonElement) => void;
   busy?: boolean;
   // The visitor's prediction on a match, shown in both views
@@ -57,6 +60,7 @@ export function BracketSwitcher({
         onOpen={onOpen}
         busy={busy}
         renderPrediction={renderPrediction}
+        timeZone={timeZone}
       />
     </>
   );

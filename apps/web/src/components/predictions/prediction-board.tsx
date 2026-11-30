@@ -34,7 +34,7 @@ export function PredictionBoard({
   tournament,
   bracket: initial,
 }: {
-  tournament: Pick<Tournament, "id" | "slug">;
+  tournament: Pick<Tournament, "id" | "slug" | "timezone">;
   // From the page, which is cached: read again as soon as possible
   bracket: Bracket;
 }) {
@@ -122,9 +122,28 @@ export function PredictionBoard({
     }, [read, announce]),
   );
 
+  // No event comes when a match starts: read the bracket again then, so
+  // the match shows locked. The server decides; if it still says open
+  // (clocks differ a little), ask again a few seconds later.
+  const shown = fresh ?? initial;
+  useEffect(() => {
+    const now = Date.now();
+    const starts = shown.rounds
+      .flatMap((r) => r.matches)
+      .filter((m) => m.predictionLock === null && m.scheduledAt)
+      .map((m) => Date.parse(m.scheduledAt!) - now);
+    if (!starts.length) return;
+    const next = Math.min(...starts);
+    const timer = setTimeout(
+      () => read().catch(() => {}),
+      next > 0 ? next + 1000 : 5000,
+    );
+    return () => clearTimeout(timer);
+  }, [shown, read]);
+
   // Never the predictions of the user signed in before
   const current = mine && mine.userId === userId ? mine : null;
-  const bracket = fresh ?? initial;
+  const bracket = shown;
   const champion = championOf(bracket);
 
   return (
@@ -182,11 +201,13 @@ export function PredictionBoard({
       )}
       <BracketSwitcher
         bracket={bracket}
+        timeZone={tournament.timezone}
         renderPrediction={
           current
             ? (match) => (
                 <MatchPrediction
                   match={match}
+                  timeZone={tournament.timezone}
                   prediction={current.predictions.get(match.id)}
                   onSaved={(saved) => {
                     setMine(

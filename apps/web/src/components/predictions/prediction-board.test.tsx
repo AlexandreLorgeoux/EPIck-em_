@@ -9,6 +9,7 @@ import {
   describe,
   expect,
   it,
+  jest,
 } from "@jest/globals";
 import {
   act,
@@ -39,6 +40,7 @@ const match = (
   position: n,
   state: predictionLock === "played" ? "decided" : "pending",
   hasResult: predictionLock === "played",
+  scheduledAt: null,
   predictionLock,
   slots: [alpha, bravo].map((team, i) => ({
     position: i + 1,
@@ -97,7 +99,7 @@ function renderBoard() {
     withToasts(
       <AuthProvider>
         <PredictionBoard
-          tournament={{ id: "t1", slug: "coupe" }}
+          tournament={{ id: "t1", slug: "coupe", timezone: "Europe/Paris" }}
           bracket={bracket}
         />
       </AuthProvider>,
@@ -365,6 +367,53 @@ describe("PredictionBoard", () => {
     await waitFor(() =>
       expect(document.activeElement?.textContent).toContain("Verrouillé"),
     );
+  });
+
+  it("says until when predictions are open", async () => {
+    signedIn([], {
+      "GET /tournaments/t1/bracket": [
+        200,
+        bracketOf({
+          ...match(1, null),
+          scheduledAt: "2099-12-05T13:00:00.000Z",
+        }),
+      ],
+    });
+    renderBoard();
+    await waitFor(() =>
+      expect(card(1).getByText(/Pronostics ouverts jusqu/).textContent).toBe(
+        "Pronostics ouverts jusqu'au sam. 5 déc., 14:00 (heure de Paris)",
+      ),
+    );
+    expect(card(1).getAllByText("sam. 5 déc., 14:00").length).toBe(2);
+  });
+
+  it("shows a match locked once it starts, without any event", async () => {
+    jest.useFakeTimers({ doNotFake: ["queueMicrotask", "nextTick"] });
+    try {
+      const startsAt = new Date(Date.now() + 60_000).toISOString();
+      const fake = signedIn([], {
+        "GET /tournaments/t1/bracket": [
+          200,
+          bracketOf({ ...match(1, null), scheduledAt: startsAt }),
+        ],
+      });
+      renderBoard();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(100);
+      });
+      expect(card(1).getByText("Ouvert")).toBeTruthy();
+      fake.set("GET /tournaments/t1/bracket", [
+        200,
+        bracketOf({ ...match(1, "started"), scheduledAt: startsAt }),
+      ]);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(61_000);
+      });
+      expect(card(1).getByText("Verrouillé")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("lets a cancelled prediction be made again", async () => {
