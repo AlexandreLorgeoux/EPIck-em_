@@ -89,6 +89,8 @@ export interface BracketMatch {
   state: MatchState;
   // False for a bye: decided without being played
   hasResult: boolean;
+  // Planned start, ISO 8601 in UTC; null until an admin sets it
+  scheduledAt: string | null;
   // Why the match takes no prediction now; null while it is open
   predictionLock: PredictionLock | null;
   slots: BracketSlot[];

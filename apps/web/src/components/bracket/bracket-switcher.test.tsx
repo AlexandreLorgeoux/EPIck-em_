@@ -20,6 +20,7 @@ const bracket: Bracket = {
           position: 1,
           state: "decided",
           hasResult: true,
+          scheduledAt: "2026-12-05T13:00:00.000Z",
           predictionLock: "played",
           slots: [
             {
@@ -48,7 +49,13 @@ const bracket: Bracket = {
 describe("BracketSwitcher, read-only", () => {
   it("shows both views without any result button", async () => {
     const ui = userEvent.setup();
-    const { container } = render(<BracketSwitcher bracket={bracket} />);
+    const { container } = render(
+      <BracketSwitcher bracket={bracket} timeZone="Europe/Paris" />,
+    );
+    // 13:00 UTC is 14:00 in Paris in December, read with its zone
+    const start = container.querySelector("time")!;
+    expect(start.getAttribute("datetime")).toBe("2026-12-05T13:00:00.000Z");
+    expect(start.textContent).toBe("sam. 5 déc., 14:00 (heure de Paris)");
     expect(screen.getByRole("heading", { name: "Finale" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Saisir|Corriger/ }),
@@ -61,6 +68,7 @@ describe("BracketSwitcher, read-only", () => {
       .map((h) => h.textContent);
     expect(header).toEqual([
       "Match",
+      "Début",
       "Équipe 1",
       "Score",
       "Équipe 2",

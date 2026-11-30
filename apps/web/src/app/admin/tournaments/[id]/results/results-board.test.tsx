@@ -52,6 +52,7 @@ const match = (
   position: n,
   state: "pending",
   hasResult: false,
+  scheduledAt: null,
   predictionLock: null,
   slots,
   ...extra,
@@ -136,11 +137,13 @@ describe("ResultsBoard", () => {
         .getAllByRole("row")
         .slice(1)
         .map((row) =>
-          [...row.children].slice(0, 6).map((cell) => cell.textContent),
+          [...row.children].slice(0, 7).map((cell) => cell.textContent),
         );
     expect(rows("Demi-finales")).toEqual([
       [
         "Match 1",
+        // Played without a planned time
+        "—Pas d'horaire",
         "Alpha Vainqueur",
         "3 – 1",
         "Delta Éliminé",
@@ -149,6 +152,7 @@ describe("ResultsBoard", () => {
       ],
       [
         "Match 2",
+        "Horaire à définir",
         "Bravo",
         "—",
         "Charlie",
@@ -159,6 +163,7 @@ describe("ResultsBoard", () => {
     expect(rows("Finale")).toEqual([
       [
         "Match 3",
+        "Horaire à définir",
         "Alpha",
         "—",
         "Vainqueur de Match 2",

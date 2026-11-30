@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/styles";
 import type { BracketMatch, Prediction } from "@/lib/api/models";
+import { formatInZone, zoneName } from "@/lib/time/zoned";
 import { PredictionBadge } from "./prediction-badge";
 import { PredictionForm } from "./prediction-form";
 import {
@@ -22,8 +23,10 @@ export function MatchPrediction({
   prediction,
   onSaved,
   onRefused,
+  timeZone,
 }: {
   match: BracketMatch;
+  timeZone: string;
   prediction?: Prediction;
   onSaved: (prediction: Prediction) => void;
   onRefused: () => Promise<void>;
@@ -86,6 +89,15 @@ export function MatchPrediction({
         </p>
       ) : (
         !open && <p className="body-sm text-ink-soft">{lockText(match)}</p>
+      )}
+      {open && match.scheduledAt && (
+        <p className="body-sm">
+          Pronostics ouverts jusqu&apos;au{" "}
+          <time dateTime={match.scheduledAt}>
+            {formatInZone(match.scheduledAt, timeZone)}
+          </time>
+          <span className="sr-only"> (heure de {zoneName(timeZone)})</span>
+        </p>
       )}
       {open && (
         <button

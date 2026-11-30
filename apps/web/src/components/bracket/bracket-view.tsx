@@ -7,6 +7,7 @@ import {
   nextText,
   roundName,
 } from "./bracket-text";
+import { MatchStart } from "./match-start";
 import { MatchAction, TeamLabel, scoreText } from "./match-parts";
 
 // The bracket drawn as columns of rounds. Wide brackets scroll
@@ -16,12 +17,14 @@ export function BracketView({
   onOpen,
   busy,
   renderPrediction,
+  timeZone,
 }: {
   bracket: Bracket;
   // Opens the result form of a match; left out, the view is read-only
   onOpen?: (match: BracketMatch, button: HTMLButtonElement) => void;
   busy?: boolean;
   renderPrediction?: (match: BracketMatch) => ReactNode;
+  timeZone: string;
 }) {
   const rounds = bracket.rounds.length;
   return (
@@ -53,6 +56,9 @@ export function BracketView({
                     }`}
                   >
                     <h3 className="heading">{match.label}</h3>
+                    <p className="body-sm">
+                      <MatchStart match={match} timeZone={timeZone} />
+                    </p>
                     <ul className="flex flex-col gap-1">
                       {match.slots.map((slot) => (
                         <li

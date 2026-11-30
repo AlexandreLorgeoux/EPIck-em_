@@ -132,7 +132,11 @@ export function ResultsBoard({
         </p>
       )}
 
-      <BracketSwitcher bracket={bracket} onOpen={(match) => setOpen(match)}>
+      <BracketSwitcher
+        bracket={bracket}
+        timeZone={tournament.timezone}
+        onOpen={(match) => setOpen(match)}
+      >
         {open && (
           <ResultForm
             key={open.id}

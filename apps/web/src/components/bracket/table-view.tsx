@@ -7,6 +7,7 @@ import {
   nextText,
   roundName,
 } from "./bracket-text";
+import { MatchStart } from "./match-start";
 import { MatchAction, TeamLabel, scoreText } from "./match-parts";
 
 /**
@@ -20,16 +21,19 @@ export function TableView({
   onOpen,
   busy,
   renderPrediction,
+  timeZone,
 }: {
   bracket: Bracket;
   // Opens the result form of a match; left out, the view is read-only
   onOpen?: (match: BracketMatch, button: HTMLButtonElement) => void;
   busy?: boolean;
   renderPrediction?: (match: BracketMatch) => ReactNode;
+  timeZone: string;
 }) {
   const id = useId();
   const columns = [
     "Match",
+    "Début",
     "Équipe 1",
     "Score",
     "Équipe 2",
@@ -82,6 +86,9 @@ export function TableView({
                     <th scope="row" role="rowheader" className="text-ink">
                       {match.label}
                     </th>
+                    <td role="cell" data-label="Début">
+                      <MatchStart match={match} timeZone={timeZone} />
+                    </td>
                     <td role="cell" data-label="Équipe 1">
                       {team(1)}
                     </td>
