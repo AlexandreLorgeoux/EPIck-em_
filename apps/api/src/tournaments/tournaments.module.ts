@@ -6,6 +6,8 @@ import { LeaderboardController } from './leaderboard.controller.js';
 import { LeaderboardService } from './leaderboard.service.js';
 import { MatchResultsController } from './match-results.controller.js';
 import { MatchResultsService } from './match-results.service.js';
+import { MatchScheduleController } from './match-schedule.controller.js';
+import { MatchScheduleService } from './match-schedule.service.js';
 import { ScoringController } from './scoring.controller.js';
 import { ScoringService } from './scoring.service.js';
 import { TournamentEventsService } from './tournament-events.service.js';
@@ -20,6 +22,7 @@ import { TournamentsService } from './tournaments.service.js';
     TournamentTeamsController,
     BracketController,
     MatchResultsController,
+    MatchScheduleController,
     ScoringController,
     LeaderboardController,
   ],
@@ -29,6 +32,7 @@ import { TournamentsService } from './tournaments.service.js';
     BracketService,
     BracketRecomputeService,
     MatchResultsService,
+    MatchScheduleService,
     ScoringService,
     LeaderboardService,
     TournamentEventsService,
