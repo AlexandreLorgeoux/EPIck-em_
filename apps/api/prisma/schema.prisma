@@ -176,6 +176,7 @@ enum ScoreAuditAction {
   result_recorded
   result_corrected
   scoring_changed
+  schedule_changed
 
   @@map("score_audit_action")
 }

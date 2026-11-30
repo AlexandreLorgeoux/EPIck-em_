@@ -178,6 +178,8 @@ export class BracketService {
         state: match.outcome?.state ?? 'pending',
         // A bye is decided without a result: only played matches have one
         hasResult: match.outcome?.resultId != null,
+        // Planned start, in UTC; null until an admin sets it
+        scheduledAt: match.scheduledAt,
         // Why the match takes no prediction (server clock), null while open
         predictionLock: predictionLock(
           {
