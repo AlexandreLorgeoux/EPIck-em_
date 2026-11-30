@@ -59,6 +59,11 @@ const fieldRules: {
     explain: (_, label) => `«${label}» est obligatoire : remplis ce champ.`,
   },
   {
+    pattern: /^scheduledAt must be in the future/,
+    explain: (_, label) =>
+      `«${label}» doit être à venir : les pronostics se ferment à cette heure. Choisis une heure plus tardive.`,
+  },
+  {
     pattern: /^\w+ must be a date/,
     explain: (_, label) =>
       `«${label}» n'est pas une date valide : choisis un jour et une heure.`,
@@ -174,6 +179,20 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^You already predicted (.+): change that prediction instead$/,
     ([, match]) =>
       `Tu as déjà un pronostic sur ${match} : modifie-le plutôt que d'en créer un autre.`,
+  ],
+  [
+    /^(.+) has started: its start time can no longer change$/,
+    ([, match]) =>
+      `${match} a commencé : son horaire ne peut plus changer, les pronostics sont fermés.`,
+  ],
+  [
+    /^(.+) is played: its start time can no longer change$/,
+    ([, match]) => `${match} est joué : son horaire ne peut plus changer.`,
+  ],
+  [
+    /^(.+) has a bye: it is not played, so it has no start time$/,
+    ([, match]) =>
+      `${match} est un match sans adversaire : il n'a pas d'horaire.`,
   ],
   [
     /^Cannot reach the server/,
