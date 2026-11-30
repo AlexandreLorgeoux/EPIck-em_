@@ -205,7 +205,7 @@ erDiagram
     uuid tournament_id FK
     uuid match_id FK
     uuid actor_user_id FK
-    enum action "result_recorded, result_corrected, scoring_changed"
+    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed"
     jsonb old_value
     jsonb new_value
     text reason
@@ -282,7 +282,7 @@ The best seeds meet as late as possible (1 plays 8, 4 plays 5...), and byes go t
 
 **Corrections** (ticket #27) use the same endpoint with a `reason`, required once the match has a result. The new row is version n+1, with `supersedes_id` pointing to the previous one, which stays: these tables are append-only.
 
-When a correction changes who plays a later match that already has a result, that result names teams that no longer play it. Its `match_outcome` becomes `stale` (section 6.4 of the data model): nobody goes through and the tournament is not finished until an admin corrects that match too. `GET /tournaments/:id/bracket` gives each match its `state`, `hasResult` and `predictionLock`: why it takes no prediction (`bye`, `teams-unknown`, `started` or `played`), null while it is open.
+When a correction changes who plays a later match that already has a result, that result names teams that no longer play it. Its `match_outcome` becomes `stale` (section 6.4 of the data model): nobody goes through and the tournament is not finished until an admin corrects that match too. `GET /tournaments/:id/bracket` gives each match its `state`, `hasResult`, `scheduledAt` and `predictionLock`: why it takes no prediction (`bye`, `teams-unknown`, `started` or `played`), null while it is open.
 
 A PostgreSQL advisory lock on the tournament serializes these writes: two results entered at the same time for one match give one `201`, and one `400` asking for a reason, since the match then has a result.
 
@@ -337,6 +337,7 @@ Leaderboard and live updates, ticket #52 (public, with the same visibility as th
 | Endpoint | Does |
 | --- | --- |
 | `GET /tournaments/:id/leaderboard?page=1&pageSize=20` | Everyone who predicted, with `rank`, `user` (id and display name only), `points`, `correctPicks` and `predictions`. Ranked by points, then correct picks, then the earliest first prediction; the user id ends any tie, so the order is stable. `total` for paging, `me` for the signed-in user's own row, and the `version`. |
+| `PUT /matches/:id/schedule` | Admin only. Sets the start of a match (`scheduledAt`, ISO 8601 with a time zone, stored in UTC) or clears it (`null`). Predictions lock at that time. A bye or a played match is refused (409); a time already passed can no longer change, nor be cleared (409), so locked predictions never reopen; a new time must be in the future (400). Each change is logged (`schedule_changed`) and sends a `bracket` event. |
 | `GET /tournaments/:id/events` | Server-sent events. `sync` first, then `match-result` (with `matchId`), `bracket` and `leaderboard` right after each result or correction is committed, and `leaderboard` after a scoring change. A comment every 25 s keeps the connection open. While the server stops, open streams end and new ones get a 503: the client opens another later, and the version in `sync` tells it whether to read again. |
 
 The version of a tournament is the id of its latest `score_audit_log` entry, so it is stored and survives a restart. Every event carries it as its id. A client that reconnects sends the last id it received (`Last-Event-ID`, which `EventSource` does by itself); the `sync` event then says `missed: true` when changes happened meanwhile, and the client refetches. The events only say what changed: clients fetch the data with the usual endpoints. They are published in the API process: running several API instances would need a shared channel (PostgreSQL `LISTEN/NOTIFY`, for example).
