@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { refreshPublicTournament } from "@/lib/api/refresh-public";
+import { ScheduleBoard } from "./schedule-board";
 import { ScoringForm } from "./scoring-form";
 import { TournamentSetup } from "./tournament-setup";
 
@@ -12,6 +13,7 @@ async function Setup({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
     <TournamentSetup id={id} onStarted={refreshPublicTournament}>
+      <ScheduleBoard tournamentId={id} onChanged={refreshPublicTournament} />
       <ScoringForm tournamentId={id} />
     </TournamentSetup>
   );
