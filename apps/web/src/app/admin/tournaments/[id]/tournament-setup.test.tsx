@@ -146,7 +146,10 @@ describe("TournamentSetup", () => {
         "PUT /tournaments/t1/seeding",
         { teamIds: ["id-Charlie", "id-Alpha", "id-Bravo"] },
       ],
-      ["POST /tournaments/t1/bracket", { seeding: "manual" }],
+      [
+        "POST /tournaments/t1/bracket",
+        { seeding: "manual", format: "single_elim", bestOf: 1 },
+      ],
     ]);
     // Frozen once started: no more changes offered
     expect(screen.queryByRole("button", { name: /Retirer/ })).toBeNull();
@@ -170,10 +173,43 @@ describe("TournamentSetup", () => {
     );
     expect(fake.calls.find((c) => c.route.startsWith("POST"))?.body).toEqual({
       seeding: "auto",
+      format: "single_elim",
+      bestOf: 1,
     });
     expect(fake.count("PUT /tournaments/t1/seeding")).toBe(0);
     // Now public: its page and the list are refreshed for visitors
     await waitFor(() => expect(started).toHaveBeenCalledWith("winter-cup"));
+  });
+
+  it("generates a double elimination with the chosen reset and best-of", async () => {
+    const { fake, ui } = setup([entry("Alpha"), entry("Bravo")]);
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    // The reset is only offered for double elimination
+    await screen.findByRole("button", { name: "Générer l'arbre" });
+    expect(screen.queryByLabelText("Revanche en grande finale")).toBeNull();
+    await ui.click(screen.getByLabelText(/^Double élimination/));
+    const reset = screen.getByLabelText("Revanche en grande finale");
+    expect(reset).toHaveProperty("checked", true);
+    await ui.click(reset);
+    await ui.selectOptions(
+      screen.getByLabelText("Format des matchs"),
+      "BO3 : deux manches gagnantes",
+    );
+
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    expect(screen.getByText(/en double élimination et en BO3/)).toBeTruthy();
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(fake.count("POST /tournaments/t1/bracket")).toBe(1),
+    );
+    expect(fake.calls.find((c) => c.route.startsWith("POST"))?.body).toEqual({
+      seeding: "auto",
+      format: "double_elim",
+      bestOf: 3,
+      grandFinalReset: false,
+    });
   });
 
   it("cancels the generation and returns to the button", async () => {

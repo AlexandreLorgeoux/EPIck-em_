@@ -279,6 +279,45 @@ describe("ResultsBoard", () => {
     });
   });
 
+  it("asks for games won in a best of 3, and explains a wrong score", async () => {
+    const bo3 = bracketOf(
+      start.rounds[0].matches.map((m) => ({ ...m, bestOf: 3 })),
+      start.rounds[1].matches[0],
+    );
+    const { fake, ui } = setup(bo3);
+    const refused =
+      "Match 1 is a best of 3: enter the games won, the winner has 2";
+    fake.set("POST /matches/m1/result", [
+      400,
+      { message: [refused], errors: { scores: [refused] } },
+    ]);
+    await ui.click(
+      await screen.findByRole("button", {
+        name: "Saisir le résultat de Match 1",
+      }),
+    );
+    const alpha = screen.getByLabelText("Score d'Alpha");
+    const described = () =>
+      alpha
+        .getAttribute("aria-describedby")!
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent);
+    expect(described()).toEqual([
+      "Match en BO3 : saisis les manches gagnées. Le vainqueur en a 2, par exemple 2 – 1.",
+    ]);
+
+    await ui.type(alpha, "3");
+    await ui.type(screen.getByLabelText("Score de Delta"), "1");
+    await ui.click(screen.getByRole("radio", { name: "Alpha" }));
+    await ui.click(
+      screen.getByRole("button", { name: "Enregistrer le résultat" }),
+    );
+    await waitFor(() => expect(document.activeElement).toBe(alpha));
+    expect(described()[1]).toBe(
+      "Match 1 se joue en BO3 : saisis les manches gagnées, le vainqueur en a 2 (par exemple 2 – 1).",
+    );
+  });
+
   it("explains a refused score in French and focuses what to fix", async () => {
     const { fake, refresh, ui } = setup();
     fake.set("POST /matches/m1/result", [

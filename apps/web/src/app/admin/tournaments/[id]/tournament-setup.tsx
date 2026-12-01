@@ -13,6 +13,7 @@ import { api } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { explainMessage } from "@/lib/forms/explain";
 import type {
+  BracketFormat,
   SeedingMode,
   Team,
   Tournament,
@@ -22,7 +23,16 @@ import { routes } from "@/lib/routes";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { ErrorMessage } from "@/components/messages";
 import { useToast } from "@/components/toast/toast-provider";
-import { buttonClass as button, primaryButtonClass } from "@/components/styles";
+import {
+  buttonClass as button,
+  controlClass,
+  primaryButtonClass,
+} from "@/components/styles";
+
+const FORMAT_NAMES: Record<BracketFormat, string> = {
+  single_elim: "élimination simple",
+  double_elim: "double élimination",
+};
 
 const messageOf = (caught: unknown) =>
   isApiError(caught)
@@ -49,13 +59,21 @@ export function TournamentSetup({
   // Team ids, best seed first, while the admin orders them by hand
   const [order, setOrder] = useState<string[]>([]);
   const [mode, setMode] = useState<SeedingMode>("auto");
+  const [format, setFormat] = useState<BracketFormat>("single_elim");
+  const [grandFinalReset, setGrandFinalReset] = useState(true);
+  const [bestOf, setBestOf] = useState(1);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
   const toast = useToast();
   // Said politely by screen readers after each change
   const [notice, setNotice] = useState("");
-  const ids = { pick: useId(), confirm: useId() };
+  const ids = {
+    pick: useId(),
+    confirm: useId(),
+    bestOf: useId(),
+    reset: useId(),
+  };
   const confirmRef = useRef<HTMLHeadingElement>(null);
   const generateRef = useRef<HTMLButtonElement>(null);
   // Set on cancel: the generate button is back only after the next render
@@ -139,7 +157,12 @@ export function TournamentSetup({
     run(async () => {
       setConfirming(false);
       if (mode === "manual") showTeams(await saveSeeding());
-      await api.post(`/tournaments/${id}/bracket`, { seeding: mode });
+      await api.post(`/tournaments/${id}/bracket`, {
+        seeding: mode,
+        format,
+        bestOf,
+        ...(format === "double_elim" ? { grandFinalReset } : {}),
+      });
       const [t, list] = await Promise.all([
         api.get<Tournament>(`/tournaments/${id}`),
         api.get<TournamentTeam[]>(`/tournaments/${id}/teams`),
@@ -371,6 +394,71 @@ export function TournamentSetup({
           {teams.length < 2 && (
             <p>Il faut au moins 2 équipes pour générer l&apos;arbre.</p>
           )}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="oc-field__label">Format</legend>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="format"
+                value="single_elim"
+                checked={format === "single_elim"}
+                onChange={() => setFormat("single_elim")}
+              />
+              Élimination simple : une défaite et l&apos;équipe est éliminée
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="format"
+                value="double_elim"
+                checked={format === "double_elim"}
+                onChange={() => setFormat("double_elim")}
+              />
+              Double élimination : éliminée après deux défaites, avec un tableau
+              des perdants
+            </label>
+          </fieldset>
+          {format === "double_elim" && (
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor={ids.reset}
+                className="flex min-h-11 items-center gap-2"
+              >
+                <input
+                  id={ids.reset}
+                  type="checkbox"
+                  checked={grandFinalReset}
+                  aria-describedby={`${ids.reset}-hint`}
+                  onChange={(event) => setGrandFinalReset(event.target.checked)}
+                />
+                Revanche en grande finale
+              </label>
+              <p id={`${ids.reset}-hint`} className="oc-field__hint">
+                Si l&apos;équipe du tableau des perdants gagne la grande finale,
+                elle se rejoue : chaque équipe a alors perdu une fois.
+              </p>
+            </div>
+          )}
+          <div className="flex flex-col gap-1">
+            <label htmlFor={ids.bestOf} className="oc-field__label">
+              Format des matchs
+            </label>
+            <p id={`${ids.bestOf}-hint`} className="oc-field__hint">
+              Pour tous les matchs ; chaque tour peut changer ensuite, tant
+              qu&apos;il n&apos;est pas joué.
+            </p>
+            <select
+              id={ids.bestOf}
+              value={bestOf}
+              aria-describedby={`${ids.bestOf}-hint`}
+              onChange={(event) => setBestOf(Number(event.target.value))}
+              className={`${controlClass} self-start`}
+            >
+              <option value={1}>BO1 : une manche</option>
+              <option value={3}>BO3 : deux manches gagnantes</option>
+              <option value={5}>BO5 : trois manches gagnantes</option>
+            </select>
+          </div>
           {!confirming ? (
             <button
               ref={generateRef}
@@ -392,7 +480,8 @@ export function TournamentSetup({
                 Générer l&apos;arbre et démarrer le tournoi ?
               </h3>
               <p>
-                Le tournoi devient public et passe en cours. Les {teams.length}{" "}
+                Le tournoi devient public et passe en cours, en{" "}
+                {FORMAT_NAMES[format]} et en BO{bestOf}. Les {teams.length}{" "}
                 équipes et leur seeding (
                 {mode === "manual" ? "ordre ci-dessus" : "tirage au sort"}) ne
                 pourront plus changer.

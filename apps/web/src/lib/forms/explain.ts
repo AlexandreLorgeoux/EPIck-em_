@@ -97,6 +97,12 @@ const fieldRules: {
     explain: () => "Choisis l'une des deux équipes du match.",
   },
   {
+    pattern:
+      /^(.+) is a best of (\d+): enter the games won, the winner has (\d+)/,
+    explain: ([, match, bestOf, needed]) =>
+      `${match} se joue en BO${bestOf} : saisis les manches gagnées, le vainqueur en a ${needed} (par exemple ${needed} – ${Number(needed) - 1}).`,
+  },
+  {
     pattern: /^A match cannot end in a tie/,
     explain: () =>
       "Un match ne peut pas finir à égalité : saisis le score qui a départagé les équipes.",

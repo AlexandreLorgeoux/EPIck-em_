@@ -68,6 +68,9 @@ export function ResultForm({
   ) => (errors[field] ? `${id}-error` : undefined);
   const invalid = (field: "scores" | "winnerSlot" | "reason") =>
     errors[field] ? true : undefined;
+  // A best of 3 or 5 is entered as games won
+  const needed = Math.ceil(match.bestOf / 2);
+  const scoresHint = match.bestOf > 1 ? `${ids.scores}-hint` : undefined;
 
   return (
     <section aria-labelledby={ids.heading} className="oc-card">
@@ -84,6 +87,12 @@ export function ResultForm({
       >
         <fieldset className="flex flex-col gap-2">
           <legend className="oc-field__label">Score</legend>
+          {scoresHint && (
+            <p id={scoresHint} className="oc-field__hint">
+              Match en BO{match.bestOf} : saisis les manches gagnées. Le
+              vainqueur en a {needed}, par exemple {needed} – {needed - 1}.
+            </p>
+          )}
           <div className="flex flex-wrap gap-4">
             {match.slots.map((slot, i) => (
               <div key={slot.position} className="flex flex-col gap-1">
@@ -100,7 +109,11 @@ export function ResultForm({
                   required
                   defaultValue={correcting ? (slot.score ?? "") : ""}
                   aria-invalid={invalid("scores")}
-                  aria-describedby={describedBy("scores", ids.scores)}
+                  aria-describedby={
+                    [scoresHint, describedBy("scores", ids.scores)]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
                   className={`${controlClass} w-28 tabular-nums`}
                 />
               </div>
