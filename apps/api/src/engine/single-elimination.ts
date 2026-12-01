@@ -7,21 +7,42 @@ export type Feeder =
   | { kind: 'seed'; seed: number }
   // No opponent: the other slot's participant goes through
   | { kind: 'bye' }
-  | { kind: 'winner'; match: string };
+  | { kind: 'winner'; match: string }
+  | { kind: 'loser'; match: string };
+
+// Part of the stage a match belongs to: single elimination only has
+// winners; double elimination adds the losers bracket and the grand final
+export type BracketSide = 'winners' | 'losers' | 'grand_final';
 
 export interface PlannedMatch {
-  // Stable within a bracket: "r2m1" is the first match of round 2
+  // Stable within a stage: "r2m1" is the first match of round 2 of the
+  // winners bracket (see matchKey)
   key: string;
-  // Column of the bracket, 1 is the first
+  bracket: BracketSide;
+  // Column of its bracket, 1 is the first
   round: number;
   // Order inside the round, from 1
   position: number;
   label: string;
   slots: [Feeder, Feeder];
+  // The grand final reset: played only if the grand final it repeats is
+  // won by the losers bracket side (slot 2)
+  resetOf?: string;
 }
 
-export const matchKey = (round: number, position: number) =>
-  `r${round}m${position}`;
+const KEY_PREFIX: Record<BracketSide, string> = {
+  winners: '',
+  losers: 'l',
+  grand_final: 'g',
+};
+
+// "r2m1" in the winners bracket, "lr2m1" in the losers bracket, "gr1m1"
+// for the grand final
+export const matchKey = (
+  round: number,
+  position: number,
+  bracket: BracketSide = 'winners',
+) => `${KEY_PREFIX[bracket]}r${round}m${position}`;
 
 // Seed order down a bracket of `size` slots (a power of two), so the best
 // seeds meet as late as possible: 8 gives 1, 8, 4, 5, 2, 7, 3, 6, read in
@@ -63,6 +84,7 @@ export function planSingleElimination(participants: number): PlannedMatch[] {
             ];
       matches.push({
         key: matchKey(round, position),
+        bracket: 'winners',
         round,
         position,
         label: `Match ${number++}`,

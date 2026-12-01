@@ -10,6 +10,7 @@ import {
   resultWinner,
   type RoundScores,
 } from '../engine/result.js';
+import { scoringRound } from '../engine/double-elimination.js';
 import {
   matchKey,
   type Feeder,
@@ -55,9 +56,12 @@ export class BracketRecomputeService {
   async recompute(tx: Tx, tournamentId: string) {
     await this.lock(tx, tournamentId);
     const matches = await tx.match.findMany({
-      where: { stage: { tournamentId, format: 'single_elim' } },
+      where: {
+        stage: { tournamentId, format: { in: ['single_elim', 'double_elim'] } },
+      },
       select: {
         id: true,
+        bracket: true,
         bracketRound: true,
         position: true,
         label: true,
@@ -92,15 +96,26 @@ export class BracketRecomputeService {
     if (!matches.length) return;
 
     const keyOf = new Map(
-      matches.map((m) => [m.id, matchKey(m.bracketRound, m.position)]),
+      matches.map((m) => [
+        m.id,
+        matchKey(m.bracketRound, m.position, m.bracket),
+      ]),
     );
     const plan: PlannedMatch[] = matches.map((m) => ({
       key: keyOf.get(m.id)!,
+      bracket: m.bracket,
       round: m.bracketRound,
       position: m.position,
       label: m.label,
       slots: m.slots.map((slot) => toFeeder(slot, keyOf)) as [Feeder, Feeder],
+      // The second grand final match is the reset of the first
+      ...(m.bracket === 'grand_final' && m.bracketRound === 2
+        ? { resetOf: matchKey(1, 1, 'grand_final') }
+        : {}),
     }));
+    const winnersRounds = Math.max(
+      ...plan.filter((m) => m.bracket === 'winners').map((m) => m.round),
+    );
 
     const registrations = await tx.registration.findMany({
       where: { tournamentId, seed: { not: null }, ...ACTIVE_REGISTRATION },
@@ -182,7 +197,10 @@ export class BracketRecomputeService {
         return [
           m.id,
           {
-            round: m.bracketRound,
+            round: scoringRound(
+              { bracket: m.bracket, round: m.bracketRound },
+              winnersRounds,
+            ),
             participants: [participant(1), participant(2)] as const,
             state: outcome.state,
             winner: outcome.winner,
@@ -270,6 +288,8 @@ function toFeeder(
       return { kind: 'bye' };
     case 'match_winner':
       return { kind: 'winner', match: keyOf.get(slot.feederMatchId!)! };
+    case 'match_loser':
+      return { kind: 'loser', match: keyOf.get(slot.feederMatchId!)! };
     default:
       throw new Error(`Feeder ${slot.feederKind} is not supported yet`);
   }

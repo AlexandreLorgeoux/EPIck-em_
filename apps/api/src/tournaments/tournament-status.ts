@@ -10,7 +10,8 @@ export interface MatchProgress {
 
 // Only the lifecycle is stored. Whether a started tournament is still
 // running or finished is derived from its matches (docs/data-model.md):
-// finished once it has matches and every one of them is decided.
+// finished once it has matches and every one of them is decided (or,
+// for a grand final reset, not needed).
 export function tournamentStatus(
   lifecycle: TournamentLifecycle,
   progress: MatchProgress = { total: 0, decided: 0 },

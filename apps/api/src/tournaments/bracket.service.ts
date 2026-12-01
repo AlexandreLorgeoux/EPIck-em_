@@ -7,11 +7,18 @@ import { randomInt } from 'node:crypto';
 import type { AuthUser } from '../auth/auth-user.js';
 import { fieldException } from '../common/validation-errors.js';
 import { matchScore, type RoundScores } from '../engine/result.js';
-import { planSingleElimination } from '../engine/single-elimination.js';
+import { planDoubleElimination } from '../engine/double-elimination.js';
+import {
+  matchKey,
+  planSingleElimination,
+} from '../engine/single-elimination.js';
 import { predictionLock } from '../predictions/prediction-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
-import { GenerateBracketDto } from './dto/generate-bracket.dto.js';
+import {
+  BRACKET_FORMATS,
+  GenerateBracketDto,
+} from './dto/generate-bracket.dto.js';
 import { ACTIVE_REGISTRATION } from './tournament-teams.service.js';
 import { TournamentsService } from './tournaments.service.js';
 
@@ -26,6 +33,13 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+const FEEDER_KIND = {
+  seed: 'seed',
+  bye: 'bye',
+  winner: 'match_winner',
+  loser: 'match_loser',
+} as const;
+
 @Injectable()
 export class BracketService {
   constructor(
@@ -34,8 +48,8 @@ export class BracketService {
     private readonly recompute: BracketRecomputeService,
   ) {}
 
-  // Builds the single-elimination bracket and starts the tournament, in
-  // one transaction: either all of it is saved, or nothing
+  // Builds the bracket (single or double elimination) and starts the
+  // tournament, in one transaction: either all of it is saved, or nothing
   async generate(tournamentId: string, dto: GenerateBracketDto) {
     await this.tournaments.getDraft(tournamentId, 'started');
     const registrations = await this.prisma.registration.findMany({
@@ -52,7 +66,12 @@ export class BracketService {
         ? shuffle(registrations)
         : this.manualOrder(registrations);
 
-    const plan = planSingleElimination(ordered.length);
+    const format = dto.format ?? 'single_elim';
+    const grandFinalReset = dto.grandFinalReset ?? true;
+    const plan =
+      format === 'double_elim'
+        ? planDoubleElimination(ordered.length, { grandFinalReset })
+        : planSingleElimination(ordered.length);
     const bySeed = new Map(ordered.map((r, i) => [i + 1, r.id]));
 
     await this.prisma.$transaction(async (tx) => {
@@ -64,34 +83,39 @@ export class BracketService {
           tournamentId,
           position: 1,
           name: 'Bracket',
-          format: 'single_elim',
+          format,
           seedingMode: dto.seeding,
+          params: format === 'double_elim' ? { grandFinalReset } : {},
         },
       });
       const matches = await tx.match.createManyAndReturn({
         data: plan.map((m) => ({
           stageId: stage.id,
+          bracket: m.bracket,
           bracketRound: m.round,
           position: m.position,
           label: m.label,
+          bestOf: dto.bestOf ?? 1,
         })),
-        select: { id: true, bracketRound: true, position: true },
+        select: { id: true, bracket: true, bracketRound: true, position: true },
       });
       const matchId = new Map(
-        matches.map((m) => [`r${m.bracketRound}m${m.position}`, m.id]),
+        matches.map((m) => [
+          matchKey(m.bracketRound, m.position, m.bracket),
+          m.id,
+        ]),
       );
       await tx.matchSlot.createMany({
         data: plan.flatMap((m) =>
           m.slots.map((feeder, i) => ({
             matchId: matchId.get(m.key)!,
             position: i + 1,
-            feederKind:
-              feeder.kind === 'winner'
-                ? ('match_winner' as const)
-                : feeder.kind,
+            feederKind: FEEDER_KIND[feeder.kind],
             seedNumber: feeder.kind === 'seed' ? feeder.seed : null,
             feederMatchId:
-              feeder.kind === 'winner' ? matchId.get(feeder.match)! : null,
+              feeder.kind === 'winner' || feeder.kind === 'loser'
+                ? matchId.get(feeder.match)!
+                : null,
           })),
         ),
       });
@@ -110,10 +134,15 @@ export class BracketService {
     // Same visibility as the tournament itself
     await this.tournaments.findOne(tournamentId, user);
     const stage = await this.prisma.stage.findFirst({
-      where: { tournamentId, format: 'single_elim' },
+      where: { tournamentId, format: { in: [...BRACKET_FORMATS] } },
       include: {
         matches: {
-          orderBy: [{ bracketRound: 'asc' }, { position: 'asc' }],
+          // Winners bracket, then losers bracket, then grand final
+          orderBy: [
+            { bracket: 'asc' },
+            { bracketRound: 'asc' },
+            { position: 'asc' },
+          ],
           include: {
             _count: { select: { results: true } },
             outcome: {
@@ -153,8 +182,28 @@ export class BracketService {
       throw new NotFoundException('This tournament has no bracket yet');
     }
 
+    // Where each match sends its winner and its loser, read from the
+    // slots it feeds; the first one, for a winner feeding a grand final
+    // and its reset
+    const byId = new Map(stage.matches.map((m) => [m.id, m]));
+    const sentTo = new Map<string, { winner?: string; loser?: string }>();
+    for (const match of stage.matches) {
+      for (const slot of match.slots) {
+        if (!slot.feederMatchId) continue;
+        const to = sentTo.get(slot.feederMatchId) ?? {};
+        const side = slot.feederKind === 'match_loser' ? 'loser' : 'winner';
+        to[side] ??= match.id;
+        sentTo.set(slot.feederMatchId, to);
+      }
+    }
+    const ref = (id: string | null | undefined) =>
+      id ? { id, label: byId.get(id)!.label } : null;
+
     const now = new Date();
-    const rounds = new Map<number, unknown[]>();
+    const rounds = new Map<
+      string,
+      { bracket: string; round: number; matches: unknown[] }
+    >();
     for (const match of stage.matches) {
       const winner = match.outcome?.winnerRegistrationId ?? null;
       const result = match.outcome?.result;
@@ -170,12 +219,21 @@ export class BracketService {
             ),
           )
         : null;
-      const list = rounds.get(match.bracketRound) ?? [];
-      list.push({
+      const roundKey = `${match.bracket}:${match.bracketRound}`;
+      const round = rounds.get(roundKey) ?? {
+        bracket: match.bracket,
+        round: match.bracketRound,
+        matches: [],
+      };
+      round.matches.push({
         id: match.id,
         label: match.label,
         position: match.position,
+        bestOf: match.bestOf,
         state: match.outcome?.state ?? 'pending',
+        // Where the winner and the loser play next; null when they do not
+        winnerTo: ref(sentTo.get(match.id)?.winner),
+        loserTo: ref(sentTo.get(match.id)?.loser),
         // A bye is decided without a result: only played matches have one
         hasResult: match.outcome?.resultId != null,
         // Planned start, in UTC; null until an admin sets it
@@ -200,10 +258,21 @@ export class BracketService {
             winner: Boolean(
               winner && slot.assignment?.registrationId === winner,
             ),
+            // The match whose winner or loser takes this slot, null for a
+            // seed or a bye
+            from:
+              slot.feederKind === 'match_winner' ||
+              slot.feederKind === 'match_loser'
+                ? {
+                    kind:
+                      slot.feederKind === 'match_winner' ? 'winner' : 'loser',
+                    match: ref(slot.feederMatchId),
+                  }
+                : null,
           };
         }),
       });
-      rounds.set(match.bracketRound, list);
+      rounds.set(roundKey, round);
     }
     return {
       stage: {
@@ -212,7 +281,7 @@ export class BracketService {
         format: stage.format,
         seeding: stage.seedingMode,
       },
-      rounds: [...rounds].map(([round, matches]) => ({ round, matches })),
+      rounds: [...rounds.values()],
     };
   }
 

@@ -65,6 +65,7 @@ export class MatchResultsService {
         where: { id: matchId },
         select: {
           label: true,
+          outcome: { select: { state: true } },
           results: {
             orderBy: { version: 'desc' },
             take: 1,
@@ -96,6 +97,11 @@ export class MatchResultsService {
         },
       });
       const assignments = current.slots.map((s) => s.assignment);
+      if (current.outcome?.state === 'skipped') {
+        throw new ConflictException(
+          `${current.label} is not played: the winners bracket side won the grand final`,
+        );
+      }
       if (assignments.some((a) => a?.state === 'bye')) {
         throw new ConflictException(
           `${current.label} has a bye: there is no result to enter`,
