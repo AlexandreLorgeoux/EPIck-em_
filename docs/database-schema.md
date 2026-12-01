@@ -19,6 +19,13 @@ erDiagram
   match ||--o{ match_slot : has
   match |o--o{ match_slot : "feeds (winner or loser)"
   stage |o--o{ match_slot : "feeds (rank)"
+  stage ||--o{ pool : "splits into"
+  pool ||--o{ pool_member : lists
+  registration ||--o{ pool_member : "placed in"
+  pool |o--o{ match : hosts
+  stage ||--o{ stage_standing : ranks
+  pool |o--o{ stage_standing : ranks
+  registration ||--o{ stage_standing : "ranked in"
 
   user |o--o{ player : "is linked to"
   player |o--o{ team : captains
@@ -135,9 +142,36 @@ erDiagram
     uuid id PK
     uuid stage_id FK
     enum bracket "winners, losers, grand_final"
+    uuid pool_id FK
     int bracket_round
     int position
     int best_of
+  }
+  pool {
+    uuid id PK
+    uuid stage_id FK
+    text name
+    int position
+  }
+  pool_member {
+    uuid pool_id PK
+    uuid registration_id PK
+    int position
+    enum assigned_by "manual, auto"
+  }
+  stage_standing {
+    uuid stage_id PK
+    uuid registration_id PK
+    uuid pool_id FK
+    int rank
+    int played
+    int wins
+    int draws
+    int losses
+    int rounds_won
+    int rounds_lost
+    int points
+    enum tiebreak "head_to_head, round_difference, rounds_won, seed"
   }
   match_slot {
     uuid id PK
@@ -244,7 +278,8 @@ These rules live in the migration, not only in the API code:
 | A registration enters a team or a player, never both or neither | `CHECK` constraint `registration_one_participant` |
 | Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score` |
 | Version 2 and later give a reason and point to the version they replace | `CHECK` constraints on `match_result` |
-| Derived tables are only written by the recalculation job | Triggers reject any write unless the transaction ran `SET LOCAL app.recompute = 'on'` |
+| Derived tables (`slot_assignment`, `match_outcome`, `stage_standing`) are only written by the recalculation job | Triggers reject any write unless the transaction ran `SET LOCAL app.recompute = 'on'` |
+| Standings counters are never negative | `CHECK` constraint `stage_standing_counts` |
 | One prediction per user and match | Unique index on `prediction (user_id, match_id)` |
 | An exact score has both sides, and no score or points is negative | `CHECK` constraints on `prediction` and `scoring_config` |
 | A prediction is inserted `pending`; its status, points and resolution date change only in the recalculation | Trigger `guard_prediction_outcome`, same `app.recompute` setting as derived tables |
@@ -265,23 +300,24 @@ The API shows a `status` of `draft`, `running` or `finished`, but only `lifecycl
 
 ## Bracket generation
 
-`POST /tournaments/:id/bracket` (tickets #23 and #75) builds a single- or double-elimination bracket from the tournament's teams and starts the tournament, in one transaction. It takes `seeding` (`manual` or `auto`), and optionally `format` (`single_elim`, the default, or `double_elim`), `grandFinalReset` (double elimination, `true` by default) and `bestOf` (1, 3 or 5 for every match, 1 by default):
+`POST /tournaments/:id/bracket` (tickets #23, #75 and #76) builds a single- or double-elimination bracket, or the groups of a round robin, from the tournament's teams and starts the tournament, in one transaction. It takes `seeding` (`manual` or `auto`), and optionally `format` (`single_elim`, the default, `double_elim` or `round_robin`), `grandFinalReset` (double elimination, `true` by default), `bestOf` (1, 3 or 5 for every match, 1 by default), and for a round robin `groups` (1 by default), `groupDraw` (`snake`, the default, or `manual` with `groupTeams`, the team ids of each group) and `points` (`{ "win": 3, "draw": 1, "loss": 0 }` by default, kept in `stage.params`):
 
 1. Seeds go to `registration.seed`: the order set with `PUT /tournaments/:id/seeding` (manual), or a random draw (auto).
 2. One `stage` (its `format`, and `params.grandFinalReset` for double elimination), one `match` per bracket match with its `bracket` (`winners`, `losers` or `grand_final`) and `best_of`, and two `match_slot` rows per match saying where each participant comes from: a seed, a bye, or the winner or loser of an earlier match.
-3. The engine (`apps/api/src/engine`) computes layer 1 of the cascade, and the derived `slot_assignment` and `match_outcome` rows are written with `app.recompute` on. A team facing a bye is already through to the next round.
+3. For a round robin, one `pool` per group ("A", "B"...), its members in `pool_member` (seed inside the group, `assigned_by`), and each match points to its pool.
+4. The engine (`apps/api/src/engine`) computes layer 1 of the cascade, and the derived `slot_assignment` and `match_outcome` rows are written with `app.recompute` on. A team facing a bye is already through to the next round.
 
 The best seeds meet as late as possible (1 plays 8, 4 plays 5...), and byes go to the top seeds when the number of teams is not a power of two. How double elimination places the losers and plays the grand final is in [tournament-formats.md](./tournament-formats.md).
 
-`GET /tournaments/:id/bracket` returns the rounds in play order, each with its `bracket` and `round`: the winners bracket, then the losers bracket, then the grand final. Each match has its `bestOf`, `winnerTo` and `loserTo` (the match its winner and its loser play next, `{ id, label }` or null), and each slot its `from` (`{ kind: "winner" | "loser", match }`, null for a seed or a bye).
+`GET /tournaments/:id/bracket` returns the rounds in play order, each with its `bracket` and `round`: the winners bracket, then the losers bracket, then the grand final. For a round robin, `stage.points` gives the points scale and `groups` lists each group with its `standings` (rank, team, played, wins, draws, losses, rounds won and lost, points, and the `tiebreak` that puts a team ahead of the next one on the same points) and its `rests` (who sits out each round); each match has its `group`. Other formats have `groups: []`. Each match has its `bestOf`, `winnerTo` and `loserTo` (the match its winner and its loser play next, `{ id, label }` or null), and each slot its `from` (`{ kind: "winner" | "loser", match }`, null for a seed or a bye).
 
 ## Match results
 
 `POST /matches/:id/result` (ticket #24), admin only, takes `{ "scores": [3, 1], "winnerSlot": 1 }`, scores in slot order. In one transaction:
 
-1. Checks that both teams are known, the match is not a bye nor a grand final reset that is not needed, the score is not a tie and the winner has the higher score. A best of 3 or 5 is entered as games won: the winner has 2 or 3.
+1. Checks that both teams are known, the match is not a bye nor a grand final reset that is not needed, the score is not a tie and the winner has the higher score. A best of 3 or 5 is entered as games won: the winner has 2 or 3. A round robin match can end in a draw: level scores with `"winnerSlot": null`.
 2. Saves the raw result: a `match_result` version with `declared_winner_slot` and `reported_by`, the two teams in `match_result_entrant`, and the score as one `round` with its `round_score` rows.
-3. Runs layer 1 again for the whole tournament and replaces its `slot_assignment` and `match_outcome` rows, so the winner fills the next match.
+3. Runs layer 1 again for the whole tournament and replaces its `slot_assignment` and `match_outcome` rows, so the winner fills the next match. For a round robin, layer 2 then replaces the `stage_standing` rows of each group (ranking and tiebreaks in [tournament-formats.md](./tournament-formats.md)).
 
 **Corrections** (ticket #27) use the same endpoint with a `reason`, required once the match has a result. The new row is version n+1, with `supersedes_id` pointing to the previous one, which stays: these tables are append-only.
 
@@ -358,8 +394,8 @@ The version of a tournament is the id of its latest `score_audit_log` entry, so 
 
 Left out of the sprint 2 slice, to be added with the tickets that need them:
 
-- Tables: `season`, `pool`, `station`, `source_import`, `source_record`, `dispute`, the Pick'em questions of the data model (`question`, `answer`, `bracket_pick`), leaderboards (sprint 3 computes the ranking from `prediction.points`) and recalculation history (`outbox_event`, `recompute_run`).
-- Columns pointing to those tables: `tournament.season_id`, `match.station_id`, `match.pool_id`, `match_slot.feeder_pool_id`, `registration.source_record_id`, `match_result.source_record_id`, `match_result.dispute_id`.
+- Tables: `season`, `station`, `source_import`, `source_record`, `dispute`, the Pick'em questions of the data model (`question`, `answer`, `bracket_pick`), leaderboards (sprint 3 computes the ranking from `prediction.points`) and recalculation history (`outbox_event`, `recompute_run`).
+- Columns pointing to those tables: `tournament.season_id`, `match.station_id`, `match_slot.feeder_pool_id`, `registration.source_record_id`, `match_result.source_record_id`, `match_result.dispute_id`.
 - A separate database role for the API (section 6.7 of the data model). The triggers already block writes to derived tables.
 
 ## Changing the schema
