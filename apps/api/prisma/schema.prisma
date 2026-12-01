@@ -328,12 +328,86 @@ model Stage {
   // Format settings: Swiss rounds, third-place match, best-of, points, tie-breaks
   params            Json           @default("{}")
 
-  tournament  Tournament  @relation(fields: [tournamentId], references: [id])
+  tournament  Tournament      @relation(fields: [tournamentId], references: [id])
   matches     Match[]
-  rankFeeders MatchSlot[] @relation("SlotFeederStage")
+  rankFeeders MatchSlot[]     @relation("SlotFeederStage")
+  pools       Pool[]
+  standings   StageStanding[]
 
   @@unique([tournamentId, position])
   @@map("stage")
+}
+
+// A group (poule) of a round robin stage
+model Pool {
+  id       String @id @default(uuid(7)) @db.Uuid
+  stageId  String @map("stage_id") @db.Uuid
+  // "A", "B"...
+  name     String
+  position Int
+
+  stage     Stage           @relation(fields: [stageId], references: [id])
+  members   PoolMember[]
+  matches   Match[]
+  standings StageStanding[]
+
+  @@unique([stageId, position])
+  @@map("pool")
+}
+
+// Who plays in which group: written when the stage starts, then frozen
+model PoolMember {
+  poolId         String      @map("pool_id") @db.Uuid
+  registrationId String      @map("registration_id") @db.Uuid
+  // Seed inside the group, 1 is the best
+  position       Int
+  assignedBy     SeedingMode @map("assigned_by")
+
+  pool         Pool         @relation(fields: [poolId], references: [id])
+  registration Registration @relation(fields: [registrationId], references: [id])
+
+  @@id([poolId, registrationId])
+  @@unique([poolId, position])
+  @@index([registrationId])
+  @@map("pool_member")
+}
+
+// What separates a participant from the next one on the same points
+enum StandingTiebreak {
+  head_to_head
+  round_difference
+  rounds_won
+  seed
+
+  @@map("standing_tiebreak")
+}
+
+// Layer 2 of the cascade (derived): the standings of a round robin stage,
+// one row per participant, ranked inside its group
+model StageStanding {
+  stageId        String            @map("stage_id") @db.Uuid
+  registrationId String            @map("registration_id") @db.Uuid
+  poolId         String?           @map("pool_id") @db.Uuid
+  // Unique inside the group: the tiebreak chain ends on the seed
+  rank           Int
+  played         Int
+  wins           Int
+  draws          Int
+  losses         Int
+  roundsWon      Int               @map("rounds_won")
+  roundsLost     Int               @map("rounds_lost")
+  points         Int
+  // Why this participant is ahead of the next one on the same points;
+  // null when the points already separate them, or for the last one
+  tiebreak       StandingTiebreak?
+
+  stage        Stage        @relation(fields: [stageId], references: [id])
+  pool         Pool?        @relation(fields: [poolId], references: [id])
+  registration Registration @relation(fields: [registrationId], references: [id])
+
+  @@id([stageId, registrationId])
+  @@index([poolId])
+  @@map("stage_standing")
 }
 
 model Team {
@@ -390,6 +464,8 @@ model Match {
   id               String       @id @default(uuid(7)) @db.Uuid
   stageId          String       @map("stage_id") @db.Uuid
   bracket          MatchBracket @default(winners)
+  // The group of a round robin match
+  poolId           String?      @map("pool_id") @db.Uuid
   // Column of its bracket; the Swiss round number for Swiss stages
   bracketRound     Int          @map("bracket_round")
   position         Int
@@ -399,6 +475,7 @@ model Match {
   estimatedMinutes Int?         @map("estimated_minutes")
 
   stage        Stage           @relation(fields: [stageId], references: [id])
+  pool         Pool?           @relation(fields: [poolId], references: [id])
   slots        MatchSlot[]     @relation("MatchSlots")
   feeds        MatchSlot[]     @relation("SlotFeederMatch")
   results      MatchResult[]
@@ -473,6 +550,8 @@ model Registration {
   source          Source?              @relation(fields: [sourceId], references: [id])
   reportedEntries MatchResultEntrant[]
   slotAssignments SlotAssignment[]
+  poolMembers     PoolMember[]
+  standings       StageStanding[]
   wins            MatchOutcome[]       @relation("OutcomeWinner")
   losses          MatchOutcome[]       @relation("OutcomeLoser")
   picks           Prediction[]
