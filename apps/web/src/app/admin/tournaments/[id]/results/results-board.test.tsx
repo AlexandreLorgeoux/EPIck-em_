@@ -11,6 +11,7 @@ import type {
   Tournament,
 } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
+import { singleElimination } from "@/test/bracket";
 import { fakeApi } from "@/test/fake-api";
 import { ResultsBoard } from "./results-board";
 import { toastMessages, withToasts } from "@/test/toasts";
@@ -39,6 +40,7 @@ const slot = (
   team: name ? { id: `id-${name}`, name, tag: null } : null,
   score: null,
   winner: false,
+  from: null,
   ...extra,
 });
 
@@ -54,17 +56,26 @@ const match = (
   hasResult: false,
   scheduledAt: null,
   predictionLock: null,
+  bestOf: 1,
+  winnerTo: null,
+  loserTo: null,
   slots,
   ...extra,
 });
 
-const bracketOf = (semis: BracketMatch[], final: BracketMatch): Bracket => ({
-  stage: { id: "s1", name: "Bracket", format: "single_elim", seeding: "auto" },
-  rounds: [
-    { round: 1, matches: semis },
-    { round: 2, matches: [{ ...final, position: 1 }] },
-  ],
-});
+const bracketOf = (semis: BracketMatch[], final: BracketMatch): Bracket =>
+  singleElimination({
+    stage: {
+      id: "s1",
+      name: "Bracket",
+      format: "single_elim",
+      seeding: "auto",
+    },
+    rounds: [
+      { round: 1, matches: semis },
+      { round: 2, matches: [{ ...final, position: 1 }] },
+    ],
+  });
 
 // Alpha against Delta, Bravo against Charlie, the final still open
 const start = bracketOf(

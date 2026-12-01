@@ -31,6 +31,7 @@ const slot = (position: number, name: string | null, bye = false) =>
     team: name ? { id: name, name, tag: null } : null,
     score: null,
     winner: false,
+    from: null,
   }) as BracketSlot;
 
 const match = (n: number, extra: Partial<BracketMatch> = {}): BracketMatch => ({
@@ -41,13 +42,16 @@ const match = (n: number, extra: Partial<BracketMatch> = {}): BracketMatch => ({
   hasResult: false,
   scheduledAt: null,
   predictionLock: null,
+  bestOf: 1,
+  winnerTo: null,
+  loserTo: null,
   slots: [slot(1, "Alpha"), slot(2, "Bravo")],
   ...extra,
 });
 
 const bracketOf = (...matches: BracketMatch[]): Bracket => ({
   stage: { id: "s1", name: "Bracket", format: "single_elim", seeding: "auto" },
-  rounds: [{ round: 1, matches }],
+  rounds: [{ bracket: "winners", round: 1, matches }],
 });
 
 const start = bracketOf(

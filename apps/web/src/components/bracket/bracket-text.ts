@@ -1,4 +1,11 @@
-import type { Bracket, BracketMatch, MatchState } from "@/lib/api/models";
+import type {
+  Bracket,
+  BracketMatch,
+  BracketRound,
+  BracketSide,
+  BracketSlot,
+  MatchState,
+} from "@/lib/api/models";
 
 // Name of a round from its distance to the final: "Finale", "Demi-finales"
 export function roundName(round: number, rounds: number) {
@@ -7,6 +14,45 @@ export function roundName(round: number, rounds: number) {
   if (fromFinal === 1) return "Demi-finales";
   if (fromFinal === 2) return "Quarts de finale";
   return `Tour ${round}`;
+}
+
+const SIDE_NAMES: Record<BracketSide, string> = {
+  winners: "Tableau des gagnants",
+  losers: "Tableau des perdants",
+  grand_final: "Grande finale",
+};
+
+// "Tableau des perdants": only double elimination has several sides
+export const sideName = (side: BracketSide) => SIDE_NAMES[side];
+
+export const isDoubleElimination = (bracket: Bracket) =>
+  bracket.stage.format === "double_elim";
+
+// Name of a round inside its side of the bracket: "Demi-finales" in the
+// winners bracket, "Tour 2" or "Finale" in the losers bracket, "Revanche"
+// for the second grand final
+export function roundInSide(bracket: Bracket, entry: BracketRound) {
+  if (entry.bracket === "grand_final") {
+    return entry.round === 1 ? "Grande finale" : "Revanche";
+  }
+  const rounds = bracket.rounds.filter(
+    (r) => r.bracket === entry.bracket,
+  ).length;
+  if (entry.bracket === "losers") {
+    return entry.round === rounds ? "Finale" : `Tour ${entry.round}`;
+  }
+  return roundName(entry.round, rounds);
+}
+
+// Full name of a round, readable on its own: "Demi-finales" in single
+// elimination, "Tableau des perdants : tour 2" in double elimination
+export function roundTitle(bracket: Bracket, entry: BracketRound) {
+  const name = roundInSide(bracket, entry);
+  if (!isDoubleElimination(bracket)) return name;
+  if (entry.bracket === "grand_final") {
+    return entry.round === 1 ? name : "Grande finale : revanche";
+  }
+  return `${sideName(entry.bracket)} : ${name.toLowerCase()}`;
 }
 
 // Where a team goes next, as in "passe en demi-finale"
@@ -34,6 +80,8 @@ export function matchStatus(match: BracketMatch): string {
     stale: "À corriger : les équipes ont changé",
     conflict: "Résultat incohérent : à corriger",
     void: "Annulé",
+    skipped:
+      "Pas nécessaire : le tableau des gagnants a gagné la grande finale",
   };
   return states[match.state];
 }
@@ -47,21 +95,39 @@ export const needsAttention = (match: BracketMatch) =>
  * per save, never one per changed match, so the user is not flooded.
  */
 export function announceResult(bracket: Bracket, matchId: string): string {
-  const rounds = bracket.rounds.length;
   const located = bracket.rounds
-    .flatMap((r) => r.matches.map((match) => ({ round: r.round, match })))
+    .flatMap((entry) => entry.matches.map((match) => ({ entry, match })))
     .find(({ match }) => match.id === matchId);
   if (!located) return "Résultat enregistré.";
-  const { round, match } = located;
+  const { entry, match } = located;
   const winner = match.slots.find((slot) => slot.winner)?.team?.name;
+  const loser = match.slots.find((slot) => slot.team && !slot.winner)?.team
+    ?.name;
 
   let sentence: string;
   if (!winner) {
     sentence = `Résultat de ${match.label} enregistré.`;
-  } else if (round === rounds) {
-    sentence = `${winner} gagne la finale et remporte le tournoi.`;
+  } else if (!isDoubleElimination(bracket)) {
+    const rounds = bracket.rounds.length;
+    sentence =
+      entry.round === rounds
+        ? `${winner} gagne la finale et remporte le tournoi.`
+        : `${winner} gagne ${match.label} et passe ${nextStage(entry.round + 1, rounds)}.`;
+  } else if (entry.bracket === "grand_final") {
+    const name = entry.round === 1 ? "la grande finale" : "la revanche";
+    const reset = resetOf(bracket);
+    sentence =
+      championOf(bracket) === winner
+        ? `${winner} gagne ${name} et remporte le tournoi.`
+        : `${winner} gagne ${name} : revanche en ${reset?.label}.`;
   } else {
-    sentence = `${winner} gagne ${match.label} et passe ${nextStage(round + 1, rounds)}.`;
+    sentence = `${winner} gagne ${match.label} et joue ${match.winnerTo?.label}`;
+    if (loser && match.loserTo) {
+      sentence += ` ; ${loser} passe dans le tableau des perdants (${match.loserTo.label})`;
+    } else if (loser) {
+      sentence += ` ; ${loser} est éliminé`;
+    }
+    sentence += ".";
   }
 
   const toFix = bracket.rounds
@@ -76,46 +142,48 @@ export function announceResult(bracket: Bracket, matchId: string): string {
   return sentence;
 }
 
-// The team that won the final, once it is played
+// The second grand final, played if the losers bracket side wins the first
+const resetOf = (bracket: Bracket) =>
+  bracket.rounds.find((r) => r.bracket === "grand_final" && r.round === 2)
+    ?.matches[0] ?? null;
+
+const winnerName = (match: BracketMatch | undefined) =>
+  match?.state === "decided"
+    ? (match.slots.find((slot) => slot.winner)?.team?.name ?? null)
+    : null;
+
+// The team that won the tournament, once it is decided: the final, or in
+// double elimination the grand final, or its reset when it is played
 export function championOf(bracket: Bracket): string | null {
-  const final = bracket.rounds.at(-1)?.matches[0];
-  if (final?.state !== "decided") return null;
-  return final.slots.find((slot) => slot.winner)?.team?.name ?? null;
+  const grandFinal = bracket.rounds.find(
+    (r) => r.bracket === "grand_final" && r.round === 1,
+  )?.matches[0];
+  if (!grandFinal) return winnerName(bracket.rounds.at(-1)?.matches[0]);
+  const reset = resetOf(bracket);
+  if (!reset || reset.state === "skipped") return winnerName(grandFinal);
+  return winnerName(reset);
 }
 
-// Single elimination: matches 1 and 2 of a round feed match 1 of the next,
-// matches 3 and 4 feed match 2, and so on
-
-// Where the winner of a match goes; null for the final
-export function nextMatch(
-  bracket: Bracket,
-  round: number,
-  position: number,
-): BracketMatch | null {
-  const next = bracket.rounds.find((r) => r.round === round + 1);
-  return (
-    next?.matches.find((m) => m.position === Math.ceil(position / 2)) ?? null
-  );
-}
-
-// The match whose winner takes a slot; null in the first round
-export function feederMatch(
-  bracket: Bracket,
-  round: number,
-  position: number,
-  slot: number,
-): BracketMatch | null {
-  const previous = bracket.rounds.find((r) => r.round === round - 1);
-  const feeder = 2 * (position - 1) + slot;
-  return previous?.matches.find((m) => m.position === feeder) ?? null;
+// Where a slot's team comes from, while it is not known: "Vainqueur de
+// Match 1", "Perdant de Match 3"
+export function slotOrigin(slot: BracketSlot) {
+  if (!slot.from) return "À déterminer";
+  const who = slot.from.kind === "winner" ? "Vainqueur" : "Perdant";
+  return `${who} de ${slot.from.match.label}`;
 }
 
 // The path of the bracket in words: "Le vainqueur joue Match 5"
-export function nextText(bracket: Bracket, round: number, position: number) {
-  const next = nextMatch(bracket, round, position);
-  return next
-    ? `Le vainqueur joue ${next.label}`
-    : "Le vainqueur remporte le tournoi";
+export function nextText(bracket: Bracket, match: BracketMatch) {
+  if (match.winnerTo) {
+    return match.loserTo
+      ? `Le vainqueur joue ${match.winnerTo.label}, le perdant ${match.loserTo.label}`
+      : `Le vainqueur joue ${match.winnerTo.label}`;
+  }
+  const reset = resetOf(bracket);
+  if (reset && reset.id !== match.id) {
+    return `Le vainqueur remporte le tournoi, sauf si le tableau des perdants gagne : revanche en ${reset.label}`;
+  }
+  return "Le vainqueur remporte le tournoi";
 }
 
 /**
