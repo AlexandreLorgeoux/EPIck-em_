@@ -1,0 +1,5 @@
+# Generated or built files
+apps/api/src/generated/
+**/.next/
+**/dist/
+coverage/
