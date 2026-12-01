@@ -68,7 +68,19 @@ export interface TournamentTeam {
 export type SeedingMode = "manual" | "auto";
 
 // GET /tournaments/:id/bracket
-export type MatchState = "pending" | "decided" | "void" | "stale" | "conflict";
+// skipped: a grand final reset that is not needed
+export type MatchState =
+  "pending" | "decided" | "void" | "stale" | "conflict" | "skipped";
+
+// Part of a stage: single elimination only has winners
+export type BracketSide = "winners" | "losers" | "grand_final";
+
+export type BracketFormat = "single_elim" | "double_elim";
+
+export interface MatchRef {
+  id: string;
+  label: string;
+}
 
 export type PredictionLock = "bye" | "teams-unknown" | "started" | "played";
 
@@ -80,13 +92,20 @@ export interface BracketSlot {
   team: { id: string; name: string; tag: string | null } | null;
   score: number | null;
   winner: boolean;
+  // The match whose winner or loser takes this slot; null for a seed or a bye
+  from: { kind: "winner" | "loser"; match: MatchRef } | null;
 }
 
 export interface BracketMatch {
   id: string;
   label: string;
   position: number;
+  // 1, 3 or 5; a best of 3 or 5 is entered as games won
+  bestOf: number;
   state: MatchState;
+  // Where the winner and the loser play next; null when they do not
+  winnerTo: MatchRef | null;
+  loserTo: MatchRef | null;
   // False for a bye: decided without being played
   hasResult: boolean;
   // Planned start, ISO 8601 in UTC; null until an admin sets it
@@ -96,9 +115,21 @@ export interface BracketMatch {
   slots: BracketSlot[];
 }
 
+export interface BracketRound {
+  bracket: BracketSide;
+  round: number;
+  matches: BracketMatch[];
+}
+
 export interface Bracket {
-  stage: { id: string; name: string; format: string; seeding: SeedingMode };
-  rounds: { round: number; matches: BracketMatch[] }[];
+  stage: {
+    id: string;
+    name: string;
+    format: BracketFormat;
+    seeding: SeedingMode;
+  };
+  // In play order: winners bracket, losers bracket, grand final
+  rounds: BracketRound[];
 }
 
 // GET /me/predictions

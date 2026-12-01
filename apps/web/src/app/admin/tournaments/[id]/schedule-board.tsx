@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { roundName } from "@/components/bracket/bracket-text";
+import { roundTitle } from "@/components/bracket/bracket-text";
 import { MatchStart } from "@/components/bracket/match-start";
 import { FormField, controlClass } from "@/components/form-field";
 import { ErrorMessage } from "@/components/messages";
@@ -87,7 +87,6 @@ export function ScheduleBoard({
     if (tournament) onChanged?.(tournament.slug).catch(() => {});
   };
   const timeZone = tournament?.timezone ?? "UTC";
-  const rounds = bracket?.rounds.length ?? 0;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -119,15 +118,15 @@ export function ScheduleBoard({
             tournoi, à l&apos;heure de <strong>{zoneName(timeZone)}</strong> (
             {timeZone}).
           </p>
-          {bracket.rounds.map(({ round, matches }) => (
+          {bracket.rounds.map((entry) => (
             <section
-              key={round}
-              aria-label={roundName(round, rounds)}
+              key={`${entry.bracket}-${entry.round}`}
+              aria-label={roundTitle(bracket, entry)}
               className="flex flex-col gap-3"
             >
-              <h3 className="heading">{roundName(round, rounds)}</h3>
+              <h3 className="heading">{roundTitle(bracket, entry)}</h3>
               <ul className="flex flex-col gap-3">
-                {matches.map((match) => (
+                {entry.matches.map((match) => (
                   <li key={match.id} className="oc-card">
                     <MatchSchedule
                       // A new time from the server starts a fresh form

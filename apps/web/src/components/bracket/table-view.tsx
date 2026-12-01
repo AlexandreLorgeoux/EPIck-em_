@@ -1,11 +1,10 @@
 import { useId, type ReactNode } from "react";
 import type { Bracket, BracketMatch } from "@/lib/api/models";
 import {
-  feederMatch,
   matchStatus,
   needsAttention,
   nextText,
-  roundName,
+  roundTitle,
 } from "./bracket-text";
 import { MatchStart } from "./match-start";
 import { MatchAction, TeamLabel, scoreText } from "./match-parts";
@@ -44,18 +43,18 @@ export function TableView({
   ];
   return (
     <div className="flex flex-col gap-8">
-      {bracket.rounds.map(({ round, matches }) => (
+      {bracket.rounds.map((entry) => (
         <section
-          key={round}
-          aria-labelledby={`${id}-${round}`}
+          key={`${entry.bracket}-${entry.round}`}
+          aria-labelledby={`${id}-${entry.bracket}-${entry.round}`}
           className="flex flex-col gap-2"
         >
-          <h2 id={`${id}-${round}`} className="title">
-            {roundName(round, bracket.rounds.length)}
+          <h2 id={`${id}-${entry.bracket}-${entry.round}`} className="title">
+            {roundTitle(bracket, entry)}
           </h2>
           <table
             role="table"
-            aria-labelledby={`${id}-${round}`}
+            aria-labelledby={`${id}-${entry.bracket}-${entry.round}`}
             className="oc-table oc-matches"
           >
             <thead role="rowgroup">
@@ -68,7 +67,7 @@ export function TableView({
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {matches.map((match) => {
+              {entry.matches.map((match) => {
                 // Badges for played matches only: a bye is decided without a
                 // winner in the sporting sense
                 const decided = match.state === "decided" && match.hasResult;
@@ -76,9 +75,7 @@ export function TableView({
                   <TeamLabel
                     slot={match.slots[slot - 1]}
                     decided={decided}
-                    feeder={
-                      feederMatch(bracket, round, match.position, slot)?.label
-                    }
+                    drops={match.loserTo !== null}
                   />
                 );
                 return (
@@ -111,7 +108,7 @@ export function TableView({
                       {matchStatus(match)}
                     </td>
                     <td role="cell" data-label="Suite">
-                      {nextText(bracket, round, match.position)}
+                      {nextText(bracket, match)}
                     </td>
                     {renderPrediction && (
                       <td role="cell" data-label="Mon pronostic">

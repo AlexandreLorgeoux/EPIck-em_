@@ -1,28 +1,25 @@
 import type { BracketMatch, BracketSlot } from "@/lib/api/models";
 import { Icon } from "@/components/brand/icon";
 import { buttonClass } from "@/components/styles";
-import { isPlayable } from "./bracket-text";
+import { isPlayable, slotOrigin } from "./bracket-text";
 
 // A team in a match, with its outcome as an Oracup badge: the icon helps at
 // a glance, the word is what screen readers and color-blind users get
 export function TeamLabel({
   slot,
   decided,
-  feeder,
+  drops = false,
 }: {
   slot: BracketSlot;
   decided: boolean;
-  // Label of the match whose winner comes here
-  feeder?: string;
+  // Double elimination: the loser of this match drops to the losers
+  // bracket, so it is beaten but not out
+  drops?: boolean;
 }) {
   if (slot.state === "bye")
     return <span className="text-ink-soft">Exempt</span>;
   if (!slot.team)
-    return (
-      <span className="text-ink-soft">
-        {feeder ? `Vainqueur de ${feeder}` : "À déterminer"}
-      </span>
-    );
+    return <span className="text-ink-soft">{slotOrigin(slot)}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className={slot.winner ? "font-bold" : undefined}>
@@ -39,7 +36,7 @@ export function TeamLabel({
       {decided && !slot.winner && (
         <span className="oc-badge oc-badge--loss">
           <Icon name="close" />
-          Éliminé
+          {drops ? "Défaite" : "Éliminé"}
         </span>
       )}
     </span>

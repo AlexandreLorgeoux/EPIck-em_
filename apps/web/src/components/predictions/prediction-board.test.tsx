@@ -42,6 +42,9 @@ const match = (
   hasResult: predictionLock === "played",
   scheduledAt: null,
   predictionLock,
+  bestOf: 1,
+  winnerTo: null,
+  loserTo: null,
   slots: [alpha, bravo].map((team, i) => ({
     position: i + 1,
     state: predictionLock === "teams-unknown" ? "open" : "assigned",
@@ -49,12 +52,13 @@ const match = (
     team: predictionLock === "teams-unknown" ? null : team,
     score: predictionLock === "played" ? 2 - i : null,
     winner: predictionLock === "played" && i === 0,
+    from: null,
   })),
 });
 
 const bracketOf = (...matches: BracketMatch[]): Bracket => ({
   stage: { id: "s1", name: "Bracket", format: "single_elim", seeding: "auto" },
-  rounds: [{ round: 1, matches }],
+  rounds: [{ bracket: "winners", round: 1, matches }],
 });
 
 const prediction = (n: number, over: Partial<Prediction> = {}): Prediction => ({

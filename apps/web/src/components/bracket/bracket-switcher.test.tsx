@@ -6,9 +6,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Bracket } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
+import { singleElimination } from "@/test/bracket";
 import { BracketSwitcher } from "./bracket-switcher";
 
-const bracket: Bracket = {
+const bracket: Bracket = singleElimination({
   stage: { id: "s1", name: "Bracket", format: "single_elim", seeding: "auto" },
   rounds: [
     {
@@ -44,7 +45,7 @@ const bracket: Bracket = {
       ],
     },
   ],
-};
+});
 
 describe("BracketSwitcher, read-only", () => {
   it("shows both views without any result button", async () => {
@@ -77,5 +78,126 @@ describe("BracketSwitcher, read-only", () => {
     ]);
     expect(screen.getByRole("cell", { name: "2 – 0" })).toBeTruthy();
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("BracketSwitcher, double elimination", () => {
+  const ref = (label: string) => ({ id: label, label });
+  const open = (from: string, kind: "winner" | "loser" = "winner") => ({
+    position: 1,
+    state: "open" as const,
+    seed: null,
+    team: null,
+    score: null,
+    winner: false,
+    from: { kind, match: ref(from) },
+  });
+  const pending = (label: string, extra: object = {}) => ({
+    id: label,
+    label,
+    position: 1,
+    bestOf: 1,
+    state: "pending" as const,
+    hasResult: false,
+    scheduledAt: null,
+    predictionLock: "teams-unknown" as const,
+    winnerTo: null,
+    loserTo: null,
+    slots: [open("Match 1"), { ...open("Match 2", "loser"), position: 2 }],
+    ...extra,
+  });
+  const double: Bracket = {
+    stage: {
+      id: "s1",
+      name: "Bracket",
+      format: "double_elim",
+      seeding: "auto",
+    },
+    rounds: [
+      {
+        bracket: "winners",
+        round: 1,
+        matches: [
+          pending("Match 1", {
+            winnerTo: ref("Match 3"),
+            loserTo: ref("Match 2"),
+          }),
+        ],
+      },
+      {
+        bracket: "losers",
+        round: 1,
+        matches: [pending("Match 2", { winnerTo: ref("Match 3") })],
+      },
+      {
+        bracket: "grand_final",
+        round: 1,
+        matches: [pending("Match 3")],
+      },
+    ],
+  };
+
+  it("draws each side under its own heading, in both views", async () => {
+    const ui = userEvent.setup();
+    const { container } = render(
+      <BracketSwitcher bracket={double} timeZone="Europe/Paris" />,
+    );
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual([
+      "Tableau des gagnants",
+      "Tableau des perdants",
+      "Grande finale",
+    ]);
+    expect(
+      screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent),
+    ).toEqual(["Match 1", "Match 2", "Match 3"]);
+    expect(
+      screen.getByText("Le vainqueur joue Match 3, le perdant Match 2"),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Perdant de Match 2")).toHaveLength(3);
+    await expectNoAxeViolations(container);
+
+    await ui.click(screen.getByRole("button", { name: "Tableau" }));
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
+    ).toEqual([
+      "Tableau des gagnants : finale",
+      "Tableau des perdants : finale",
+      "Grande finale",
+    ]);
+    await expectNoAxeViolations(container);
+  });
+
+  it("says a beaten team drops to the losers bracket, not out", () => {
+    const team = (name: string, winner: boolean, position: number) => ({
+      position,
+      state: "assigned" as const,
+      seed: position,
+      team: { id: name, name, tag: null },
+      score: winner ? 2 : 0,
+      winner,
+      from: null,
+    });
+    const played: Bracket = {
+      ...double,
+      rounds: [
+        {
+          ...double.rounds[0],
+          matches: [
+            {
+              ...double.rounds[0].matches[0],
+              state: "decided",
+              hasResult: true,
+              slots: [team("Alpha", true, 1), team("Bravo", false, 2)],
+            },
+          ],
+        },
+        ...double.rounds.slice(1),
+      ],
+    };
+    render(<BracketSwitcher bracket={played} timeZone="Europe/Paris" />);
+    expect(screen.getByText("Défaite")).toBeTruthy();
+    expect(screen.queryByText("Éliminé")).toBeNull();
   });
 });
