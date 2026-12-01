@@ -188,6 +188,7 @@ enum ScoreAuditAction {
   result_corrected
   scoring_changed
   schedule_changed
+  best_of_changed
 
   @@map("score_audit_action")
 }

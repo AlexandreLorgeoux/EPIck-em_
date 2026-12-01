@@ -1,14 +1,19 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public, Roles } from '../auth/roles.decorator.js';
 import { uuidParam } from '../common/uuid-param.pipe.js';
 import { BracketService } from './bracket.service.js';
 import { GenerateBracketDto } from './dto/generate-bracket.dto.js';
+import { SetBestOfDto } from './dto/set-best-of.dto.js';
+import { RoundBestOfService } from './round-best-of.service.js';
 
 @Controller('tournaments/:id/bracket')
 export class BracketController {
-  constructor(private readonly bracket: BracketService) {}
+  constructor(
+    private readonly bracket: BracketService,
+    private readonly bestOf: RoundBestOfService,
+  ) {}
 
   @Public()
   @Get()
@@ -24,5 +29,16 @@ export class BracketController {
     @Body() dto: GenerateBracketDto,
   ) {
     return this.bracket.generate(id, dto);
+  }
+
+  // BO1, BO3 or BO5 for every match of a round, until it is played
+  @Roles('admin')
+  @Put('best-of')
+  setBestOf(
+    @Param('id', uuidParam()) id: string,
+    @Body() dto: SetBestOfDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.bestOf.set(id, dto, user);
   }
 }

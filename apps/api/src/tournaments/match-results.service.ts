@@ -65,6 +65,7 @@ export class MatchResultsService {
         where: { id: matchId },
         select: {
           label: true,
+          bestOf: true,
           outcome: { select: { state: true } },
           results: {
             orderBy: { version: 'desc' },
@@ -118,6 +119,16 @@ export class MatchResultsService {
         throw new ConflictException(
           `${current.label} cannot be played yet: both teams are not known`,
         );
+      }
+      // A best-of is entered as games won: the winner wins the majority
+      if (current.bestOf > 1) {
+        const needed = Math.ceil(current.bestOf / 2);
+        if (Math.max(first, second) !== needed) {
+          throw fieldException(
+            'scores',
+            `${current.label} is a best of ${current.bestOf}: enter the games won, the winner has ${needed}`,
+          );
+        }
       }
 
       // The reported teams are stored with the result (section 6.4), with

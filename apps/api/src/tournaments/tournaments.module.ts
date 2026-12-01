@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { BracketController } from './bracket.controller.js';
 import { BracketService } from './bracket.service.js';
+import { RoundBestOfService } from './round-best-of.service.js';
 import { LeaderboardController } from './leaderboard.controller.js';
 import { LeaderboardService } from './leaderboard.service.js';
 import { MatchResultsController } from './match-results.controller.js';
@@ -33,6 +34,7 @@ import { TournamentsService } from './tournaments.service.js';
     BracketRecomputeService,
     MatchResultsService,
     MatchScheduleService,
+    RoundBestOfService,
     ScoringService,
     LeaderboardService,
     TournamentEventsService,
