@@ -134,6 +134,7 @@ erDiagram
   match {
     uuid id PK
     uuid stage_id FK
+    enum bracket "winners, losers, grand_final"
     int bracket_round
     int position
     int best_of
@@ -205,7 +206,7 @@ erDiagram
     uuid tournament_id FK
     uuid match_id FK
     uuid actor_user_id FK
-    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed"
+    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed"
     jsonb old_value
     jsonb new_value
     text reason
@@ -213,7 +214,7 @@ erDiagram
   }
   match_outcome {
     uuid match_id PK
-    enum state "pending, decided, void, stale, conflict"
+    enum state "pending, decided, void, stale, conflict, skipped"
     bigint result_id FK
     uuid winner_registration_id FK
     uuid loser_registration_id FK
@@ -260,23 +261,25 @@ await prisma.$transaction(async (tx) => {
 
 ## Tournament status
 
-The API shows a `status` of `draft`, `running` or `finished`, but only `lifecycle` is stored: `draft` is a draft, `published` is running until every match has a decided `match_outcome`, then finished, and `archived` is finished. Only a draft can be edited or deleted (ticket #21).
+The API shows a `status` of `draft`, `running` or `finished`, but only `lifecycle` is stored: `draft` is a draft, `published` is running until every match has a decided `match_outcome` (or `skipped`, for a grand final reset that is not needed), then finished, and `archived` is finished. Only a draft can be edited or deleted (ticket #21).
 
 ## Bracket generation
 
-`POST /tournaments/:id/bracket` (ticket #23) builds a single-elimination bracket from the tournament's teams and starts the tournament, in one transaction:
+`POST /tournaments/:id/bracket` (tickets #23 and #75) builds a single- or double-elimination bracket from the tournament's teams and starts the tournament, in one transaction. It takes `seeding` (`manual` or `auto`), and optionally `format` (`single_elim`, the default, or `double_elim`), `grandFinalReset` (double elimination, `true` by default) and `bestOf` (1, 3 or 5 for every match, 1 by default):
 
 1. Seeds go to `registration.seed`: the order set with `PUT /tournaments/:id/seeding` (manual), or a random draw (auto).
-2. One `stage` (`single_elim`), one `match` per bracket match, and two `match_slot` rows per match saying where each participant comes from: a seed, a bye, or the winner of an earlier match.
+2. One `stage` (its `format`, and `params.grandFinalReset` for double elimination), one `match` per bracket match with its `bracket` (`winners`, `losers` or `grand_final`) and `best_of`, and two `match_slot` rows per match saying where each participant comes from: a seed, a bye, or the winner or loser of an earlier match.
 3. The engine (`apps/api/src/engine`) computes layer 1 of the cascade, and the derived `slot_assignment` and `match_outcome` rows are written with `app.recompute` on. A team facing a bye is already through to the next round.
 
-The best seeds meet as late as possible (1 plays 8, 4 plays 5...), and byes go to the top seeds when the number of teams is not a power of two.
+The best seeds meet as late as possible (1 plays 8, 4 plays 5...), and byes go to the top seeds when the number of teams is not a power of two. How double elimination places the losers and plays the grand final is in [tournament-formats.md](./tournament-formats.md).
+
+`GET /tournaments/:id/bracket` returns the rounds in play order, each with its `bracket` and `round`: the winners bracket, then the losers bracket, then the grand final. Each match has its `bestOf`, `winnerTo` and `loserTo` (the match its winner and its loser play next, `{ id, label }` or null), and each slot its `from` (`{ kind: "winner" | "loser", match }`, null for a seed or a bye).
 
 ## Match results
 
 `POST /matches/:id/result` (ticket #24), admin only, takes `{ "scores": [3, 1], "winnerSlot": 1 }`, scores in slot order. In one transaction:
 
-1. Checks that both teams are known, the match is not a bye, the score is not a tie and the winner has the higher score.
+1. Checks that both teams are known, the match is not a bye nor a grand final reset that is not needed, the score is not a tie and the winner has the higher score. A best of 3 or 5 is entered as games won: the winner has 2 or 3.
 2. Saves the raw result: a `match_result` version with `declared_winner_slot` and `reported_by`, the two teams in `match_result_entrant`, and the score as one `round` with its `round_score` rows.
 3. Runs layer 1 again for the whole tournament and replaces its `slot_assignment` and `match_outcome` rows, so the winner fills the next match.
 
@@ -337,6 +340,7 @@ Leaderboard and live updates, ticket #52 (public, with the same visibility as th
 | Endpoint | Does |
 | --- | --- |
 | `GET /tournaments/:id/leaderboard?page=1&pageSize=20` | Everyone who predicted, with `rank`, `user` (id and display name only), `points`, `correctPicks` and `predictions`. Ranked by points, then correct picks, then the earliest first prediction; the user id ends any tie, so the order is stable. `total` for paging, `me` for the signed-in user's own row, and the `version`. |
+| `PUT /tournaments/:id/bracket/best-of` | Admin only. Sets the best-of (`1`, `3` or `5`) of every match of a round: `{ "bracket": "losers", "round": 2, "bestOf": 3 }`. Refused once a match of the round has a result (409); an unknown round gives a 404. Each change is logged (`best_of_changed`) and sends a `bracket` event. |
 | `PUT /matches/:id/schedule` | Admin only. Sets the start of a match (`scheduledAt`, ISO 8601 with a time zone, stored in UTC) or clears it (`null`). Predictions lock at that time. A bye or a played match is refused (409); a time already passed can no longer change, nor be cleared (409), so locked predictions never reopen; a new time must be in the future (400). Each change is logged (`schedule_changed`) and sends a `bracket` event. |
 | `GET /tournaments/:id/events` | Server-sent events. `sync` first, then `match-result` (with `matchId`), `bracket` and `leaderboard` right after each result or correction is committed, and `leaderboard` after a scoring change. A comment every 25 s keeps the connection open. While the server stops, open streams end and new ones get a 503: the client opens another later, and the version in `sync` tells it whether to read again. |
 
