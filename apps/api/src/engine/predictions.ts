@@ -67,9 +67,9 @@ export function scorePrediction(
     return { status: 'cancelled', points: 0 };
   }
   // Pending, stale or in conflict: nothing to resolve yet
-  if (match.state !== 'decided' || match.winner === null) {
-    return { status: 'pending', points: 0 };
-  }
+  if (match.state !== 'decided') return { status: 'pending', points: 0 };
+  // A draw: nobody picked it, since a pick is a team
+  if (match.winner === null) return { status: 'wrong', points: 0 };
   if (prediction.picked !== match.winner) {
     return { status: 'wrong', points: 0 };
   }

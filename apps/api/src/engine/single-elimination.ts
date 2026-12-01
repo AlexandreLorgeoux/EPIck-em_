@@ -28,6 +28,8 @@ export interface PlannedMatch {
   // The grand final reset: played only if the grand final it repeats is
   // won by the losers bracket side (slot 2)
   resetOf?: string;
+  // Round robin: index of the group the match belongs to
+  group?: number;
 }
 
 const KEY_PREFIX: Record<BracketSide, string> = {

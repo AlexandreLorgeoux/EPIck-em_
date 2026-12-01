@@ -26,13 +26,20 @@ export function matchScore(rounds: readonly RoundScores[]): [number, number] {
 }
 
 // What layer 1 reads from the current result of a match: the winning
-// slot, or a conflict when the rounds and the declared winner disagree
+// slot, or a conflict when the rounds and the declared winner disagree.
+// A tie with no declared winner is a draw where the stage allows draws
+// (round robin), and no result otherwise.
 export function resultWinner(
   rounds: readonly RoundScores[],
   declaredWinnerSlot: number | null,
-): 1 | 2 | 'conflict' | null {
+  allowDraw = false,
+): 1 | 2 | 'draw' | 'conflict' | null {
   const fromRounds = roundsWinner(rounds);
-  if (declaredWinnerSlot === null) return fromRounds;
+  if (declaredWinnerSlot === null) {
+    return fromRounds === null && allowDraw && rounds.length
+      ? 'draw'
+      : fromRounds;
+  }
   if (fromRounds !== null && fromRounds !== declaredWinnerSlot) {
     return 'conflict';
   }
