@@ -11,7 +11,7 @@ everything after it, predictions included.
 | --- | --- | --- |
 | Single elimination | Done (sprint 2) | `single-elimination.ts` |
 | Double elimination | Done (ticket #75) | `double-elimination.ts` |
-| Round robin | Planned (ticket #76) | |
+| Round robin | Done (ticket #76) | `round-robin.ts` |
 | Swiss | Planned (ticket #77) | |
 | Free-for-all | Planned (ticket #78) | |
 
@@ -124,3 +124,76 @@ participants, and plays every stage from 2 to 17 participants to the end:
 each participant but the champion is out after exactly two losses.
 `test/double-elimination.e2e-spec.ts` covers generation, the reset, a
 forfeit, best-of rules and a correction compared with a full rebuild.
+
+## Round robin
+
+Participants are split into **groups** (*poules*), and everyone meets
+everyone in their group once. Matches never feed other matches: what counts
+is the **standings** of each group.
+
+### Groups
+
+`POST /tournaments/:id/bracket` with `format: "round_robin"` takes `groups`
+(1 by default) and `groupDraw`:
+
+- `snake` (default): seeds are dealt like a snake. With 3 groups, seeds 1,
+  2, 3 open groups A, B, C, then 4, 5, 6 go to C, B, A, then 7, 8, 9 to A, B,
+  C. Every group gets a fair share of strong and weak seeds.
+- `manual`: `groupTeams` lists the team ids of each group, best first. Every
+  team of the tournament appears once, at least 2 per group.
+
+Groups are named A, B, C... Who plays in which group (`pool_member`) is
+written when the stage starts, then frozen.
+
+### Schedule
+
+Each group is planned by the **circle method**: one participant stays in
+place, the others turn around it after each round. With k participants
+there are k - 1 rounds (*journées*) where everybody plays once. With an odd
+number, one extra place is a rest: k rounds, and each participant rests
+once. All groups play the same rounds, and matches are numbered round by
+round, group by group. The participant that stays in place swaps sides
+every other round, so nobody is always slot 1.
+
+### Results and draws
+
+A round robin match can end in a **draw**: level scores, `winnerSlot: null`.
+Elimination brackets still refuse level scores. A best of 3 or 5 never ends
+in a draw. A draw is a decided match with no winner: predictions on it are
+`wrong`, since a pick is a team.
+
+### Points and standings
+
+The stage sets the points of a win, a draw and a loss (`points`, 3, 1 and 0
+by default). The standings are layer 2 of the cascade (`stage_standing`),
+recomputed with every result, correction and rebuild. Participants are
+ranked by points, then, between participants on the same points:
+
+1. **Head-to-head**: the points of the matches between them only, read
+   among everybody on those points;
+2. **Round difference**: rounds (or goals, in a best of 1) won minus lost;
+3. **Rounds won**;
+4. **Seed** inside the group, so the order is always complete.
+
+Each row says which of these put it ahead of the next one on the same
+points (`tiebreak`), and the web page says it in words ("Devant Bravo grâce
+à la confrontation directe").
+
+Every round robin match counts as round 1 for the points of predictions.
+
+### Example: a group of 4
+
+| Round | Matches |
+| --- | --- |
+| 1 | 1 - 4, 2 - 3 |
+| 2 | 3 - 1, 4 - 2 |
+| 3 | 1 - 2, 3 - 4 |
+
+### Tests
+
+`round-robin.spec.ts` checks the snake, that every pair meets once in
+groups of 2 to 8 with nobody playing twice in a round, the rests, draws and
+each tiebreak. `test/round-robin.e2e-spec.ts` covers generation (snake,
+manual, errors), draws, standings with another points scale, a correction
+compared with a full rebuild, and predictions on a draw.
+
