@@ -29,8 +29,8 @@ export interface BracketState {
 
 // The current result of a match, as layer 1 reads it
 export interface ReportedResult {
-  // Winning slot (see resultWinner), or a conflict
-  winner: 1 | 2 | 'conflict';
+  // Winning slot (see resultWinner), a draw (round robin), or a conflict
+  winner: 1 | 2 | 'draw' | 'conflict';
   // Who the result says played in slots 1 and 2. A result naming other
   // teams than the slots now hold is stale (data model, section 6.4).
   // Left out, the teams are not checked.
@@ -146,6 +146,10 @@ function decide(
   }
   if (result.winner === 'conflict') {
     return { state: 'conflict', winner: null, loser: null };
+  }
+  // Decided, with nobody ahead: only a round robin match takes a draw
+  if (result.winner === 'draw') {
+    return { state: 'decided', winner: null, loser: null };
   }
   const [winner, loser] =
     result.winner === 1 ? [first, second] : [second, first];
