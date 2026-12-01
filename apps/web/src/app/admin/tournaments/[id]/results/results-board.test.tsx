@@ -57,6 +57,7 @@ const match = (
   scheduledAt: null,
   predictionLock: null,
   bestOf: 1,
+  group: null,
   winnerTo: null,
   loserTo: null,
   slots,

@@ -18,6 +18,8 @@ const paths = {
       <path d="M12 11v5.5M12 7.5v.01" />
     </>
   ),
+  // Same style: two bars, for a draw
+  equal: <path d="M6 9.5h12M6 14.5h12" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

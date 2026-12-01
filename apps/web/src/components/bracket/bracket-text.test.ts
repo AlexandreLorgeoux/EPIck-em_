@@ -5,7 +5,7 @@ import type {
   BracketRound,
   BracketSlot,
 } from "@/lib/api/models";
-import { singleElimination } from "@/test/bracket";
+import { roundRobin, singleElimination } from "@/test/bracket";
 import {
   announceChanges,
   announceResult,
@@ -13,8 +13,10 @@ import {
   matchStatus,
   nextText,
   roundName,
+  pointsText,
   roundTitle,
   slotOrigin,
+  tiebreakText,
 } from "./bracket-text";
 
 const slot = (
@@ -44,6 +46,7 @@ const match = (
   scheduledAt: null,
   predictionLock: null,
   bestOf: 1,
+  group: null,
   winnerTo: null,
   loserTo: null,
   slots,
@@ -221,7 +224,9 @@ describe("double elimination", () => {
         name: "Bracket",
         format: "double_elim",
         seeding: "auto",
+        points: null,
       },
+      groups: [],
       rounds: [
         round(
           "winners",
@@ -405,5 +410,51 @@ describe("announceChanges", () => {
       "2 résultats mis à jour : Match 1, Match 2.",
     );
     expect(announceChanges(state(true, true), state(true, true))).toBe("");
+  });
+});
+
+describe("round robin", () => {
+  it("names each round a matchday", () => {
+    const b = roundRobin();
+    expect(b.rounds.map((r) => roundTitle(b, r))).toEqual([
+      "Journée 1",
+      "Journée 2",
+      "Journée 3",
+    ]);
+  });
+
+  it("tells a win and a draw with the group", () => {
+    const b = roundRobin();
+    expect(announceResult(b, "m2")).toBe(
+      "Alpha bat Charlie 2 – 0 dans le groupe A.",
+    );
+    expect(announceResult(b, "m1")).toBe(
+      "Match nul entre Alpha et Bravo, 1 – 1 dans le groupe A.",
+    );
+  });
+
+  it("crowns the leader of a single group once every match is played", () => {
+    const b = roundRobin();
+    expect(championOf(b)).toBeNull();
+    b.rounds[2].matches[0] = {
+      ...b.rounds[2].matches[0],
+      state: "decided",
+      hasResult: true,
+    };
+    expect(championOf(b)).toBe("Alpha");
+    b.groups.push({ ...b.groups[0], id: "g2", name: "B" });
+    expect(championOf(b)).toBeNull();
+  });
+
+  it("explains the tiebreaks and the points in words", () => {
+    expect(tiebreakText("round_difference", "Bravo")).toBe(
+      "Devant Bravo grâce à la différence de manches",
+    );
+    expect(tiebreakText("rounds_won", "Bravo")).toBe(
+      "Devant Bravo grâce aux manches gagnées",
+    );
+    expect(pointsText({ win: 2, draw: 1, loss: 0 })).toBe(
+      "Victoire 2 points, nul 1 point, défaite 0 point",
+    );
   });
 });
