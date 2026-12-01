@@ -23,6 +23,27 @@ place.
 Copier `.env.example` en `.env` et renseigner les valeurs (voir les
 commentaires du fichier). Ne jamais committer de fichier `.env`.
 
+## Contribuer
+
+Installation pas à pas, stratégie de branches, convention de commits et
+règles de revue : [CONTRIBUTING.md](./CONTRIBUTING.md). Merci de respecter le
+[code de conduite](./CODE_OF_CONDUCT.md). Les changements de chaque version
+sont listés dans le [CHANGELOG](./CHANGELOG.md).
+
+## Utilisation de l'IA
+
+L'équipe utilise des assistants de code basés sur l'IA générative, comme le
+permet le sujet, pour :
+
+- écrire du code et des tests à partir des tickets ;
+- relire du code ;
+- rédiger des brouillons de documentation et de tickets ;
+- explorer une bibliothèque ou une API inconnue.
+
+Chaque ligne fusionnée est relue, comprise et testée par un membre de
+l'équipe, qui en reste responsable. Le fichier [AGENTS.md](./AGENTS.md) donne
+à ces assistants le contexte et les règles du projet.
+
 ## Licence
 
 Voir [LICENSE](./LICENSE) (MIT).
