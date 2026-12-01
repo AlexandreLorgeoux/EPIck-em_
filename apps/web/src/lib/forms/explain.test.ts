@@ -77,6 +77,15 @@ describe("explainFieldError", () => {
     );
     expect(
       explainFieldError(
+        "scores",
+        "Match 4 is a best of 5: enter the games won, the winner has 3",
+        { labels },
+      ),
+    ).toBe(
+      "Match 4 se joue en BO5 : saisis les manches gagnées, le vainqueur en a 3 (par exemple 3 – 2).",
+    );
+    expect(
+      explainFieldError(
         "reason",
         "reason is required to correct Match 3: say why the result changes",
         { labels },
