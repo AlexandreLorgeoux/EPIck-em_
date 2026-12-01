@@ -9,6 +9,12 @@ import { fieldException } from '../common/validation-errors.js';
 import { matchScore, type RoundScores } from '../engine/result.js';
 import { planDoubleElimination } from '../engine/double-elimination.js';
 import {
+  DEFAULT_POINTS,
+  planRoundRobin,
+  snakeGroups,
+  type PointsScale,
+} from '../engine/round-robin.js';
+import {
   matchKey,
   planSingleElimination,
 } from '../engine/single-elimination.js';
@@ -48,13 +54,14 @@ export class BracketService {
     private readonly recompute: BracketRecomputeService,
   ) {}
 
-  // Builds the bracket (single or double elimination) and starts the
-  // tournament, in one transaction: either all of it is saved, or nothing
+  // Builds the bracket (single or double elimination) or the groups of a
+  // round robin, and starts the tournament, in one transaction: either all
+  // of it is saved, or nothing
   async generate(tournamentId: string, dto: GenerateBracketDto) {
     await this.tournaments.getDraft(tournamentId, 'started');
     const registrations = await this.prisma.registration.findMany({
       where: { tournamentId, ...ACTIVE_REGISTRATION },
-      select: { id: true, seed: true },
+      select: { id: true, seed: true, teamId: true },
     });
     if (registrations.length < 2) {
       throw new ConflictException(
@@ -68,11 +75,16 @@ export class BracketService {
 
     const format = dto.format ?? 'single_elim';
     const grandFinalReset = dto.grandFinalReset ?? true;
-    const plan =
-      format === 'double_elim'
-        ? planDoubleElimination(ordered.length, { grandFinalReset })
-        : planSingleElimination(ordered.length);
+    const points: PointsScale = dto.points ?? DEFAULT_POINTS;
     const bySeed = new Map(ordered.map((r, i) => [i + 1, r.id]));
+    // Round robin: the seeds of each group, best first
+    const groups = format === 'round_robin' ? this.groupsOf(ordered, dto) : [];
+    const plan =
+      format === 'round_robin'
+        ? planRoundRobin(groups).matches
+        : format === 'double_elim'
+          ? planDoubleElimination(ordered.length, { grandFinalReset })
+          : planSingleElimination(ordered.length);
 
     await this.prisma.$transaction(async (tx) => {
       for (const [seed, id] of bySeed) {
@@ -82,15 +94,47 @@ export class BracketService {
         data: {
           tournamentId,
           position: 1,
-          name: 'Bracket',
+          name: format === 'round_robin' ? 'Poules' : 'Bracket',
           format,
           seedingMode: dto.seeding,
-          params: format === 'double_elim' ? { grandFinalReset } : {},
+          params:
+            format === 'double_elim'
+              ? { grandFinalReset }
+              : format === 'round_robin'
+                ? { points: { ...points } }
+                : {},
         },
+      });
+      // Groups "A", "B"... and who plays in each, frozen from now on
+      const pools = await tx.pool.createManyAndReturn({
+        data: groups.map((_, i) => ({
+          stageId: stage.id,
+          name: String.fromCharCode(65 + i),
+          position: i + 1,
+        })),
+        select: { id: true, position: true },
+      });
+      const poolId = (group: number | undefined) =>
+        group === undefined
+          ? null
+          : pools.find((p) => p.position === group + 1)!.id;
+      await tx.poolMember.createMany({
+        data: groups.flatMap((seeds, group) =>
+          seeds.map((seed, i) => ({
+            poolId: poolId(group)!,
+            registrationId: bySeed.get(seed)!,
+            position: i + 1,
+            assignedBy:
+              dto.groupDraw === 'manual'
+                ? ('manual' as const)
+                : ('auto' as const),
+          })),
+        ),
       });
       const matches = await tx.match.createManyAndReturn({
         data: plan.map((m) => ({
           stageId: stage.id,
+          poolId: poolId(m.group),
           bracket: m.bracket,
           bracketRound: m.round,
           position: m.position,
@@ -145,6 +189,7 @@ export class BracketService {
           ],
           include: {
             _count: { select: { results: true } },
+            pool: { select: { id: true, name: true } },
             outcome: {
               include: {
                 result: {
@@ -230,6 +275,8 @@ export class BracketService {
         label: match.label,
         position: match.position,
         bestOf: match.bestOf,
+        // The group of a round robin match, null otherwise
+        group: match.pool,
         state: match.outcome?.state ?? 'pending',
         // Where the winner and the loser play next; null when they do not
         winnerTo: ref(sentTo.get(match.id)?.winner),
@@ -280,13 +327,118 @@ export class BracketService {
         name: stage.name,
         format: stage.format,
         seeding: stage.seedingMode,
+        // Points of a round robin match, null for other formats
+        points:
+          stage.format === 'round_robin'
+            ? ((stage.params as { points?: PointsScale }).points ??
+              DEFAULT_POINTS)
+            : null,
       },
       rounds: [...rounds.values()],
+      groups: await this.groups(stage.id, stage.matches),
     };
   }
 
+  // Groups of a round robin stage with their standings, and who rests in
+  // each round; empty for other formats
+  private async groups(
+    stageId: string,
+    matches: {
+      poolId: string | null;
+      bracketRound: number;
+      slots: { assignment: { registrationId: string | null } | null }[];
+    }[],
+  ) {
+    const team = { select: { id: true, name: true, tag: true } };
+    const pools = await this.prisma.pool.findMany({
+      where: { stageId },
+      orderBy: { position: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        members: {
+          orderBy: { position: 'asc' },
+          select: { registrationId: true, registration: { select: { team } } },
+        },
+        standings: {
+          orderBy: { rank: 'asc' },
+          include: { registration: { select: { team } } },
+        },
+      },
+    });
+    return pools.map((pool) => {
+      const ofPool = matches.filter((m) => m.poolId === pool.id);
+      const rounds = [...new Set(ofPool.map((m) => m.bracketRound))].sort(
+        (a, b) => a - b,
+      );
+      return {
+        id: pool.id,
+        name: pool.name,
+        standings: pool.standings.map((row) => ({
+          rank: row.rank,
+          team: row.registration.team,
+          played: row.played,
+          wins: row.wins,
+          draws: row.draws,
+          losses: row.losses,
+          roundsWon: row.roundsWon,
+          roundsLost: row.roundsLost,
+          points: row.points,
+          tiebreak: row.tiebreak,
+        })),
+        // With an odd number of teams, one sits out each round
+        rests: rounds.flatMap((round) => {
+          const playing = new Set(
+            ofPool
+              .filter((m) => m.bracketRound === round)
+              .flatMap((m) => m.slots.map((s) => s.assignment?.registrationId)),
+          );
+          return pool.members
+            .filter((m) => !playing.has(m.registrationId))
+            .map((m) => ({ round, team: m.registration.team }));
+        }),
+      };
+    });
+  }
+
+  // The seeds of each group: by snake, or as the admin listed the teams
+  private groupsOf(
+    ordered: { id: string; teamId: string | null }[],
+    dto: GenerateBracketDto,
+  ): number[][] {
+    const seedOf = new Map(ordered.map((r, i) => [r.teamId, i + 1]));
+    if (dto.groupDraw !== 'manual') {
+      const count = dto.groups ?? 1;
+      if (ordered.length < 2 * count) {
+        throw fieldException(
+          'groups',
+          `Each group needs at least 2 teams: ${ordered.length} teams make ${Math.floor(ordered.length / 2)} groups at most`,
+        );
+      }
+      return snakeGroups(ordered.length, count);
+    }
+    const lists = dto.groupTeams ?? [];
+    const listed = lists.flat();
+    const valid =
+      lists.length > 0 &&
+      lists.every((g) => Array.isArray(g) && g.length >= 2) &&
+      (dto.groups === undefined || dto.groups === lists.length) &&
+      listed.length === ordered.length &&
+      new Set(listed).size === listed.length &&
+      listed.every((id) => seedOf.has(id));
+    if (!valid) {
+      throw fieldException(
+        'groupTeams',
+        `groupTeams must list every team of the tournament once, in groups of at least 2: this tournament has ${ordered.length} teams`,
+      );
+    }
+    return lists.map((group) => group.map((id) => seedOf.get(id)!));
+  }
+
   // Manual seeding needs seeds 1 to n, each once
-  private manualOrder(registrations: { id: string; seed: number | null }[]) {
+  private manualOrder<T extends { id: string; seed: number | null }>(
+    registrations: T[],
+  ) {
     const seeds = registrations.map((r) => r.seed);
     const complete =
       seeds.every((s) => s !== null) &&

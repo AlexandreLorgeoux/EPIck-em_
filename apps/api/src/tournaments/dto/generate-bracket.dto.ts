@@ -1,8 +1,47 @@
-import { IsBoolean, IsIn, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 export const SEEDING_MODES = ['manual', 'auto'] as const;
-export const BRACKET_FORMATS = ['single_elim', 'double_elim'] as const;
+export const BRACKET_FORMATS = [
+  'single_elim',
+  'double_elim',
+  'round_robin',
+] as const;
 export const BEST_OF = [1, 3, 5] as const;
+export const GROUP_DRAWS = ['snake', 'manual'] as const;
+
+const POINTS = (field: string) => ({
+  int: { message: `${field} must be a whole number of points` },
+  min: { message: `${field} must be 0 or more` },
+  max: { message: `${field} must be 100 or less` },
+});
+
+// Points of a round robin match: win, draw, loss
+export class PointsScaleDto {
+  @IsInt(POINTS('win').int)
+  @Min(0, POINTS('win').min)
+  @Max(100, POINTS('win').max)
+  win: number;
+
+  @IsInt(POINTS('draw').int)
+  @Min(0, POINTS('draw').min)
+  @Max(100, POINTS('draw').max)
+  draw: number;
+
+  @IsInt(POINTS('loss').int)
+  @Min(0, POINTS('loss').min)
+  @Max(100, POINTS('loss').max)
+  loss: number;
+}
 
 export class GenerateBracketDto {
   // manual: use the seeds set with PUT /seeding; auto: random seeds
@@ -12,7 +51,7 @@ export class GenerateBracketDto {
   // Single elimination when left out
   @IsOptional()
   @IsIn(BRACKET_FORMATS, {
-    message: 'format must be single_elim or double_elim',
+    message: 'format must be single_elim, double_elim or round_robin',
   })
   format?: (typeof BRACKET_FORMATS)[number];
 
@@ -27,4 +66,29 @@ export class GenerateBracketDto {
   @IsOptional()
   @IsIn(BEST_OF, { message: 'bestOf must be 1, 3 or 5' })
   bestOf?: (typeof BEST_OF)[number];
+
+  // Round robin only: number of groups, 1 when left out
+  @IsOptional()
+  @IsInt({ message: 'groups must be a whole number' })
+  @Min(1, { message: 'groups must be 1 or more' })
+  @Max(16, { message: 'groups must be 16 or less' })
+  groups?: number;
+
+  // Round robin only: snake by seed (the default), or the groups given in
+  // groupTeams
+  @IsOptional()
+  @IsIn(GROUP_DRAWS, { message: 'groupDraw must be snake or manual' })
+  groupDraw?: (typeof GROUP_DRAWS)[number];
+
+  // Manual groups: team ids of each group, best seed first. Checked by the
+  // service: every team of the tournament once, at least 2 per group.
+  @IsOptional()
+  @IsArray({ message: 'groupTeams must be a list of groups of team ids' })
+  groupTeams?: string[][];
+
+  // Round robin only: 3, 1 and 0 when left out
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PointsScaleDto)
+  points?: PointsScaleDto;
 }

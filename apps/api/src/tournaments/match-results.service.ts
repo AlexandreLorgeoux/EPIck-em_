@@ -37,26 +37,33 @@ export class MatchResultsService {
   // the earlier ones stay, append-only. Returns the updated bracket.
   async record(matchId: string, dto: RecordResultDto, user: AuthUser) {
     const [first, second] = dto.scores;
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      select: { stage: { select: { tournamentId: true, format: true } } },
+    });
+    if (!match) throw new NotFoundException(`No match ${matchId}`);
+    const { tournamentId, format } = match.stage;
+
     const winner = roundsWinner([[first, second]]);
-    if (winner === null) {
+    if (winner === null && format !== 'round_robin') {
       throw fieldException(
         'scores',
         'A match cannot end in a tie: enter the score that decided it',
       );
     }
-    if (winner !== dto.winnerSlot) {
+    // A round robin match can end in a draw: no winner to declare
+    if (winner === null && dto.winnerSlot !== null) {
+      throw fieldException(
+        'winnerSlot',
+        'winnerSlot must be null for a draw: the scores are level',
+      );
+    }
+    if (winner !== null && winner !== dto.winnerSlot) {
       throw fieldException(
         'winnerSlot',
         'winnerSlot must be the slot with the higher score',
       );
     }
-
-    const match = await this.prisma.match.findUnique({
-      where: { id: matchId },
-      select: { stage: { select: { tournamentId: true } } },
-    });
-    if (!match) throw new NotFoundException(`No match ${matchId}`);
-    const { tournamentId } = match.stage;
 
     const version = await this.prisma.$transaction(async (tx) => {
       // Read under the lock, so the checks still hold when the result is saved
@@ -123,7 +130,7 @@ export class MatchResultsService {
       // A best-of is entered as games won: the winner wins the majority
       if (current.bestOf > 1) {
         const needed = Math.ceil(current.bestOf / 2);
-        if (Math.max(first, second) !== needed) {
+        if (Math.max(first, second) !== needed || first === second) {
           throw fieldException(
             'scores',
             `${current.label} is a best of ${current.bestOf}: enter the games won, the winner has ${needed}`,

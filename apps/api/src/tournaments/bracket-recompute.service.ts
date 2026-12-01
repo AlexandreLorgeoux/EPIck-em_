@@ -12,6 +12,11 @@ import {
 } from '../engine/result.js';
 import { scoringRound } from '../engine/double-elimination.js';
 import {
+  computeStandings,
+  DEFAULT_POINTS,
+  type PointsScale,
+} from '../engine/round-robin.js';
+import {
   matchKey,
   type Feeder,
   type PlannedMatch,
@@ -46,6 +51,7 @@ export class BracketRecomputeService {
     const ofTournament = { match: { stage: { tournamentId } } };
     await tx.slotAssignment.deleteMany({ where: { matchSlot: ofTournament } });
     await tx.matchOutcome.deleteMany({ where: ofTournament });
+    await tx.stageStanding.deleteMany({ where: { stage: { tournamentId } } });
     await tx.prediction.updateMany({
       where: ofTournament,
       data: { status: 'pending', points: 0, resolvedAt: null },
@@ -57,10 +63,16 @@ export class BracketRecomputeService {
     await this.lock(tx, tournamentId);
     const matches = await tx.match.findMany({
       where: {
-        stage: { tournamentId, format: { in: ['single_elim', 'double_elim'] } },
+        stage: {
+          tournamentId,
+          format: { in: ['single_elim', 'double_elim', 'round_robin'] },
+        },
       },
       select: {
         id: true,
+        stageId: true,
+        poolId: true,
+        stage: { select: { format: true } },
         bracket: true,
         bracketRound: true,
         position: true,
@@ -134,7 +146,11 @@ export class BracketRecomputeService {
         scoreOf(round, 1),
         scoreOf(round, 2),
       ]);
-      const winner = resultWinner(rounds, current.declaredWinnerSlot);
+      const winner = resultWinner(
+        rounds,
+        current.declaredWinnerSlot,
+        m.stage.format === 'round_robin',
+      );
       if (winner === null) continue;
       const entrant = (slot: number) =>
         current.entrants.find((e) => e.slotPosition === slot)?.registrationId ??
@@ -186,6 +202,24 @@ export class BracketRecomputeService {
       }),
     });
 
+    // Layer 2: the standings of the round robin groups
+    await this.writeStandings(
+      tx,
+      matches.filter((m) => m.poolId !== null),
+      (m) => {
+        const key = keyOf.get(m.id)!;
+        const outcome = state.outcomes.get(key)!;
+        return {
+          participants: [1, 2].map(
+            (slot) => state.slots.get(`${key}:${slot}`)!.participant,
+          ) as [string | null, string | null],
+          decided: outcome.state === 'decided',
+          winner: outcome.winner,
+          score: resultScore.get(key) ?? null,
+        };
+      },
+    );
+
     // Layers 3 and 4: what each prediction is worth now
     const rule = await this.scoringRule(tx, tournamentId);
     const facts = new Map(
@@ -197,10 +231,14 @@ export class BracketRecomputeService {
         return [
           m.id,
           {
-            round: scoringRound(
-              { bracket: m.bracket, round: m.bracketRound },
-              winnersRounds,
-            ),
+            // Every round robin match is worth the same
+            round:
+              m.stage.format === 'round_robin'
+                ? 1
+                : scoringRound(
+                    { bracket: m.bracket, round: m.bracketRound },
+                    winnersRounds,
+                  ),
             participants: [participant(1), participant(2)] as const,
             state: outcome.state,
             winner: outcome.winner,
@@ -210,6 +248,56 @@ export class BracketRecomputeService {
       }),
     );
     await this.scorePredictions(tx, ids, facts, rule);
+  }
+
+  // Replaces the standings of every round robin stage among `matches`
+  private async writeStandings<
+    M extends { stageId: string; poolId: string | null },
+  >(
+    tx: Tx,
+    matches: M[],
+    factsOf: (match: M) => Parameters<typeof computeStandings>[1][number],
+  ) {
+    const stageIds = [...new Set(matches.map((m) => m.stageId))];
+    if (!stageIds.length) return;
+    const stages = await tx.stage.findMany({
+      where: { id: { in: stageIds } },
+      select: {
+        id: true,
+        params: true,
+        pools: {
+          orderBy: { position: 'asc' },
+          select: {
+            id: true,
+            members: {
+              orderBy: { position: 'asc' },
+              select: { registrationId: true },
+            },
+          },
+        },
+      },
+    });
+    await tx.stageStanding.deleteMany({ where: { stageId: { in: stageIds } } });
+    for (const stage of stages) {
+      const scale =
+        (stage.params as { points?: PointsScale } | null)?.points ??
+        DEFAULT_POINTS;
+      for (const pool of stage.pools) {
+        const rows = computeStandings(
+          pool.members.map((m) => m.registrationId),
+          matches.filter((m) => m.poolId === pool.id).map(factsOf),
+          scale,
+        );
+        await tx.stageStanding.createMany({
+          data: rows.map(({ participant, ...row }) => ({
+            stageId: stage.id,
+            poolId: pool.id,
+            registrationId: participant,
+            ...row,
+          })),
+        });
+      }
+    }
   }
 
   private async scoringRule(

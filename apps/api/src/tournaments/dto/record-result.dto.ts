@@ -9,6 +9,7 @@ import {
   Length,
   Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Trim } from '../../common/trim.js';
 
@@ -24,9 +25,12 @@ export class RecordResultDto {
   @Max(1_000_000, { each: true, message: 'each score must be 1000000 or less' })
   scores: number[];
 
-  // Checked against the scores, to catch a score typed the wrong way round
+  // Checked against the scores, to catch a score typed the wrong way round.
+  // null for a draw, which only a round robin match takes; a missing
+  // field is refused.
+  @ValidateIf((dto: RecordResultDto) => dto.winnerSlot !== null)
   @IsIn([1, 2], { message: 'winnerSlot must be 1 or 2' })
-  winnerSlot: 1 | 2;
+  winnerSlot: 1 | 2 | null;
 
   // Why the result changes: required to correct a match that has one
   @IsOptional()

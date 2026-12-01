@@ -179,7 +179,7 @@ describe('Double elimination (e2e)', () => {
         })
         .expect(400);
       expect(res.body.errors).toEqual({
-        format: ['format must be single_elim or double_elim'],
+        format: ['format must be single_elim, double_elim or round_robin'],
         grandFinalReset: ['grandFinalReset must be true or false'],
         bestOf: ['bestOf must be 1, 3 or 5'],
       });
