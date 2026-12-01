@@ -26,14 +26,16 @@ const toScore = (value: string) => (value === "" ? null : Number(value));
  * The result of one match: the score of each team and the winner, checked
  * against each other by the API. A match that already has a result is
  * corrected the same way, with a reason, and the form starts from the
- * current score.
+ * current score. A round robin match can also end in a draw.
  */
 export function ResultForm({
   match,
+  allowDraw = false,
   onSaved,
   onCancel,
 }: {
   match: BracketMatch;
+  allowDraw?: boolean;
   onSaved: (bracket: Bracket) => void;
   onCancel: () => void;
 }) {
@@ -56,7 +58,13 @@ export function ResultForm({
   const submit = form.onSubmit(async (values) => {
     const bracket = await api.post<Bracket>(`/matches/${match.id}/result`, {
       scores: [toScore(values.score1), toScore(values.score2)],
-      winnerSlot: values.winnerSlot ? Number(values.winnerSlot) : undefined,
+      // A draw has no winner: null, which the API takes for a round robin
+      winnerSlot:
+        values.winnerSlot === "draw"
+          ? null
+          : values.winnerSlot
+            ? Number(values.winnerSlot)
+            : undefined,
       reason: values.reason?.trim() || undefined,
     });
     onSaved(bracket);
@@ -149,6 +157,20 @@ export function ResultForm({
               {teams[i]}
             </label>
           ))}
+          {allowDraw && (
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="winnerSlot"
+                value="draw"
+                required
+                defaultChecked={
+                  correcting && !match.slots.some((slot) => slot.winner)
+                }
+              />
+              Match nul
+            </label>
+          )}
           {errors.winnerSlot && (
             <FieldError id={`${ids.winner}-error`}>
               {errors.winnerSlot}

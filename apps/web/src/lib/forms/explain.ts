@@ -201,6 +201,16 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
       `${match} est un match sans adversaire : il n'a pas d'horaire.`,
   ],
   [
+    /^Each group needs at least 2 teams: (\d+) teams make (\d+) groups? at most/,
+    ([, teams, most]) =>
+      `Chaque groupe doit avoir au moins 2 équipes : avec ${teams} équipes, choisis ${most} groupe${Number(most) > 1 ? "s" : ""} au plus.`,
+  ],
+  [
+    /^groupTeams must list every team/,
+    () =>
+      "Place chaque équipe dans un groupe, avec au moins 2 équipes par groupe.",
+  ],
+  [
     /^Cannot reach the server/,
     () => "Le serveur ne répond pas : vérifie ta connexion et réessaie.",
   ],

@@ -212,6 +212,83 @@ describe("TournamentSetup", () => {
     });
   });
 
+  it("generates groups dealt by a snake, with the points of the stage", async () => {
+    const { fake, ui } = setup([
+      entry("Alpha"),
+      entry("Bravo"),
+      entry("Charlie"),
+      entry("Delta"),
+    ]);
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    await screen.findByRole("button", { name: "Générer l'arbre" });
+    expect(screen.queryByLabelText("Nombre de groupes")).toBeNull();
+    await ui.click(screen.getByLabelText(/^Poules/));
+    const groups = screen.getByLabelText("Nombre de groupes");
+    expect(groups.getAttribute("max")).toBe("2");
+    await ui.clear(groups);
+    await ui.type(groups, "2");
+    await ui.clear(screen.getByLabelText("Nul"));
+    await ui.type(screen.getByLabelText("Nul"), "2");
+
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toEqual([
+        "Poules générées : le tournoi est en cours.",
+      ]),
+    );
+    expect(fake.calls.find((c) => c.route.startsWith("POST"))?.body).toEqual({
+      seeding: "auto",
+      format: "round_robin",
+      bestOf: 1,
+      groups: 2,
+      groupDraw: "snake",
+      points: { win: 3, draw: 2, loss: 0 },
+    });
+  });
+
+  it("lets the admin pick the group of each team", async () => {
+    const { fake, ui } = setup([
+      entry("Alpha"),
+      entry("Bravo"),
+      entry("Charlie"),
+      entry("Delta"),
+    ]);
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    await screen.findByRole("button", { name: "Générer l'arbre" });
+    await ui.click(screen.getByLabelText(/^Poules/));
+    const groups = screen.getByLabelText("Nombre de groupes");
+    await ui.clear(groups);
+    await ui.type(groups, "2");
+    await ui.click(screen.getByLabelText(/^Je choisis le groupe/));
+    await ui.selectOptions(
+      screen.getByLabelText("Groupe de Bravo"),
+      "Groupe B",
+    );
+    await ui.selectOptions(
+      screen.getByLabelText("Groupe de Delta"),
+      "Groupe B",
+    );
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(fake.count("POST /tournaments/t1/bracket")).toBe(1),
+    );
+    expect(
+      fake.calls.find((c) => c.route.startsWith("POST"))?.body,
+    ).toMatchObject({
+      groupDraw: "manual",
+      groupTeams: [
+        ["id-Alpha", "id-Charlie"],
+        ["id-Bravo", "id-Delta"],
+      ],
+    });
+  });
+
   it("cancels the generation and returns to the button", async () => {
     const { fake, ui } = setup([entry("Alpha"), entry("Bravo")]);
     await ui.click(
