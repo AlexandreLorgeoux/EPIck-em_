@@ -107,4 +107,20 @@ describe('scorePrediction', () => {
       ),
     ).toEqual({ status: 'correct', points: 9 });
   });
+
+  it('cancels a prediction on a grand final reset that is not played', () => {
+    expect(
+      scorePrediction(
+        { picked: 'alpha', score: null },
+        {
+          ...decided,
+          participants: [null, null],
+          state: 'skipped',
+          winner: null,
+          score: null,
+        },
+        DEFAULT_SCORING,
+      ),
+    ).toEqual({ status: 'cancelled', points: 0 });
+  });
 });
