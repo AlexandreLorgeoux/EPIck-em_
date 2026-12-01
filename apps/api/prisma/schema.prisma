@@ -133,6 +133,15 @@ enum OutcomeKind {
   @@map("outcome_kind")
 }
 
+// Part of a stage a match belongs to; single elimination only has winners
+enum MatchBracket {
+  winners
+  losers
+  grand_final
+
+  @@map("match_bracket")
+}
+
 enum SlotState {
   open
   assigned
@@ -156,6 +165,8 @@ enum MatchState {
   void
   stale
   conflict
+  // A grand final reset that is not needed
+  skipped
 
   @@map("match_state")
 }
@@ -375,15 +386,16 @@ model TeamMember {
 }
 
 model Match {
-  id               String    @id @default(uuid(7)) @db.Uuid
-  stageId          String    @map("stage_id") @db.Uuid
-  // Column of the bracket; the Swiss round number for Swiss stages
-  bracketRound     Int       @map("bracket_round")
+  id               String       @id @default(uuid(7)) @db.Uuid
+  stageId          String       @map("stage_id") @db.Uuid
+  bracket          MatchBracket @default(winners)
+  // Column of its bracket; the Swiss round number for Swiss stages
+  bracketRound     Int          @map("bracket_round")
   position         Int
   label            String
-  bestOf           Int       @default(1) @map("best_of")
-  scheduledAt      DateTime? @map("scheduled_at") @db.Timestamptz(6)
-  estimatedMinutes Int?      @map("estimated_minutes")
+  bestOf           Int          @default(1) @map("best_of")
+  scheduledAt      DateTime?    @map("scheduled_at") @db.Timestamptz(6)
+  estimatedMinutes Int?         @map("estimated_minutes")
 
   stage        Stage           @relation(fields: [stageId], references: [id])
   slots        MatchSlot[]     @relation("MatchSlots")
@@ -393,7 +405,7 @@ model Match {
   predictions  Prediction[]
   auditEntries ScoreAuditLog[]
 
-  @@unique([stageId, bracketRound, position])
+  @@unique([stageId, bracket, bracketRound, position])
   @@map("match")
 }
 
