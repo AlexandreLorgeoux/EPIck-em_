@@ -1,0 +1,29 @@
+name: Feature
+description: A ticket for something to build
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What the user can do once it is done, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Checkable items. Include tests, accessibility and docs when they apply.
+      value: |
+        - [ ] 
+        - [ ] Tests
+        - [ ] Keyboard, screen reader, 390 px and 200% zoom (for screens)
+        - [ ] Docs updated
+    validations:
+      required: true
+  - type: input
+    id: subject
+    attributes:
+      label: Subject reference
+      description: Part of the subject this ticket covers.
+      placeholder: 02-B Formats de tournoi
