@@ -1,4 +1,4 @@
-import type { PlannedMatch } from './single-elimination.js';
+import type { BracketSide, PlannedMatch } from './single-elimination.js';
 
 // Layer 1 of the cascade (docs/data-model.md, section 6): from the bracket
 // plan, the seeds and the results entered so far, who sits in every slot
@@ -14,8 +14,9 @@ export interface SlotView {
 
 export interface OutcomeView {
   // conflict: the result contradicts itself; stale: it names teams that no
-  // longer play this match. In both cases nobody goes through.
-  state: 'pending' | 'decided' | 'conflict' | 'stale';
+  // longer play this match. In both cases nobody goes through. skipped: a
+  // grand final reset that is not needed.
+  state: 'pending' | 'decided' | 'conflict' | 'stale' | 'skipped';
   winner: string | null;
   loser: string | null;
 }
@@ -48,11 +49,32 @@ export function computeBracket(
   const slots = new Map<string, SlotView>();
   const outcomes = new Map<string, OutcomeView>();
   const ordered = [...plan].sort(
-    (a, b) => a.round - b.round || a.position - b.position,
+    (a, b) =>
+      SIDE_ORDER[a.bracket] - SIDE_ORDER[b.bracket] ||
+      a.round - b.round ||
+      a.position - b.position,
   );
+  const open: SlotView = {
+    participant: null,
+    state: 'open',
+    resolvedFrom: 'none',
+  };
 
   // Rounds in order, so every feeder match is settled before it is read
   for (const match of ordered) {
+    const reset = match.resetOf
+      ? resetNeed(match.resetOf, slots, outcomes)
+      : null;
+    if (reset === 'skipped' || reset === 'unknown') {
+      slots.set(slotKey(match.key, 1), open);
+      slots.set(slotKey(match.key, 2), open);
+      outcomes.set(match.key, {
+        state: reset === 'skipped' ? 'skipped' : 'pending',
+        winner: null,
+        loser: null,
+      });
+      continue;
+    }
     const views = match.slots.map((feeder): SlotView => {
       if (feeder.kind === 'bye') {
         return { participant: null, state: 'bye', resolvedFrom: 'bye' };
@@ -63,10 +85,12 @@ export function computeBracket(
           ? { participant, state: 'assigned', resolvedFrom: 'seed' }
           : { participant: null, state: 'open', resolvedFrom: 'none' };
       }
-      const winner = outcomes.get(feeder.match)?.winner ?? null;
-      return winner
-        ? { participant: winner, state: 'assigned', resolvedFrom: 'feeder' }
-        : { participant: null, state: 'open', resolvedFrom: 'none' };
+      const outcome = outcomes.get(feeder.match);
+      const participant =
+        (feeder.kind === 'winner' ? outcome?.winner : outcome?.loser) ?? null;
+      return participant
+        ? { participant, state: 'assigned', resolvedFrom: 'feeder' }
+        : open;
     }) as [SlotView, SlotView];
 
     views.forEach((view, i) =>
@@ -75,6 +99,27 @@ export function computeBracket(
     outcomes.set(match.key, decide(views, results.get(match.key)));
   }
   return { slots, outcomes };
+}
+
+// Winners bracket first, then the losers bracket that it feeds, then the
+// grand final: with rounds in order, every feeder comes before its match
+const SIDE_ORDER: Record<BracketSide, number> = {
+  winners: 0,
+  losers: 1,
+  grand_final: 2,
+};
+
+// A grand final reset is played only when the losers bracket side (slot
+// 2) wins the grand final; unknown until the grand final is decided
+function resetNeed(
+  grandFinal: string,
+  slots: Map<string, SlotView>,
+  outcomes: Map<string, OutcomeView>,
+): 'needed' | 'skipped' | 'unknown' {
+  const outcome = outcomes.get(grandFinal);
+  if (outcome?.state !== 'decided') return 'unknown';
+  const winnersSide = slots.get(slotKey(grandFinal, 1))?.participant;
+  return outcome.winner === winnersSide ? 'skipped' : 'needed';
 }
 
 function decide(

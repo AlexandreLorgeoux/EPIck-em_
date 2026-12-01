@@ -26,7 +26,7 @@ export interface PredictionPick {
 }
 
 export interface MatchFacts {
-  // Column of the bracket, 1 for the first round
+  // Round the match counts as, 1 for the first (see scoringRound)
   round: number;
   // Who sits in slots 1 and 2 now, null while unknown
   participants: readonly [string | null, string | null];
@@ -52,6 +52,8 @@ export function scorePrediction(
   match: MatchFacts,
   rule: ScoringRule,
 ): PredictionOutcome {
+  // A grand final reset that is not played: nothing to predict
+  if (match.state === 'skipped') return { status: 'cancelled', points: 0 };
   const [first, second] = match.participants;
   // A correction moved the picked team out of this match: the prediction
   // is about a match that no longer exists, so nobody wins or loses
