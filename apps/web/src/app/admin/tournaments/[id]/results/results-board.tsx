@@ -141,6 +141,7 @@ export function ResultsBoard({
           <ResultForm
             key={open.id}
             match={open}
+            allowDraw={bracket.stage.format === "round_robin"}
             onSaved={saved}
             onCancel={close}
           />

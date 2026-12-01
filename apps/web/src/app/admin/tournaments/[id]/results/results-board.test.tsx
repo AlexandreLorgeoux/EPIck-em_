@@ -11,7 +11,7 @@ import type {
   Tournament,
 } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
-import { singleElimination } from "@/test/bracket";
+import { roundRobin, singleElimination } from "@/test/bracket";
 import { fakeApi } from "@/test/fake-api";
 import { ResultsBoard } from "./results-board";
 import { toastMessages, withToasts } from "@/test/toasts";
@@ -317,6 +317,37 @@ describe("ResultsBoard", () => {
     expect(described()[1]).toBe(
       "Match 1 se joue en BO3 : saisis les manches gagnées, le vainqueur en a 2 (par exemple 2 – 1).",
     );
+  });
+
+  it("enters a draw in a round robin, which an elimination bracket does not offer", async () => {
+    const { fake, ui } = setup(roundRobin());
+    await ui.click(
+      await screen.findByRole("button", {
+        name: "Saisir le résultat de Match 3",
+      }),
+    );
+    await ui.type(screen.getByLabelText("Score de Bravo"), "2");
+    await ui.type(screen.getByLabelText("Score de Charlie"), "2");
+    await ui.click(screen.getByRole("radio", { name: "Match nul" }));
+    fake.set("POST /matches/m3/result", [201, roundRobin()]);
+    await ui.click(
+      screen.getByRole("button", { name: "Enregistrer le résultat" }),
+    );
+    await waitFor(() =>
+      expect(
+        fake.calls.find((c) => c.route === "POST /matches/m3/result")?.body,
+      ).toEqual({ scores: [2, 2], winnerSlot: null }),
+    );
+  });
+
+  it("offers no draw in an elimination bracket", async () => {
+    const { ui } = setup();
+    await ui.click(
+      await screen.findByRole("button", {
+        name: "Saisir le résultat de Match 1",
+      }),
+    );
+    expect(screen.queryByRole("radio", { name: "Match nul" })).toBeNull();
   });
 
   it("explains a refused score in French and focuses what to fix", async () => {

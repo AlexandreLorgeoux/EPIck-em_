@@ -121,6 +121,14 @@ describe("explainFieldError", () => {
 describe("explainMessage", () => {
   it.each([
     [
+      "Each group needs at least 2 teams: 5 teams make 2 groups at most",
+      "Chaque groupe doit avoir au moins 2 équipes : avec 5 équipes, choisis 2 groupes au plus.",
+    ],
+    [
+      "groupTeams must list every team of the tournament once, in groups of at least 2: this tournament has 5 teams",
+      "Place chaque équipe dans un groupe, avec au moins 2 équipes par groupe.",
+    ],
+    [
       "This team is registered in 2 tournament(s): withdraw the registrations before deleting the team",
       "Cette équipe est inscrite à 2 tournois : retire-la de ces tournois avant de supprimer.",
     ],

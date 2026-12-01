@@ -20,6 +20,12 @@ import type {
   TournamentTeam,
 } from "@/lib/api/models";
 import { routes } from "@/lib/routes";
+import {
+  RoundRobinSettings,
+  defaultRoundRobin,
+  roundRobinBody,
+  type RoundRobinChoice,
+} from "./round-robin-settings";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { ErrorMessage } from "@/components/messages";
 import { useToast } from "@/components/toast/toast-provider";
@@ -63,6 +69,7 @@ export function TournamentSetup({
   const [format, setFormat] = useState<BracketFormat>("single_elim");
   const [grandFinalReset, setGrandFinalReset] = useState(true);
   const [bestOf, setBestOf] = useState(1);
+  const [robin, setRobin] = useState<RoundRobinChoice>(defaultRoundRobin);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -163,6 +170,7 @@ export function TournamentSetup({
         format,
         bestOf,
         ...(format === "double_elim" ? { grandFinalReset } : {}),
+        ...(format === "round_robin" ? roundRobinBody(robin, ordered) : {}),
       });
       const [t, list] = await Promise.all([
         api.get<Tournament>(`/tournaments/${id}`),
@@ -171,7 +179,9 @@ export function TournamentSetup({
       setTournament(t);
       showTeams(list);
       onStarted?.(t.slug).catch(() => {});
-      return "Arbre généré : le tournoi est en cours.";
+      return format === "round_robin"
+        ? "Poules générées : le tournoi est en cours."
+        : "Arbre généré : le tournoi est en cours.";
     });
 
   function cancel() {
@@ -418,7 +428,24 @@ export function TournamentSetup({
               Double élimination : éliminée après deux défaites, avec un tableau
               des perdants
             </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="format"
+                value="round_robin"
+                checked={format === "round_robin"}
+                onChange={() => setFormat("round_robin")}
+              />
+              Poules : chaque équipe rencontre toutes les autres de son groupe
+            </label>
           </fieldset>
+          {format === "round_robin" && (
+            <RoundRobinSettings
+              teams={ordered}
+              value={robin}
+              onChange={setRobin}
+            />
+          )}
           {format === "double_elim" && (
             <div className="flex flex-col gap-1">
               <label
