@@ -32,6 +32,7 @@ import {
 const FORMAT_NAMES: Record<BracketFormat, string> = {
   single_elim: "élimination simple",
   double_elim: "double élimination",
+  round_robin: "poules",
 };
 
 const messageOf = (caught: unknown) =>

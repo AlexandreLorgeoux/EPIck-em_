@@ -97,6 +97,7 @@ describe("BracketSwitcher, double elimination", () => {
     label,
     position: 1,
     bestOf: 1,
+    group: null,
     state: "pending" as const,
     hasResult: false,
     scheduledAt: null,
@@ -112,7 +113,9 @@ describe("BracketSwitcher, double elimination", () => {
       name: "Bracket",
       format: "double_elim",
       seeding: "auto",
+      points: null,
     },
+    groups: [],
     rounds: [
       {
         bracket: "winners",

@@ -43,6 +43,7 @@ const match = (
   scheduledAt: null,
   predictionLock,
   bestOf: 1,
+  group: null,
   winnerTo: null,
   loserTo: null,
   slots: [alpha, bravo].map((team, i) => ({
@@ -57,7 +58,14 @@ const match = (
 });
 
 const bracketOf = (...matches: BracketMatch[]): Bracket => ({
-  stage: { id: "s1", name: "Bracket", format: "single_elim", seeding: "auto" },
+  stage: {
+    id: "s1",
+    name: "Bracket",
+    format: "single_elim",
+    seeding: "auto",
+    points: null,
+  },
+  groups: [],
   rounds: [{ bracket: "winners", round: 1, matches }],
 });
 

@@ -75,7 +75,44 @@ export type MatchState =
 // Part of a stage: single elimination only has winners
 export type BracketSide = "winners" | "losers" | "grand_final";
 
-export type BracketFormat = "single_elim" | "double_elim";
+export type BracketFormat = "single_elim" | "double_elim" | "round_robin";
+
+// Points of a round robin match
+export interface PointsScale {
+  win: number;
+  draw: number;
+  loss: number;
+}
+
+// What puts a team ahead of the next one on the same points
+export type StandingTiebreak =
+  "head_to_head" | "round_difference" | "rounds_won" | "seed";
+
+export interface Standing {
+  rank: number;
+  team: { id: string; name: string; tag: string | null } | null;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  roundsWon: number;
+  roundsLost: number;
+  points: number;
+  // Null when the points already separate it from the next team
+  tiebreak: StandingTiebreak | null;
+}
+
+// A group of a round robin stage
+export interface BracketGroup {
+  id: string;
+  name: string;
+  standings: Standing[];
+  // Who sits out each round, with an odd number of teams
+  rests: {
+    round: number;
+    team: { id: string; name: string; tag: string | null } | null;
+  }[];
+}
 
 export interface MatchRef {
   id: string;
@@ -102,6 +139,8 @@ export interface BracketMatch {
   position: number;
   // 1, 3 or 5; a best of 3 or 5 is entered as games won
   bestOf: number;
+  // The group of a round robin match, null otherwise
+  group: { id: string; name: string } | null;
   state: MatchState;
   // Where the winner and the loser play next; null when they do not
   winnerTo: MatchRef | null;
@@ -127,9 +166,13 @@ export interface Bracket {
     name: string;
     format: BracketFormat;
     seeding: SeedingMode;
+    // Round robin only
+    points: PointsScale | null;
   };
   // In play order: winners bracket, losers bracket, grand final
   rounds: BracketRound[];
+  // Round robin only; empty for other formats
+  groups: BracketGroup[];
 }
 
 // GET /me/predictions

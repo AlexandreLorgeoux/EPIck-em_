@@ -9,11 +9,14 @@ export function TeamLabel({
   slot,
   decided,
   drops = false,
+  draw = false,
 }: {
   slot: BracketSlot;
   decided: boolean;
-  // Double elimination: the loser of this match drops to the losers
-  // bracket, so it is beaten but not out
+  // Round robin: the match ended level, neither team won
+  draw?: boolean;
+  // The loser is beaten but not out: it drops to the losers bracket
+  // (double elimination) or plays on in its group (round robin)
   drops?: boolean;
 }) {
   if (slot.state === "bye")
@@ -27,13 +30,19 @@ export function TeamLabel({
       </span>
       {/* Read as two words: "Alpha Vainqueur" */}
       {decided && " "}
-      {decided && slot.winner && (
+      {decided && draw && (
+        <span className="oc-badge oc-badge--soon">
+          <Icon name="equal" />
+          Nul
+        </span>
+      )}
+      {decided && !draw && slot.winner && (
         <span className="oc-badge oc-badge--win">
           <Icon name="check" />
           Vainqueur
         </span>
       )}
-      {decided && !slot.winner && (
+      {decided && !draw && !slot.winner && (
         <span className="oc-badge oc-badge--loss">
           <Icon name="close" />
           {drops ? "Défaite" : "Éliminé"}

@@ -5,6 +5,8 @@ import type {
   BracketSide,
   BracketSlot,
   MatchState,
+  PointsScale,
+  StandingTiebreak,
 } from "@/lib/api/models";
 
 // Name of a round from its distance to the final: "Finale", "Demi-finales"
@@ -28,10 +30,15 @@ export const sideName = (side: BracketSide) => SIDE_NAMES[side];
 export const isDoubleElimination = (bracket: Bracket) =>
   bracket.stage.format === "double_elim";
 
+export const isRoundRobin = (bracket: Bracket) =>
+  bracket.stage.format === "round_robin";
+
 // Name of a round inside its side of the bracket: "Demi-finales" in the
 // winners bracket, "Tour 2" or "Finale" in the losers bracket, "Revanche"
 // for the second grand final
 export function roundInSide(bracket: Bracket, entry: BracketRound) {
+  // Every team plays once per round: a round is a matchday
+  if (isRoundRobin(bracket)) return `Journée ${entry.round}`;
   if (entry.bracket === "grand_final") {
     return entry.round === 1 ? "Grande finale" : "Revanche";
   }
@@ -105,7 +112,18 @@ export function announceResult(bracket: Bracket, matchId: string): string {
     ?.name;
 
   let sentence: string;
-  if (!winner) {
+  if (isRoundRobin(bracket)) {
+    const [first, second] = match.slots.map((slot) => slot.team?.name);
+    const group = match.group ? ` dans le groupe ${match.group.name}` : "";
+    // The winner's score first: "Alpha bat Charlie 2 – 0"
+    const scores = [...match.slots]
+      .sort((a, b) => Number(b.winner) - Number(a.winner))
+      .map((slot) => slot.score ?? 0)
+      .join(" – ");
+    sentence = winner
+      ? `${winner} bat ${loser} ${scores}${group}.`
+      : `Match nul entre ${first} et ${second}, ${scores}${group}.`;
+  } else if (!winner) {
     sentence = `Résultat de ${match.label} enregistré.`;
   } else if (!isDoubleElimination(bracket)) {
     const rounds = bracket.rounds.length;
@@ -155,6 +173,15 @@ const winnerName = (match: BracketMatch | undefined) =>
 // The team that won the tournament, once it is decided: the final, or in
 // double elimination the grand final, or its reset when it is played
 export function championOf(bracket: Bracket): string | null {
+  // A round robin of one group: the leader, once every match is played
+  if (isRoundRobin(bracket)) {
+    const done = bracket.rounds
+      .flatMap((r) => r.matches)
+      .every((m) => m.state === "decided");
+    return bracket.groups.length === 1 && done
+      ? (bracket.groups[0].standings[0]?.team?.name ?? null)
+      : null;
+  }
   const grandFinal = bracket.rounds.find(
     (r) => r.bracket === "grand_final" && r.round === 1,
   )?.matches[0];
@@ -213,4 +240,22 @@ export function announceChanges(before: Bracket, after: Bracket): string {
     `${told.length} résultats mis à jour : ${told.map((m) => m.label).join(", ")}.` +
     (champion ? ` ${champion} remporte le tournoi.` : "")
   );
+}
+
+const TIEBREAKS: Record<StandingTiebreak, string> = {
+  head_to_head: "à la confrontation directe",
+  round_difference: "à la différence de manches",
+  rounds_won: "aux manches gagnées",
+  seed: "à la tête de série",
+};
+
+// "Devant Bravo grâce à la confrontation directe", for a team on the same
+// points as the next one
+export const tiebreakText = (tiebreak: StandingTiebreak, next: string) =>
+  `Devant ${next} grâce ${TIEBREAKS[tiebreak]}`;
+
+// "Victoire 3 points, nul 1 point, défaite 0 point"
+export function pointsText({ win, draw, loss }: PointsScale) {
+  const points = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
+  return `Victoire ${points(win)}, nul ${points(draw)}, défaite ${points(loss)}`;
 }
