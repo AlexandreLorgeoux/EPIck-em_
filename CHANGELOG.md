@@ -1,0 +1,58 @@
+# Changelog
+
+Every notable change to EPIck'em is listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/). A version is tagged at the end of
+each sprint.
+
+## [Unreleased]
+
+### Added
+
+- Contributing guide, code of conduct, changelog, issue and pull request
+  templates.
+- Git hooks: Prettier and the linters run on staged files, and commitlint
+  rejects commit messages that break the convention.
+- `AGENTS.md` with the project context for AI assistants, and the AI
+  declaration in the README.
+
+## [0.3.0] - 2026-11-30
+
+First tagged version: sprints 1 to 3.
+
+### Added
+
+- Monorepo with npm workspaces: Next.js web app and NestJS API, Docker images
+  and a Docker Compose stack (PostgreSQL, Adminer, migrations, API, web).
+- Continuous integration on every pull request: lint, type check, unit tests,
+  end-to-end tests on a real database, build.
+- Benchmarks and ADRs for the global, web and mobile stacks, the graphic
+  charter, the data model and the start.gg fields study.
+- Database schema and migrations with Prisma; raw results are the only source
+  of truth and derived data can be rebuilt.
+- Accounts: sign-up, sign-in with cookie sessions, roles (admin, player,
+  user), first admin created at startup, per-field validation errors.
+- Web access rules by role, sign-in page and access denied page.
+- Teams, players and tournaments, with status and public slugs.
+- Single-elimination engine: seeding, bracket generation, result entry and
+  corrections with a reason, stale results detected after a correction.
+- Admin screens for tournaments, teams, players, seeding, brackets, results,
+  scoring and match start times.
+- Public tournament pages: bracket and accessible per-round table views,
+  refreshed after each result, times shown in the tournament's time zone.
+- Oracup design system: tokens, fonts and restyled screens.
+- Predictions: winner and exact score, locked by the server clock, scored per
+  round with configurable points.
+- Audit log of results, corrections, scoring and schedule changes, and a full
+  rebuild of a tournament from raw data.
+- Live leaderboard and live updates of matches and predictions with
+  server-sent events, announced to screen readers.
+- Toasts after each action and an accessible dialog component.
+- Fictitious demo data.
+
+### Security
+
+- Next.js upgraded to 16.4.6.
+
+[Unreleased]: https://github.com/AlexandreLorgeoux/EPIck-em_/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/AlexandreLorgeoux/EPIck-em_/releases/tag/v0.3.0
