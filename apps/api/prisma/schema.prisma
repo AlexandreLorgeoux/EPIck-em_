@@ -153,6 +153,8 @@ enum SlotState {
 enum SlotResolvedFrom {
   seed
   feeder
+  // A rank in a group of the stage before
+  stage_rank
   bye
   none
 
@@ -406,10 +408,11 @@ model Pool {
   name     String
   position Int
 
-  stage     Stage           @relation(fields: [stageId], references: [id])
-  members   PoolMember[]
-  matches   Match[]
-  standings StageStanding[]
+  stage       Stage           @relation(fields: [stageId], references: [id])
+  members     PoolMember[]
+  matches     Match[]
+  standings   StageStanding[]
+  rankFeeders MatchSlot[]     @relation("SlotFeederPool")
 
   @@unique([stageId, position])
   @@map("pool")
@@ -564,11 +567,14 @@ model MatchSlot {
   seedNumber    Int?       @map("seed_number")
   feederMatchId String?    @map("feeder_match_id") @db.Uuid
   feederStageId String?    @map("feeder_stage_id") @db.Uuid
+  // stage_rank: the group of that stage, for "first of group A"
+  feederPoolId  String?    @map("feeder_pool_id") @db.Uuid
   feederRank    Int?       @map("feeder_rank")
 
   match       Match           @relation("MatchSlots", fields: [matchId], references: [id])
   feederMatch Match?          @relation("SlotFeederMatch", fields: [feederMatchId], references: [id])
   feederStage Stage?          @relation("SlotFeederStage", fields: [feederStageId], references: [id])
+  feederPool  Pool?           @relation("SlotFeederPool", fields: [feederPoolId], references: [id])
   assignment  SlotAssignment?
 
   @@unique([matchId, position])
