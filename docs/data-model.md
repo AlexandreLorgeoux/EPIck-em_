@@ -1157,7 +1157,7 @@ flowchart TD
 
 **Declarations and disputes.** Players do not write results. A player declares a score (`ResultDeclaration`). When both sides declare the same thing, the API promotes it to a `MatchResult` version (double confirmation). When they disagree, the API opens a `Dispute`, the administrator decides, and the decision is a new `MatchResult` version that points to the dispute. The engine never reads declarations or disputes, only results.
 
-**Pools and seeding.** Pool membership (`PoolMember`) is written when the stage starts, by the administrator or by automatic seeding, then frozen like Swiss pairings. A feeder `stage_rank` with a `feeder_pool_id` ("first of pool A") reads the `StageStanding` of that pool.
+**Pools and seeding.** Pool membership (`PoolMember`) is written when the stage starts, by the administrator or by automatic seeding, then frozen like Swiss pairings. A feeder `stage_rank` with a `feeder_pool_id` ("first of pool A") reads the `StageStanding` of that pool. It is filled only once every match of that stage is decided, so a later stage never starts on a temporary order; a correction that changes the standings then moves the participant, and a later result naming the one who left becomes stale.
 
 **Bracket picks.** A bracket pick on match M is correct when the picked registration is the winner of M, which also means it reached M. If M is voided, the pick is `cancelled`. Points can grow with the bracket round (`ScoringRule.params.round_points`).
 
