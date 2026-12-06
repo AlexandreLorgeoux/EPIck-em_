@@ -175,3 +175,233 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* App frame (components/shell): sidebar on large screens, top bar and
+   drawer below 1024px, which also covers a laptop at 200% zoom. The
+   collapsed rail is set on <html data-sidebar="collapsed"> before the first
+   paint (sidebar-collapse.ts). */
+.oc-shell {
+  min-height: 100dvh;
+}
+.oc-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-raised);
+  border-bottom: var(--stroke-hairline) solid var(--line);
+}
+.oc-sidebar {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .oc-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-width, 16rem) minmax(0, 1fr);
+  }
+  :root[data-sidebar="collapsed"] .oc-shell {
+    --sidebar-width: 5rem;
+  }
+  .oc-topbar {
+    display: none;
+  }
+  .oc-sidebar {
+    display: block;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
+    background: var(--surface-raised);
+    border-right: var(--stroke-hairline) solid var(--line);
+  }
+  /* The tooltips of the rail go past its edge */
+  :root[data-sidebar="collapsed"] .oc-sidebar {
+    overflow: visible;
+    z-index: 10;
+  }
+}
+.oc-sidebar__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-height: 100%;
+  padding: var(--space-4) var(--space-3);
+}
+.oc-sidebar__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.oc-sidebar__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-web);
+  padding-inline: var(--space-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+.oc-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.oc-nav__heading {
+  padding-inline: var(--space-3);
+  margin-bottom: var(--space-1);
+  font: var(--text-label);
+  color: var(--ink-soft);
+}
+.oc-nav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target-web);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-left: 4px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: var(--text-label);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.oc-nav__link:hover {
+  background: var(--surface-strong);
+}
+/* The current page: a thick bar on the left and aria-current, not only a
+   color (CHARTE.md, as the active tab) */
+.oc-nav__link[aria-current="page"] {
+  border-left-color: var(--brand);
+  background: var(--surface-strong);
+  color: var(--brand);
+}
+.oc-nav__link:focus-visible,
+.oc-sidebar__logo:focus-visible {
+  outline: var(--stroke-focus) solid var(--focus);
+  outline-offset: 2px;
+}
+.oc-sidebar__bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: var(--stroke-hairline) solid var(--line);
+}
+.oc-account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* Same height as a signed-in block, so nothing moves once it is known */
+.oc-account--pending {
+  min-height: calc(var(--target-web) * 2 + var(--space-1));
+}
+.oc-account__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-web);
+  padding-inline: var(--space-2);
+}
+.oc-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font: var(--text-label);
+}
+
+/* Collapsed rail: words become tooltips, shown on hover and on keyboard
+   focus. They stay in the page (not display: none), so links keep their
+   accessible name. */
+@media (min-width: 1024px) {
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-sidebar__inner {
+    padding-inline: var(--space-2);
+  }
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-sidebar__text,
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-nav__heading,
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-nav__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :root[data-sidebar="collapsed"]
+    .oc-sidebar
+    .oc-nav__section
+    + .oc-nav__section {
+    padding-top: var(--space-4);
+    border-top: var(--stroke-hairline) solid var(--line);
+  }
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-nav__link {
+    justify-content: center;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-sidebar__logo,
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-account__who {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  :root[data-sidebar="collapsed"] .oc-sidebar .oc-sidebar__top {
+    justify-content: center;
+  }
+  :root[data-sidebar="collapsed"]
+    .oc-sidebar
+    .oc-nav__link:is(:hover, :focus-visible)
+    .oc-nav__label {
+    left: calc(100% + var(--space-2));
+    top: 50%;
+    translate: 0 -50%;
+    z-index: 20;
+    width: auto;
+    height: auto;
+    padding: var(--space-1) var(--space-3);
+    clip-path: none;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--surface);
+  }
+}
+
+/* Small-screen menu: a sheet from the left, over a dimmed page */
+.oc-drawer {
+  width: min(20rem, 85vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: var(--stroke-control) solid var(--border-ui);
+  background: var(--surface-raised);
+  color: var(--ink);
+  overflow-y: auto;
+}
+.oc-drawer::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oc-drawer[open] {
+    animation: oc-drawer-in 160ms ease-out;
+  }
+}
+@keyframes oc-drawer-in {
+  from {
+    translate: -100% 0;
+  }
+}

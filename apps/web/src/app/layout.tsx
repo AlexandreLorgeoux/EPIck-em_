@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Archivo, Atkinson_Hyperlegible } from "next/font/google";
 import "./globals.css";
+import { AppShell } from "@/components/shell/app-shell";
+import { SessionSidebar } from "@/components/shell/session-sidebar";
+import { SIDEBAR_SCRIPT } from "@/components/shell/sidebar-collapse";
 import { ToastProvider } from "@/components/toast/toast-provider";
 import { AuthProvider } from "@/lib/auth/auth-provider";
 
@@ -27,10 +30,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${archivo.variable} ${atkinson.variable}`}>
+    // The head script may mark <html> before React hydrates
+    <html
+      lang="fr"
+      className={`${archivo.variable} ${atkinson.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Restores the collapsed sidebar before the first paint */}
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
+      </head>
       <body>
         <ToastProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <AppShell sidebar={<SessionSidebar />}>{children}</AppShell>
+          </AuthProvider>
         </ToastProvider>
       </body>
     </html>
