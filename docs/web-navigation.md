@@ -38,3 +38,11 @@ The current page is the entry with the longest `href` the path is equal to or be
 - Below 1024px (phones, and a laptop at 200% zoom): a top bar with a "Menu" button opening a drawer (`<dialog>`): focus moves inside and Tab stays there, Escape or a click beside it closes, focus returns to the button, and the page behind does not scroll.
 - One `<nav aria-label="Principale">`, sections under `h2` headings, current page marked with `aria-current="page"` and a thick bar (not only a color).
 - Tests: `components/shell/*.test.tsx` (roles, current page, collapse, drawer, axe) and `lib/navigation.test.ts`.
+
+## Signing in and moving between the site and the administration
+
+- After signing in with no `?next=`, an admin lands on `/admin` and everyone else on the home page (`landingFor` in `lib/auth/return-path.ts`). A `?next=` on the site always wins.
+- A signed-in user who opens `/login` or `/register` is sent by the proxy straight to that page, before anything renders.
+- Public pages and admin pages share the same frame and session: no second sign-in. Every admin page starts with the "Espace administration" bar (`app/admin/layout.tsx`), with a link back to the public site.
+- Shortcuts between the two views of the same thing: `AdminShortcut` ("Gérer ce tournoi") shows on a public page for admins only; the admin tournament page links to its public page once the tournament has started (drafts are not public).
+- Signing out keeps the user on a public page, rendered again for a visitor, and leaves a page that needs an account for the home page. A toast confirms it.

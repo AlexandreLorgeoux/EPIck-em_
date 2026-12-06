@@ -405,3 +405,21 @@
     translate: -100% 0;
   }
 }
+
+/* Top of every admin page (app/admin/layout.tsx): a strip with words, so
+   the administration is never told apart by color only */
+.oc-admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-strong);
+  border-bottom: var(--stroke-control) solid var(--border-ui);
+}
+.oc-admin-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-web);
+}

@@ -14,7 +14,8 @@ import {
 import { api } from "@/lib/api/client";
 import type { Role, User } from "@/lib/api/models";
 import { setSessionHandlers, singleFlight } from "@/lib/api/session";
-import { loginPath, safeReturnPath } from "./return-path";
+import { ruleFor } from "./access";
+import { landingFor, loginPath, safeReturnPath } from "./return-path";
 
 export const SESSION_EXPIRED_MESSAGE =
   "Ta session a expiré. Reconnecte-toi pour continuer.";
@@ -104,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(signedIn);
       setSessionExpired(false);
       setAnnouncement("");
-      router.replace(safeReturnPath(returnTo));
+      router.replace(safeReturnPath(returnTo, landingFor(signedIn.role)));
     },
     [router],
   );
@@ -130,7 +131,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setUser(null);
     setSessionExpired(false);
-    router.replace("/login");
+    // Stay on a public page, rendered again for a visitor; leave a page
+    // that needs an account for the home page
+    if (ruleFor(window.location.pathname)) router.replace("/");
+    else router.refresh();
   }, [router]);
 
   const value = useMemo<AuthContextValue>(

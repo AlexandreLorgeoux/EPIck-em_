@@ -1,3 +1,5 @@
+import type { Role } from "@/lib/api/models";
+
 // Where to go after signing in. Only paths on this site are accepted:
 // "/teams?page=2" yes, "//evil.test" or "https://evil.test" no, so a crafted
 // login link cannot send the user to another site (open redirect).
@@ -33,3 +35,7 @@ export const loginPath = (returnTo?: string | null) =>
 
 export const registerPath = (returnTo?: string | null) =>
   withNext("/register", returnTo);
+
+// Where each role lands after signing in, when no page asked for it:
+// admins where they work, everyone else on the home page
+export const landingFor = (role: Role) => (role === "admin" ? "/admin" : "/");

@@ -104,6 +104,21 @@ describe("AuthProvider", () => {
 
       await act(() => auth().login("zywoo@example.test", "pw", "//evil.test"));
 
+      // The admin's own landing page instead
+      expect(mockReplace).toHaveBeenCalledWith("/admin");
+    });
+
+    it("lands each role on its own page when no page was asked for", async () => {
+      fakeApi({
+        "GET /auth/me": [401, signedOut],
+        "POST /auth/refresh": [401, signedOut],
+        "POST /auth/login": [200, { ...user, role: "user" }],
+      });
+      const auth = renderAuth();
+      await waitFor(() => expect(who()).toBe("nobody"));
+
+      await act(() => auth().login("ninon@example.test", "pw", null));
+
       expect(mockReplace).toHaveBeenCalledWith("/");
     });
 
@@ -131,7 +146,9 @@ describe("AuthProvider", () => {
   });
 
   describe("logout", () => {
-    it("clears the session on the API, forgets the user and goes to login", async () => {
+    it("clears the session on the API and stays on a public page", async () => {
+      window.history.replaceState({}, "", "/tournaments/spring-cup");
+      mockRouter.refresh.mockClear();
       const fake = fakeApi({
         "GET /auth/me": [200, user],
         "POST /auth/logout": [204],
@@ -143,7 +160,23 @@ describe("AuthProvider", () => {
 
       expect(fake.count("POST /auth/logout")).toBe(1);
       expect(who()).toBe("nobody");
-      expect(mockReplace).toHaveBeenCalledWith("/login");
+      // Rendered again for a visitor, at the same address
+      expect(mockRouter.refresh).toHaveBeenCalled();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it("leaves a page that needs an account for the home page", async () => {
+      window.history.replaceState({}, "", "/admin/teams");
+      fakeApi({
+        "GET /auth/me": [200, user],
+        "POST /auth/logout": [204],
+      });
+      const auth = renderAuth();
+      await waitFor(() => expect(who()).toBe("zywoo@example.test"));
+
+      await act(() => auth().logout());
+
+      expect(mockReplace).toHaveBeenCalledWith("/");
     });
 
     it("still signs out locally when the API cannot be reached", async () => {
@@ -157,7 +190,6 @@ describe("AuthProvider", () => {
       await act(() => auth().logout());
 
       expect(who()).toBe("nobody");
-      expect(mockReplace).toHaveBeenCalledWith("/login");
     });
   });
 
