@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles } from '../auth/roles.decorator.js';
@@ -9,6 +9,14 @@ import { MatchResultsService } from './match-results.service.js';
 @Controller('matches/:id/result')
 export class MatchResultsController {
   constructor(private readonly results: MatchResultsService) {}
+
+  // What the result form asks: the game's statistics, the players, and
+  // the current result round by round
+  @Roles('admin')
+  @Get()
+  sheet(@Param('id', uuidParam()) id: string) {
+    return this.results.sheet(id);
+  }
 
   // Enters the score of a match and moves the winner forward
   @Roles('admin')

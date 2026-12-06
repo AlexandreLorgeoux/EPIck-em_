@@ -14,9 +14,104 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { BracketService } from './bracket.service.js';
 import { RecordResultDto } from './dto/record-result.dto.js';
+import {
+  checkRounds,
+  roundStatRows,
+  statValue,
+  type Roster,
+  type StatDefinition,
+} from './result-rounds.js';
 import { TournamentEventsService } from './tournament-events.service.js';
 
 const teamName = { team: { select: { name: true } } } as const;
+
+// A registration with who can play for it: the team's members (past ones
+// too, since a correction may name a player who has left), or the player
+// of a solo registration
+const entrantFields = {
+  player: { select: { id: true, handle: true } },
+  team: {
+    select: {
+      name: true,
+      members: {
+        orderBy: { joinedOn: 'asc' },
+        select: {
+          leftOn: true,
+          player: { select: { id: true, handle: true } },
+        },
+      },
+    },
+  },
+} as const;
+
+const statColumns = {
+  statId: true,
+  slotPosition: true,
+  playerId: true,
+  numberValue: true,
+  choiceValue: true,
+  playerValueId: true,
+} as const;
+
+const statDefinition = {
+  id: true,
+  name: true,
+  type: true,
+  scope: true,
+  options: true,
+  hidden: true,
+} as const;
+
+type Entrant = {
+  player: { id: string; handle: string } | null;
+  team: {
+    name: string;
+    members: { leftOn: Date | null; player: { id: string; handle: string } }[];
+  } | null;
+};
+
+type SavedStat = {
+  statId: string;
+  slotPosition: number | null;
+  playerId: string | null;
+  numberValue: number | null;
+  choiceValue: string | null;
+  playerValueId: string | null;
+};
+
+// Who may be named in the match's statistics: each team's current
+// members, plus past members the current result already names
+function rosterOf(
+  slots: {
+    position: number;
+    assignment: { registration: Entrant | null } | null;
+  }[],
+  rounds: { stats: SavedStat[] }[],
+): Roster {
+  const named = new Set(
+    rounds.flatMap((r) =>
+      r.stats.flatMap((v) => [v.playerId, v.playerValueId]),
+    ),
+  );
+  const roster: Roster = new Map();
+  for (const slot of slots) {
+    const registration = slot.assignment?.registration;
+    const players = registration?.team
+      ? registration.team.members
+          .filter((m) => m.leftOn === null || named.has(m.player.id))
+          .map((m) => m.player)
+      : registration?.player
+        ? [registration.player]
+        : [];
+    for (const player of players) {
+      roster.set(player.id, {
+        handle: player.handle,
+        slot: slot.position as 1 | 2,
+      });
+    }
+  }
+  return roster;
+}
 
 const scoreOf = (
   round: { scores: { slotPosition: number; score: number }[] },
@@ -39,7 +134,15 @@ export class MatchResultsService {
     const [first, second] = dto.scores;
     const match = await this.prisma.match.findUnique({
       where: { id: matchId },
-      select: { stage: { select: { tournamentId: true, format: true } } },
+      select: {
+        stage: {
+          select: {
+            tournamentId: true,
+            format: true,
+            tournament: { select: { gameId: true } },
+          },
+        },
+      },
     });
     if (!match) throw new NotFoundException(`No match ${matchId}`);
     const { tournamentId, format } = match.stage;
@@ -85,6 +188,7 @@ export class MatchResultsService {
                 orderBy: { number: 'asc' },
                 select: {
                   scores: { select: { slotPosition: true, score: true } },
+                  stats: { select: statColumns },
                 },
               },
               entrants: {
@@ -98,7 +202,7 @@ export class MatchResultsService {
             select: {
               position: true,
               assignment: {
-                include: { registration: { select: teamName } },
+                include: { registration: { select: entrantFields } },
               },
             },
           },
@@ -138,8 +242,33 @@ export class MatchResultsService {
         }
       }
 
-      // The reported teams are stored with the result (section 6.4), with
-      // the score as one round: per-game scores come with the match page
+      // The detail round by round, with the game's statistics (#74). A
+      // correction may keep a statistic hidden since the previous version.
+      const rounds = dto.rounds
+        ? await this.roundsToSave(tx, {
+            dto,
+            label: current.label,
+            bestOf: current.bestOf,
+            gameId: match.stage.tournament.gameId,
+            roster: rosterOf(current.slots, previous?.rounds ?? []),
+            kept: new Set(
+              previous?.rounds.flatMap((r) => r.stats.map((v) => v.statId)),
+            ),
+          })
+        : // Without detail, the score is saved as one round, as before
+          [
+            {
+              number: 1,
+              scores: {
+                create: [
+                  { slotPosition: 1, score: first },
+                  { slotPosition: 2, score: second },
+                ],
+              },
+            },
+          ];
+
+      // The reported teams are stored with the result (section 6.4)
       await tx.matchResult.create({
         data: {
           matchId,
@@ -155,17 +284,7 @@ export class MatchResultsService {
               registrationId: slot.assignment!.registrationId!,
             })),
           },
-          rounds: {
-            create: {
-              number: 1,
-              scores: {
-                create: [
-                  { slotPosition: 1, score: first },
-                  { slotPosition: 2, score: second },
-                ],
-              },
-            },
-          },
+          rounds: { create: rounds },
         },
       });
       // Who changed what, when and why (ticket #51): a copy of the values,
@@ -194,6 +313,10 @@ export class MatchResultsService {
           newValue: {
             version: (previous?.version ?? 0) + 1,
             scores: [first, second],
+            ...(dto.rounds && {
+              rounds: dto.rounds.map((r) => r.scores),
+              stats: dto.rounds.reduce((n, r) => n + (r.stats?.length ?? 0), 0),
+            }),
             winnerSlot: dto.winnerSlot,
             teams: current.slots.map(
               (s) => s.assignment?.registration?.team?.name ?? null,
@@ -214,4 +337,133 @@ export class MatchResultsService {
     ]);
     return this.bracket.get(tournamentId, user);
   }
+
+  // What the result form needs: the game's statistics, who plays, and the
+  // current result round by round to start a correction from. A hidden
+  // statistic is listed only when the current result has values for it.
+  async sheet(matchId: string) {
+    const match = await this.prisma.match.findUnique({
+      where: { id: matchId },
+      select: {
+        label: true,
+        bestOf: true,
+        stage: {
+          select: {
+            tournament: {
+              select: { game: { select: { id: true, name: true } } },
+            },
+          },
+        },
+        results: {
+          orderBy: { version: 'desc' },
+          take: 1,
+          select: {
+            version: true,
+            declaredWinnerSlot: true,
+            rounds: {
+              orderBy: { number: 'asc' },
+              select: {
+                scores: { select: { slotPosition: true, score: true } },
+                stats: { select: statColumns },
+              },
+            },
+          },
+        },
+        slots: {
+          orderBy: { position: 'asc' },
+          select: {
+            position: true,
+            assignment: {
+              select: { registration: { select: entrantFields } },
+            },
+          },
+        },
+      },
+    });
+    if (!match) throw new NotFoundException(`No match ${matchId}`);
+    const { game } = match.stage.tournament;
+    const current = match.results[0];
+    const used = [
+      ...new Set(current?.rounds.flatMap((r) => r.stats.map((v) => v.statId))),
+    ];
+    const stats = await this.prisma.gameStat.findMany({
+      where: { gameId: game.id, OR: [{ hidden: false }, { id: { in: used } }] },
+      orderBy: { position: 'asc' },
+      select: statDefinition,
+    });
+    const roster = [...rosterOf(match.slots, current?.rounds ?? [])];
+    return {
+      matchId,
+      label: match.label,
+      bestOf: match.bestOf,
+      game,
+      stats,
+      teams: match.slots.map((slot) => {
+        const registration = slot.assignment?.registration;
+        return {
+          slot: slot.position,
+          name:
+            registration?.team?.name ?? registration?.player?.handle ?? null,
+          players: roster
+            .filter(([, p]) => p.slot === slot.position)
+            .map(([id, p]) => ({ id, handle: p.handle })),
+        };
+      }),
+      result: current
+        ? {
+            version: current.version,
+            winnerSlot: current.declaredWinnerSlot,
+            rounds: current.rounds.map((round) => ({
+              scores: [scoreOf(round, 1), scoreOf(round, 2)],
+              stats: round.stats.map(statValue),
+            })),
+          }
+        : null,
+    };
+  }
+
+  // The rounds of a detailed result, checked against the score and the
+  // game's statistics, ready to create with the result
+  private async roundsToSave(
+    db: Db,
+    input: {
+      dto: RecordResultDto;
+      label: string;
+      bestOf: number;
+      gameId: string;
+      roster: Roster;
+      kept: Set<string>;
+    },
+  ) {
+    const rounds = input.dto.rounds ?? [];
+    const [first, second] = input.dto.scores;
+    checkRounds(rounds, [first, second], input.bestOf, input.label);
+    const definitions = await db.gameStat.findMany({
+      where: { gameId: input.gameId },
+      select: statDefinition,
+    });
+    const stats = new Map(
+      definitions.map((stat): [string, StatDefinition] => [stat.id, stat]),
+    );
+    return rounds.map((round, i) => ({
+      number: i + 1,
+      scores: {
+        create: [
+          { slotPosition: 1, score: round.scores[0] },
+          { slotPosition: 2, score: round.scores[1] },
+        ],
+      },
+      stats: {
+        create: roundStatRows(
+          i,
+          round.stats ?? [],
+          stats,
+          input.roster,
+          input.kept,
+        ),
+      },
+    }));
+  }
 }
+
+type Db = Pick<PrismaService, 'gameStat'>;
