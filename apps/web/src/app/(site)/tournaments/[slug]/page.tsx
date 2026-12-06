@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PredictionBoard } from "@/components/predictions/prediction-board";
+import { AdminShortcut } from "@/components/shell/admin-shortcut";
 import { TournamentNav } from "@/components/tournament-nav";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { getPublicTournament } from "@/lib/api/public";
@@ -42,6 +43,9 @@ async function Tournament({ params }: { params: Params }) {
             ` · fin prévue ${formatDate(tournament.endsAt)}`}
         </p>
         {tournament.description && <p>{tournament.description}</p>}
+        <AdminShortcut href={routes.admin.tournament(tournament.id)}>
+          Gérer ce tournoi
+        </AdminShortcut>
       </header>
 
       <TournamentNav slug={slug} current="matches" />

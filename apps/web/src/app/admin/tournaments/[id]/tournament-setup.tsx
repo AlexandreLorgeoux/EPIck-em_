@@ -231,6 +231,18 @@ export function TournamentSetup({
         <p>
           {tournament.game.name} · début {formatDate(tournament.startsAt)}
         </p>
+        {draft ? (
+          <p className="text-ink-soft">
+            La page publique s&apos;ouvre au lancement du tournoi.
+          </p>
+        ) : (
+          <Link
+            href={routes.tournament(tournament.slug)}
+            className="oc-btn oc-btn--secondary self-start"
+          >
+            Voir la page publique
+          </Link>
+        )}
       </header>
 
       {/* Reordering the seeds is not saved yet: said here, not by a toast */}
