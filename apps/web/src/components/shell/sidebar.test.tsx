@@ -81,7 +81,11 @@ describe("Sidebar", () => {
   it("shows a visitor the public pages and how to come in", async () => {
     await renderAt("/tournaments", null);
     const nav = sidebar().getByRole("navigation", { name: "Principale" });
-    expect(linkNames(within(nav))).toEqual(["Accueil", "Tournois"]);
+    expect(linkNames(within(nav))).toEqual([
+      "Accueil",
+      "Tournois",
+      "Classements",
+    ]);
     expect(
       sidebar()
         .getByRole("link", { name: "Se connecter" })

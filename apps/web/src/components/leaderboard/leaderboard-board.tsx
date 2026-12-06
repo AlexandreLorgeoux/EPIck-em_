@@ -197,7 +197,13 @@ export function LeaderboardBoard({
 }
 
 // My row: a word, a thick border and a background, never the color alone
-function Row({ entry, mine }: { entry: LeaderboardEntry; mine: boolean }) {
+export function Row({
+  entry,
+  mine,
+}: {
+  entry: LeaderboardEntry;
+  mine: boolean;
+}) {
   return (
     <tr
       aria-current={mine ? "true" : undefined}
@@ -219,7 +225,7 @@ function Row({ entry, mine }: { entry: LeaderboardEntry; mine: boolean }) {
 }
 
 // aria-disabled, not disabled: focus stays on the button at the last page
-function PageButton({
+export function PageButton({
   label,
   disabled,
   onClick,

@@ -4,6 +4,22 @@ import { explainFieldError, explainMessage } from "./explain";
 const labels = { name: "Nom", startsAt: "Début", endsAt: "Fin prévue" };
 
 describe("explainFieldError", () => {
+  it("explains a wrong current password and a missing field", () => {
+    const context = { labels: { currentPassword: "Mot de passe actuel" } };
+    expect(
+      explainFieldError("currentPassword", "currentPassword is wrong", context),
+    ).toBe(
+      "«Mot de passe actuel» ne correspond pas à ton mot de passe actuel : vérifie-le, majuscules comprises.",
+    );
+    expect(
+      explainFieldError(
+        "currentPassword",
+        "currentPassword is required",
+        context,
+      ),
+    ).toBe("«Mot de passe actuel» est obligatoire : remplis ce champ.");
+  });
+
   it("says how many characters to add", () => {
     expect(
       explainFieldError("name", "name must be between 2 and 64 characters", {
