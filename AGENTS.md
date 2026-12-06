@@ -32,16 +32,16 @@ updates the rankings, live, and a correction recomputes everything after it.
 
 npm workspaces monorepo, TypeScript everywhere (see `docs/0001-global-stack.md`).
 
-| Path | What |
-|---|---|
-| `apps/api` | NestJS API, Prisma 7 on PostgreSQL, server-sent events |
-| `apps/api/src/engine` | Pure tournament and prediction logic, no database |
-| `apps/api/src/tournaments` | Brackets, results, corrections, scoring, schedule, live events |
-| `apps/api/prisma` | Schema and migrations; the client is generated to `src/generated` |
-| `apps/api/test` | End-to-end tests (Vitest, real database `<db>_test`) |
-| `apps/web` | Next.js 16 app router, Tailwind 4, Oracup design system |
-| `apps/web/src/lib` | API client, auth, forms, live hooks, time zones, routes |
-| `docs/` | ADRs, data model, database schema, charter, design system |
+| Path                       | What                                                              |
+| -------------------------- | ----------------------------------------------------------------- |
+| `apps/api`                 | NestJS API, Prisma 7 on PostgreSQL, server-sent events            |
+| `apps/api/src/engine`      | Pure tournament and prediction logic, no database                 |
+| `apps/api/src/tournaments` | Brackets, results, corrections, scoring, schedule, live events    |
+| `apps/api/prisma`          | Schema and migrations; the client is generated to `src/generated` |
+| `apps/api/test`            | End-to-end tests (Vitest, real database `<db>_test`)              |
+| `apps/web`                 | Next.js 16 app router, Tailwind 4, Oracup design system           |
+| `apps/web/src/lib`         | API client, auth, forms, live hooks, time zones, routes           |
+| `docs/`                    | ADRs, data model, database schema, charter, design system         |
 
 `apps/web/AGENTS.md` warns that this Next.js version differs from older ones:
 read the docs in `node_modules/next/dist/docs/` before writing web code.
@@ -57,18 +57,68 @@ read the docs in `node_modules/next/dist/docs/` before writing web code.
   only source of truth. A correction is a new version with a reason.
 - **Derived tables** (outcomes, slot assignments, prediction points) are
   written only by the recalculation, under `set_config('app.recompute', 'on',
-  true)`, and can be rebuilt from the raw data (`BracketRecomputeService`).
+true)`, and can be rebuilt from the raw data (`BracketRecomputeService`).
 - Every result, correction, scoring or schedule change goes to the audit log.
 - Predictions lock by the **server clock**, never the client's.
 
 Details: `docs/data-model.md` (concepts, cascade) and
 `docs/database-schema.md` (tables and endpoints).
 
+## How a write flows
+
+Every service that changes a result, the scoring, the schedule or the
+bracket follows the same steps (see `match-results.service.ts`):
+
+1. One transaction; `BracketRecomputeService.lock` takes the tournament's
+   advisory lock first, then the checks read under it.
+2. Raw write: a new version, never an update of the old one.
+3. An entry in `score_audit_log`; its id is the version of the live events.
+4. `recompute`: the engine replaces the derived rows (bracket, standings,
+   prediction points). A full `rebuild` must give the same rows: e2e tests
+   compare both.
+5. After the commit, `TournamentEventsService.publish` tells the open pages
+   (server-sent events) what to reload; the response is the new bracket.
+
+## Adding a stage format
+
+What the Swiss system (ticket #77) had to touch, as a checklist:
+
+- Engine: a pure `src/engine/<format>.ts` with its `.spec.ts`; reuse
+  `PlannedMatch`, `computeBracket` and `computeStandings`.
+- Database: a new migration if the format stores more (enum values,
+  columns); `stage.params` holds its settings.
+- API: `BRACKET_FORMATS` and the DTO in `generate-bracket.dto.ts`,
+  `BracketService.generate` and `get`, the format list and scoring round in
+  `bracket-recompute.service.ts`, draws in `match-results.service.ts`, and
+  `matchProgress` in `tournaments.service.ts` (when is it finished).
+- Web: `BracketFormat` in `lib/api/models.ts`, `bracket-text.ts` (round
+  names, announcements, champion), `bracket-switcher.tsx` (which view),
+  the setup form in `app/admin/tournaments/[id]`, and French messages for
+  the new API errors in `lib/forms/explain.ts`.
+- Tests: an e2e file in `apps/api/test`, fixtures in
+  `apps/web/src/test/bracket.ts`; docs in `docs/tournament-formats.md`.
+
+## Tests and helpers
+
+- API e2e: `test/test-app.ts` (`createTestApp`, `resetDatabase`,
+  `signedInAs`); one database for all files, run one after the other.
+- Web: `src/test/fake-api.ts` answers API calls, `src/test/bracket.ts`
+  builds brackets (`singleElimination`, `roundRobin`, `swiss`),
+  `src/test/axe.ts` checks accessibility, `src/test/toasts.tsx` reads
+  toasts, `src/test/fake-event-source.ts` drives live events.
+
+## Where the work is
+
+- Tickets are GitHub issues, grouped by sprint milestone; a branch and a
+  pull request per ticket.
+- Which formats are done: the table at the top of
+  `docs/tournament-formats.md`. Released changes: `CHANGELOG.md`.
+
 ## Conventions
 
 - Commits: `<type>(<scope>): <subject>`, types `feat fix docs style refactor
-  perf test build ci revert`, scopes `api web mobile engine auth db startgg
-  docs deps`; subject in English, imperative, lowercase, 50 characters at
+perf test build ci revert`, scopes `api web mobile engine auth db startgg
+docs deps`; subject in English, imperative, lowercase, 50 characters at
   most, no final period; the body explains why; footer `Refs #n`. One logical
   change per commit. The git hooks enforce it.
 - Branches `<type>/<ticket>-<short-desc>` from `dev`; pull requests target
