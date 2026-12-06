@@ -32,6 +32,11 @@ export interface AuthContextValue {
     password: string,
     returnTo?: string | null,
   ) => Promise<void>;
+  // Creates the account and signs it in; rejects like login
+  register: (
+    account: { displayName: string; email: string; password: string },
+    returnTo?: string | null,
+  ) => Promise<void>;
   logout: () => Promise<void>;
   // Resolves true when the session was renewed
   refresh: () => Promise<boolean>;
@@ -104,6 +109,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [router],
   );
 
+  const register = useCallback(
+    async (
+      account: { displayName: string; email: string; password: string },
+      returnTo?: string | null,
+    ) => {
+      setUser(await api.post<User>("/auth/register", account));
+      setSessionExpired(false);
+      setAnnouncement("");
+      router.replace(safeReturnPath(returnTo));
+    },
+    [router],
+  );
+
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout");
@@ -122,10 +140,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       sessionExpired,
       login,
+      register,
       logout,
       refresh,
     }),
-    [user, loading, sessionExpired, login, logout, refresh],
+    [user, loading, sessionExpired, login, register, logout, refresh],
   );
 
   return (

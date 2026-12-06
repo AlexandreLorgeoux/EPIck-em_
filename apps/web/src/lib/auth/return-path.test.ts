@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { loginPath, safeReturnPath } from "./return-path";
+import { loginPath, registerPath, safeReturnPath } from "./return-path";
 
 describe("safeReturnPath", () => {
   it("keeps a path on this site, with its query", () => {
@@ -13,6 +13,7 @@ describe("safeReturnPath", () => {
     ["a javascript: URL", "javascript:alert(1)"],
     ["a relative path", "teams"],
     ["the login page itself", "/login?next=/teams"],
+    ["the sign-up page", "/register?next=/teams"],
     ["nothing", null],
   ])("falls back for %s", (_, value) => {
     expect(safeReturnPath(value)).toBe("/");
@@ -34,5 +35,15 @@ describe("loginPath", () => {
     expect(loginPath("/")).toBe("/login");
     expect(loginPath("//evil.test")).toBe("/login");
     expect(loginPath(undefined)).toBe("/login");
+  });
+});
+
+describe("registerPath", () => {
+  it("carries the page to come back to, like loginPath", () => {
+    expect(registerPath("/tournaments/spring-cup")).toBe(
+      "/register?next=%2Ftournaments%2Fspring-cup",
+    );
+    expect(registerPath("/")).toBe("/register");
+    expect(registerPath("/login")).toBe("/register");
   });
 });

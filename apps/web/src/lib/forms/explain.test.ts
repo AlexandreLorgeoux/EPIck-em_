@@ -43,6 +43,16 @@ describe("explainFieldError", () => {
     );
   });
 
+  it("explains an invalid email address", () => {
+    expect(
+      explainFieldError("email", "email must be a valid email address", {
+        labels: { email: "Adresse e-mail" },
+      }),
+    ).toBe(
+      "«Adresse e-mail» n'est pas une adresse valide : vérifie qu'elle a la forme nom@exemple.fr.",
+    );
+  });
+
   it("explains a missing field and an invalid date", () => {
     expect(explainFieldError("name", "name must be a string", { labels })).toBe(
       "«Nom» est obligatoire : remplis ce champ.",
