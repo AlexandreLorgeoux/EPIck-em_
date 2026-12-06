@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { StatusBadge, formatDate } from "@/components/tournament-status";
+import { TournamentCard } from "@/components/match/tournament-card";
+import { CardsSkeleton } from "@/components/skeleton";
 import type { Tournament } from "@/lib/api/models";
 import { getPublicTournaments } from "@/lib/api/public";
-import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Tournois" };
 
@@ -13,21 +12,8 @@ function TournamentCards({ list }: { list: Tournament[] }) {
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
       {list.map((t) => (
-        <li key={t.id} className="oc-card">
-          <h3 className="heading">
-            <Link
-              href={routes.tournament(t.slug)}
-              className="underline underline-offset-4"
-            >
-              {t.name}
-            </Link>
-          </h3>
-          <p>
-            {t.game.name} · début {formatDate(t.startsAt)}
-          </p>
-          <p>
-            <StatusBadge status={t.status} />
-          </p>
+        <li key={t.id}>
+          <TournamentCard tournament={t} />
         </li>
       ))}
     </ul>
@@ -79,7 +65,7 @@ export default function TournamentsPage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-12">
       <h1 className="display">Tournois</h1>
-      <Suspense fallback={<p>Chargement des tournois…</p>}>
+      <Suspense fallback={<CardsSkeleton label="Chargement des tournois…" />}>
         <Tournaments />
       </Suspense>
     </div>

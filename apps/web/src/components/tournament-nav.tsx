@@ -1,33 +1,36 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { routes } from "@/lib/routes";
 
-// The pages of a public tournament; the one being read is marked in words
-// for screen readers (aria-current) and by a thick line
+const tabsOf = (slug: string) => [
+  { label: "Aperçu", href: routes.tournament(slug) },
+  { label: "Arbre", href: routes.tournamentBracket(slug) },
+  { label: "Classement", href: routes.leaderboard(slug) },
+];
+
+// The tabs of a public tournament, one page each, so a link opens the
+// right one. The current tab is marked in words for screen readers
+// (aria-current) and by a thick line (Oracup tab bar).
 export function TournamentNav({
   slug,
   current,
 }: {
   slug: string;
-  current: "matches" | "leaderboard";
+  // null while the path is not known (static shell)
+  current: string | null;
 }) {
-  const pages = [
-    { key: "matches", label: "Matchs", href: routes.tournament(slug) },
-    {
-      key: "leaderboard",
-      label: "Classement",
-      href: routes.leaderboard(slug),
-    },
-  ];
   return (
-    <nav aria-label="Tournoi">
+    <nav aria-label="Tournoi" className="border-b border-line">
       <ul className="flex flex-wrap gap-x-6">
-        {pages.map(({ key, label, href }) => (
-          <li key={key}>
+        {tabsOf(slug).map(({ label, href }) => (
+          <li key={href}>
             <Link
               href={href}
-              aria-current={key === current ? "page" : undefined}
+              aria-current={href === current ? "page" : undefined}
               className={`label inline-flex min-h-11 items-center border-b-4 text-ink no-underline ${
-                key === current ? "border-brand" : "border-transparent"
+                href === current ? "border-brand" : "border-transparent"
               }`}
             >
               {label}
@@ -37,4 +40,8 @@ export function TournamentNav({
       </ul>
     </nav>
   );
+}
+
+export function CurrentTournamentNav({ slug }: { slug: string }) {
+  return <TournamentNav slug={slug} current={usePathname()} />;
 }

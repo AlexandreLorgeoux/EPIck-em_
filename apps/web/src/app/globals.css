@@ -423,3 +423,44 @@
   align-items: center;
   min-height: var(--target-web);
 }
+
+/* Match card (components/match): the live one carries the signal edge, on
+   top of its LIVE badge */
+.oc-match-card--live {
+  border-left: 6px solid var(--signal);
+}
+.oc-match-card__body {
+  display: block;
+  margin: calc(var(--space-2) * -1);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.oc-match-card__body:hover {
+  background: var(--surface-strong);
+}
+.oc-match-card__body:focus-visible {
+  outline: var(--stroke-focus) solid var(--focus);
+  outline-offset: 2px;
+}
+.oc-match-card__score {
+  font: 800 24px/28px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Placeholders the size of what loads, so nothing jumps when it arrives */
+.oc-skeleton {
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .oc-skeleton {
+    animation: oc-skeleton 1.4s ease-in-out infinite;
+  }
+}
+@keyframes oc-skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}
