@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buttonClass, primaryButtonClass } from "@/components/styles";
 import { controlClass } from "@/components/form-field";
 import { FieldError } from "@/components/messages";
 import { api } from "@/lib/api/client";
-import type { Bracket, BracketMatch } from "@/lib/api/models";
+import type { Bracket, BracketMatch, ResultSheet } from "@/lib/api/models";
+import { asksRounds, roundsFromValues } from "@/lib/games";
 import { useApiForm } from "@/lib/forms/use-api-form";
 import { ErrorMessage } from "@/components/messages";
+import { RoundDetails, roundLabels } from "./round-details";
 
 const labels = {
   scores: "Score",
@@ -39,7 +41,13 @@ export function ResultForm({
   onSaved: (bracket: Bracket) => void;
   onCancel: () => void;
 }) {
-  const form = useApiForm(labels);
+  // The game's statistics and the rounds of the current result. Without
+  // them (still loading, or the read failed) the form takes the score only.
+  const [sheet, setSheet] = useState<ResultSheet | null>(null);
+  const detailed = sheet && asksRounds(sheet) ? sheet : null;
+  const form = useApiForm(
+    detailed ? { ...labels, ...roundLabels(detailed) } : labels,
+  );
   const errors = form.fieldErrors;
   const ids = {
     heading: useId(),
@@ -55,9 +63,27 @@ export function ResultForm({
     headingRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    let current = true;
+    api
+      .get<ResultSheet>(`/matches/${match.id}/result`)
+      .then((loaded) => current && setSheet(loaded))
+      .catch(() => {
+        // The score alone can still be entered
+      });
+    return () => {
+      current = false;
+    };
+  }, [match.id]);
+
   const submit = form.onSubmit(async (values) => {
+    const scores: [number | null, number | null] = [
+      toScore(values.score1),
+      toScore(values.score2),
+    ];
     const bracket = await api.post<Bracket>(`/matches/${match.id}/result`, {
-      scores: [toScore(values.score1), toScore(values.score2)],
+      scores,
+      rounds: detailed ? roundsFromValues(detailed, values, scores) : undefined,
       // A draw has no winner: null, which the API takes for a round robin
       winnerSlot:
         values.winnerSlot === "draw"
@@ -177,6 +203,8 @@ export function ResultForm({
             </FieldError>
           )}
         </div>
+
+        {detailed && <RoundDetails sheet={detailed} errors={errors} />}
 
         {correcting && (
           <div className="flex flex-col gap-1">
