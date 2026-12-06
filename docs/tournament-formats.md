@@ -12,7 +12,7 @@ everything after it, predictions included.
 | Single elimination | Done (sprint 2) | `single-elimination.ts` |
 | Double elimination | Done (ticket #75) | `double-elimination.ts` |
 | Round robin | Done (ticket #76) | `round-robin.ts` |
-| Swiss | Planned (ticket #77) | |
+| Swiss | Done (ticket #77) | `swiss.ts` |
 | Free-for-all | Planned (ticket #78) | |
 
 ## Common rules
@@ -197,3 +197,82 @@ each tiebreak. `test/round-robin.e2e-spec.ts` covers generation (snake,
 manual, errors), draws, standings with another points scale, a correction
 compared with a full rebuild, and predictions on a draw.
 
+## Swiss
+
+Every round pairs participants **with the same number of wins** who have
+not met yet. Nobody is knocked out: after the last round, the standings
+rank everybody. Rounds are paired **one at a time**, from the standings of
+the rounds before, so round N + 1 only exists once round N is played.
+
+### Rounds
+
+`POST /tournaments/:id/bracket` with `format: "swiss"` takes `rounds`:
+⌈log2(n)⌉ by default for n participants (3 for 8, 4 for 9 to 16), enough
+for a single participant to win them all. It is n - 1 at most: past that,
+two participants would have to meet twice. The value is kept in
+`stage.params.rounds`. A Swiss stage is one `pool` with every participant
+in it, so it shares the standings of a round robin.
+
+Generation pairs round 1 only. `POST /tournaments/:id/bracket/rounds`
+(admin) pairs the next one, and answers `409` while a match of the current
+round is not decided, or once every round is paired. The new matches keep
+the best-of of the round before; `PUT .../best-of` changes it until they
+are played. Each pairing writes a `round_generated` entry in the audit log
+and tells the live page to reload the bracket.
+
+### Pairing
+
+Participants are ranked by points, then seed. Inside a group on the same
+points, the top half meets the bottom half: with 8 at 0 points in round
+1, 1-5, 2-6, 3-7, 4-8. A participant left alone in its group meets the
+best of the next group down.
+
+- **No rematch.** When the preferred opponent was already met, the next one
+  is tried, back-tracking if the rest of the round cannot be paired. If no
+  pairing without a rematch is left, the request is refused (`409`).
+- **Byes.** With an odd count, the lowest ranked participant who has not
+  had a bye sits the round out. A bye is given **once** per participant at
+  most, and counts as a win with no rounds.
+
+Pairings are frozen once made: a correction to an earlier round moves the
+standings, never the pairs already played.
+
+### Standings
+
+A win is worth 1 point: the points are the wins, byes included. Swiss
+matches never end in a draw. Between participants on the same points:
+
+1. **Buchholz**: the sum of the points of the opponents met, so the harder
+   schedule goes ahead (a bye adds nothing);
+2. **Head-to-head**, among everybody still level;
+3. **Round difference**, **rounds won**, then **seed**, as in a round robin.
+
+`stage_standing.buchholz` keeps the score, shown in its own column, and
+`tiebreak` says which rule put a row ahead of the next ("Devant Bravo
+grâce au Buchholz : ses adversaires ont gagné plus de matchs").
+
+Every Swiss match counts as round 1 for the points of predictions. The
+tournament is finished once every round is paired and played: rounds not
+paired yet count as matches to play.
+
+### Example: 8 participants, the better seed always wins
+
+| Round | Points before | Pairs |
+| --- | --- | --- |
+| 1 | everybody 0 | 1 - 5, 2 - 6, 3 - 7, 4 - 8 |
+| 2 | 1 to 4 on 1, 5 to 8 on 0 | 1 - 3, 2 - 4, 5 - 7, 6 - 8 |
+| 3 | 1, 2 on 2; 3 to 6 on 1; 7, 8 on 0 | 1 - 2, 3 - 5, 4 - 6, 7 - 8 |
+
+After round 3, 2, 3 and 4 have 2 wins each: Buchholz 6, 5 and 3 rank them
+in that order.
+
+### Tests
+
+`swiss.spec.ts` checks the default and maximum rounds, round 1, pairing on
+the same points, byes given once, no rematch over full schedules (4 to 16
+participants), the fallback when the preferred opponent was met, an
+impossible round, and the Buchholz and head-to-head tiebreaks.
+`test/swiss.e2e-spec.ts` covers generation, the next round (refused while
+a match is left, refused after the last), a full stage without a rematch,
+byes, the best-of, access rules, draws refused, and standings after each
+result compared with a full rebuild.

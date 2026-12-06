@@ -1146,7 +1146,7 @@ flowchart TD
 
 **Stale results.** Result version N of match M names the participants that played. If layer 1 now says other registrations belong in M's slots (because an earlier result changed), version N describes a match that no longer exists. Its outcome becomes `stale`. A stale result does **not** propagate: the winner slot downstream stays `open`. An organizer sees the stale list and posts a new version or a `void`. The system never guesses.
 
-**Swiss pairings.** Pairings of Swiss round R are generated from the standings of rounds before R. Once any match of round R has a result, those pairings are frozen. If a correction would change them, the matches are flagged and listed for an organizer. Pairings are never silently rewritten after play started.
+**Swiss pairings.** Pairings of Swiss round R are generated from the standings of rounds before R, once every match of round R - 1 is decided, and are frozen from then on. A correction to an earlier round moves the standings, never the pairings: they are never silently rewritten after play started.
 
 **Declarations and disputes.** Players do not write results. A player declares a score (`ResultDeclaration`). When both sides declare the same thing, the API promotes it to a `MatchResult` version (double confirmation). When they disagree, the API opens a `Dispute`, the administrator decides, and the decision is a new `MatchResult` version that points to the dispute. The engine never reads declarations or disputes, only results.
 
