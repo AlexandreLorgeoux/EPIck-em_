@@ -198,21 +198,34 @@ export class TournamentsService {
   }
 
   // Matches played and in total per tournament, from the derived bracket.
-  // A grand final reset that is not needed counts as done.
+  // A grand final reset that is not needed counts as done. A Swiss stage
+  // counts the matches of the rounds not paired yet: half the teams play
+  // in each round.
   private async matchProgress(ids: string[]) {
     const progress = new Map<string, MatchProgress>();
     if (!ids.length) return progress;
     const rows = await this.prisma.$queryRaw<
       { tournament_id: string; total: bigint; decided: bigint }[]
     >`
-      SELECT s.tournament_id,
-             count(m.id) AS total,
-             count(o.match_id) FILTER (WHERE o.state IN ('decided', 'skipped')) AS decided
-      FROM stage s
-      JOIN match m ON m.stage_id = s.id
-      LEFT JOIN match_outcome o ON o.match_id = m.id
-      WHERE s.tournament_id = ANY(${ids}::uuid[])
-      GROUP BY s.tournament_id`;
+      SELECT tournament_id, sum(total)::bigint AS total,
+             sum(decided)::bigint AS decided
+      FROM (
+        SELECT s.tournament_id,
+               CASE WHEN s.format = 'swiss'
+                 THEN (s.params->>'rounds')::int * (
+                   SELECT count(*) / 2 FROM pool_member pm
+                   JOIN pool p ON p.id = pm.pool_id
+                   WHERE p.stage_id = s.id)
+                 ELSE count(m.id)
+               END AS total,
+               count(o.match_id) FILTER (WHERE o.state IN ('decided', 'skipped')) AS decided
+        FROM stage s
+        JOIN match m ON m.stage_id = s.id
+        LEFT JOIN match_outcome o ON o.match_id = m.id
+        WHERE s.tournament_id = ANY(${ids}::uuid[])
+        GROUP BY s.id
+      ) per_stage
+      GROUP BY tournament_id`;
     for (const row of rows) {
       progress.set(row.tournament_id, {
         total: Number(row.total),

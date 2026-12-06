@@ -7,12 +7,14 @@ import { BracketService } from './bracket.service.js';
 import { GenerateBracketDto } from './dto/generate-bracket.dto.js';
 import { SetBestOfDto } from './dto/set-best-of.dto.js';
 import { RoundBestOfService } from './round-best-of.service.js';
+import { SwissRoundsService } from './swiss-rounds.service.js';
 
 @Controller('tournaments/:id/bracket')
 export class BracketController {
   constructor(
     private readonly bracket: BracketService,
     private readonly bestOf: RoundBestOfService,
+    private readonly swiss: SwissRoundsService,
   ) {}
 
   @Public()
@@ -40,5 +42,15 @@ export class BracketController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.bestOf.set(id, dto, user);
+  }
+
+  // Swiss: pairs the next round once the current one is played
+  @Roles('admin')
+  @Post('rounds')
+  nextRound(
+    @Param('id', uuidParam()) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.swiss.next(id, user);
   }
 }
