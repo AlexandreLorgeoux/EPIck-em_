@@ -112,6 +112,7 @@ describe("Sidebar", () => {
     const list = sidebar().getByRole("list", { name: "Administration" });
     expect(linkNames(within(list))).toEqual([
       "Vue d'ensemble",
+      "Jeux",
       "Tournois",
       "Équipes",
       "Joueurs",
