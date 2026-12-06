@@ -90,6 +90,24 @@ describe("proxy", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["admin", "/login", "http://localhost:3000/admin"],
+    ["user", "/register", "http://localhost:3000/"],
+    ["user", "/login?next=/tournaments", "http://localhost:3000/tournaments"],
+    ["admin", "/login?next=//evil.test", "http://localhost:3000/admin"],
+  ])("sends a signed-in %s from %s to %s", async (role, path, location) => {
+    const response = await proxy(
+      request(path, `access_token=${await token(role)}`),
+    );
+    expect(response.status).toBe(307);
+    expect(getRedirectUrl(response)).toBe(location);
+  });
+
+  it("shows the login form to a signed-out visitor", async () => {
+    const response = await proxy(request("/login"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("sends a signed-out visitor to login with the return path", async () => {
     const response = await proxy(request("/admin/teams?page=2"));
     expect(response.status).toBe(307);

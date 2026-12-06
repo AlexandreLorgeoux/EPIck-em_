@@ -353,6 +353,24 @@ describe("TournamentSetup", () => {
     ).toBeNull();
   });
 
+  it("links a started tournament to its public page", async () => {
+    setup([], { ...draft, status: "running" });
+    const link = await screen.findByRole("link", {
+      name: "Voir la page publique",
+    });
+    expect(link.getAttribute("href")).toBe("/tournaments/winter-cup");
+  });
+
+  it("says a draft has no public page yet", async () => {
+    setup([]);
+    await screen.findByText(
+      "La page publique s'ouvre au lancement du tournoi.",
+    );
+    expect(
+      screen.queryByRole("link", { name: "Voir la page publique" }),
+    ).toBeNull();
+  });
+
   it("passes the axe checks, manual seeding and confirmation shown", async () => {
     const { ui, container } = setup([entry("Alpha"), entry("Bravo")]);
     await ui.click(await screen.findByLabelText(/^Manuel/));
