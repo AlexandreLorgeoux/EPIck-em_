@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { PredictionBoard } from "@/components/predictions/prediction-board";
-import { AdminShortcut } from "@/components/shell/admin-shortcut";
-import { TournamentNav } from "@/components/tournament-nav";
-import { StatusBadge, formatDate } from "@/components/tournament-status";
+import { TournamentOverview } from "@/components/match/tournament-overview";
+import { CardsSkeleton } from "@/components/skeleton";
 import { getPublicTournament } from "@/lib/api/public";
-import { routes } from "@/lib/routes";
 
 type Params = Promise<{ slug: string }>;
 
@@ -18,68 +14,36 @@ export async function generateMetadata({
   params: Params;
 }): Promise<Metadata> {
   const data = await getPublicTournament((await params).slug);
-  return {
-    title: data ? data.tournament.name : "Tournoi",
-  };
+  return { title: data ? data.tournament.name : "Tournoi" };
 }
 
-async function Tournament({ params }: { params: Params }) {
+async function Overview({ params }: { params: Params }) {
   const { slug } = await params;
   await connection();
   const data = await getPublicTournament(slug);
   if (!data) notFound();
   const { tournament, bracket } = data;
-
-  return (
-    <>
-      <header className="flex flex-col gap-2">
-        <h1 className="display-xl break-words">{tournament.name}</h1>
-        <p className="flex flex-wrap items-center gap-3">
-          <span>Statut :</span> <StatusBadge status={tournament.status} />
-        </p>
-        <p>
-          {tournament.game.name} · début {formatDate(tournament.startsAt)}
-          {tournament.endsAt &&
-            ` · fin prévue ${formatDate(tournament.endsAt)}`}
-        </p>
-        {tournament.description && <p>{tournament.description}</p>}
-        <AdminShortcut href={routes.admin.tournament(tournament.id)}>
-          Gérer ce tournoi
-        </AdminShortcut>
-      </header>
-
-      <TournamentNav slug={slug} current="matches" />
-
-      <section
-        aria-labelledby="results-heading"
-        className="flex flex-col gap-4"
-      >
-        <h2 id="results-heading" className="title">
-          Matchs et résultats
-        </h2>
-        {bracket ? (
-          <PredictionBoard tournament={tournament} bracket={bracket} />
-        ) : (
-          <p>L&apos;arbre n&apos;est pas encore généré.</p>
-        )}
-      </section>
-    </>
-  );
+  if (!bracket) {
+    return (
+      <p>
+        L&apos;arbre n&apos;est pas encore généré : les matchs
+        s&apos;afficheront ici dès qu&apos;il le sera.
+      </p>
+    );
+  }
+  return <TournamentOverview tournament={tournament} bracket={bracket} />;
 }
 
-// Public and read-only: anyone follows a running or finished tournament.
-// Rendered on the server from cached data, refreshed after each result.
+// First tab of a public tournament: live, next and last matches. Public and
+// read-only; rendered on the server from cached data, then kept live.
 export default function TournamentPage({
   params,
 }: PageProps<"/tournaments/[slug]">) {
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12">
-      <Link href={routes.tournaments} className="underline underline-offset-4">
-        Tous les tournois
-      </Link>
-      <Suspense fallback={<p>Chargement du tournoi…</p>}>
-        <Tournament params={params} />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={<CardsSkeleton label="Chargement des matchs…" count={4} />}
+    >
+      <Overview params={params} />
+    </Suspense>
   );
 }

@@ -158,7 +158,7 @@ export function PredictionBoard({
       {!loading && !user && (
         <p>
           <Link
-            href={loginPath(routes.tournament(slug))}
+            href={loginPath(routes.tournamentBracket(slug))}
             className="underline underline-offset-4"
           >
             Connecte-toi

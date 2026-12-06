@@ -46,3 +46,11 @@ The current page is the entry with the longest `href` the path is equal to or be
 - Public pages and admin pages share the same frame and session: no second sign-in. Every admin page starts with the "Espace administration" bar (`app/admin/layout.tsx`), with a link back to the public site.
 - Shortcuts between the two views of the same thing: `AdminShortcut` ("Gérer ce tournoi") shows on a public page for admins only; the admin tournament page links to its public page once the tournament has started (drafts are not public).
 - Signing out keeps the user on a public page, rendered again for a visitor, and leaves a page that needs an account for the home page. A toast confirms it.
+
+## Public pages
+
+- Home (`app/(site)/page.tsx`): matches live, the next ones by start time, the running tournaments with their live count, then the finished ones with their winner. Built from the cached public reads (`lib/api/public-feed.ts`).
+- A tournament has one page per tab, so a link opens the right one: Aperçu (`/tournaments/<slug>`), Arbre (`/bracket`), Classement (`/leaderboard`). The layout holds the header and the tabs; the header shows the one action that matters now (`mainAction` in `lib/matches.ts`): Pronostiquer, Voir le direct, Voir les résultats or Voir l'arbre.
+- Aperçu: live, next and last matches, kept up to date by the live events, in place, with changes said politely to screen readers.
+- `MatchCard` (`components/match`) is the one card for a match in a list: where it is played, its state (LIVE badge, relative start time, Terminé), one row per team with its score, the winner marked in words. The bracket tab keeps its own tree and table views.
+- Loading states are skeletons the size of the content (`components/skeleton.tsx`), with a status sentence for screen readers.
