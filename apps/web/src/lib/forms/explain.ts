@@ -55,6 +55,11 @@ const fieldRules: {
       lengthAdvice(value?.trim().length, 0, Number(max)),
   },
   {
+    pattern: /^\w+ must be a valid email address/,
+    explain: (_, label) =>
+      `«${label}» n'est pas une adresse valide : vérifie qu'elle a la forme nom@exemple.fr.`,
+  },
+  {
     pattern: /^\w+ must be a string/,
     explain: (_, label) => `«${label}» est obligatoire : remplis ce champ.`,
   },

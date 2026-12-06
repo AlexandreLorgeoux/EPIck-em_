@@ -76,6 +76,16 @@ describe("LoginForm", () => {
     });
   });
 
+  it("offers to create an account, coming back to the same page", async () => {
+    window.history.replaceState({}, "", "/login?next=/tournaments");
+    signedOutApi([200, user]);
+    renderLogin();
+    const link = await screen.findByRole("link", { name: "Créer un compte" });
+    await waitFor(() =>
+      expect(link.getAttribute("href")).toBe("/register?next=%2Ftournaments"),
+    );
+  });
+
   it("says what is wrong when the credentials are refused", async () => {
     signedOutApi([401, { message: "Invalid email or password" }]);
     const ui = renderLogin();

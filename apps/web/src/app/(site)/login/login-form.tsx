@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ErrorMessage, FieldError } from "@/components/messages";
 import { primaryButtonClass } from "@/components/styles";
 import { useToast } from "@/components/toast/toast-provider";
 import { isApiError } from "@/lib/api/errors";
 import { SESSION_EXPIRED_MESSAGE, useAuth } from "@/lib/auth/auth-provider";
+import { registerPath } from "@/lib/auth/return-path";
+import { useNextParam } from "@/lib/auth/use-next-param";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -17,6 +20,8 @@ export function LoginForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
   const ids = { email: useId(), password: useId(), error: useId() };
+  // Sign-up keeps the page to come back to
+  const registerHref = registerPath(useNextParam());
 
   // After an expired session, start keyboard and screen reader users here
   useEffect(() => {
@@ -124,6 +129,13 @@ export function LoginForm() {
           {pending ? "Connexion…" : "Se connecter"}
         </button>
       </form>
+
+      <p>
+        Pas encore de compte ?{" "}
+        <Link href={registerHref} className="underline underline-offset-4">
+          Créer un compte
+        </Link>
+      </p>
     </div>
   );
 }
