@@ -114,6 +114,7 @@ describe("BracketSwitcher, double elimination", () => {
       format: "double_elim",
       seeding: "auto",
       points: null,
+      swissRounds: null,
     },
     groups: [],
     rounds: [

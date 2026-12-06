@@ -33,12 +33,28 @@ export const isDoubleElimination = (bracket: Bracket) =>
 export const isRoundRobin = (bracket: Bracket) =>
   bracket.stage.format === "round_robin";
 
+export const isSwiss = (bracket: Bracket) => bracket.stage.format === "swiss";
+
+// Swiss: the round to pair next, null when every round is paired. It can
+// be paired once every match of the round before is decided.
+export function nextSwissRound(bracket: Bracket) {
+  const total = bracket.stage.swissRounds;
+  if (!isSwiss(bracket) || total === null) return null;
+  const last = bracket.rounds.at(-1);
+  if (!last || last.round >= total) return null;
+  return {
+    round: last.round + 1,
+    left: last.matches.filter((m) => m.state !== "decided").length,
+  };
+}
+
 // Name of a round inside its side of the bracket: "Demi-finales" in the
 // winners bracket, "Tour 2" or "Finale" in the losers bracket, "Revanche"
 // for the second grand final
 export function roundInSide(bracket: Bracket, entry: BracketRound) {
   // Every team plays once per round: a round is a matchday
   if (isRoundRobin(bracket)) return `Journée ${entry.round}`;
+  if (isSwiss(bracket)) return `Ronde ${entry.round}`;
   if (entry.bracket === "grand_final") {
     return entry.round === 1 ? "Grande finale" : "Revanche";
   }
@@ -112,7 +128,7 @@ export function announceResult(bracket: Bracket, matchId: string): string {
     ?.name;
 
   let sentence: string;
-  if (isRoundRobin(bracket)) {
+  if (isRoundRobin(bracket) || isSwiss(bracket)) {
     const [first, second] = match.slots.map((slot) => slot.team?.name);
     const group = match.group ? ` dans le groupe ${match.group.name}` : "";
     // The winner's score first: "Alpha bat Charlie 2 – 0"
@@ -173,11 +189,15 @@ const winnerName = (match: BracketMatch | undefined) =>
 // The team that won the tournament, once it is decided: the final, or in
 // double elimination the grand final, or its reset when it is played
 export function championOf(bracket: Bracket): string | null {
-  // A round robin of one group: the leader, once every match is played
-  if (isRoundRobin(bracket)) {
-    const done = bracket.rounds
-      .flatMap((r) => r.matches)
-      .every((m) => m.state === "decided");
+  // A round robin of one group, or a Swiss stage: the leader, once every
+  // match is played (every round paired, for a Swiss stage)
+  if (isRoundRobin(bracket) || isSwiss(bracket)) {
+    const done =
+      bracket.rounds
+        .flatMap((r) => r.matches)
+        .every((m) => m.state === "decided") &&
+      (!isSwiss(bracket) ||
+        bracket.rounds.length === bracket.stage.swissRounds);
     return bracket.groups.length === 1 && done
       ? (bracket.groups[0].standings[0]?.team?.name ?? null)
       : null;
@@ -243,6 +263,7 @@ export function announceChanges(before: Bracket, after: Bracket): string {
 }
 
 const TIEBREAKS: Record<StandingTiebreak, string> = {
+  buchholz: "au Buchholz : ses adversaires ont gagné plus de matchs",
   head_to_head: "à la confrontation directe",
   round_difference: "à la différence de manches",
   rounds_won: "aux manches gagnées",

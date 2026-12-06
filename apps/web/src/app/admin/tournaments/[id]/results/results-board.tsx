@@ -16,6 +16,7 @@ import {
 } from "@/components/bracket/bracket-text";
 import { BracketSwitcher } from "@/components/bracket/bracket-switcher";
 import { ResultForm } from "./result-form";
+import { SwissNextRound, pairedText } from "./swiss-next-round";
 import { ErrorMessage } from "@/components/messages";
 
 // Enter and correct the results of a running tournament, from the bracket
@@ -87,6 +88,13 @@ export function ResultsBoard({
     setTournament(await api.get<Tournament>(`/tournaments/${id}`));
   }
 
+  async function paired(next: Bracket) {
+    setBracket(next);
+    toast.success(pairedText(next));
+    onResultSaved?.(tournament!.slug).catch(() => {});
+    setTournament(await api.get<Tournament>(`/tournaments/${id}`));
+  }
+
   if (loadError) {
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-12">
@@ -131,6 +139,8 @@ export function ResultsBoard({
             : `${toFix.length} matchs sont à corriger : ${toFix.map((m) => m.label).join(", ")}.`}
         </p>
       )}
+
+      <SwissNextRound id={id} bracket={bracket} onPaired={paired} />
 
       <BracketSwitcher
         bracket={bracket}

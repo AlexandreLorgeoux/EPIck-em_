@@ -121,6 +121,18 @@ describe("explainFieldError", () => {
 describe("explainMessage", () => {
   it.each([
     [
+      "4 teams play 3 rounds at most without meeting twice",
+      "Avec 4 équipes, 3 rondes au plus : au-delà, deux équipes se rencontreraient deux fois.",
+    ],
+    [
+      "Round 1 is not finished: 1 match left to play",
+      "La ronde 1 n'est pas terminée : encore 1 match à jouer avant d'apparier la suivante.",
+    ],
+    [
+      "All 3 rounds are paired: the Swiss stage has no next round",
+      "Les 3 rondes sont déjà générées : la phase suisse n'en a pas d'autre.",
+    ],
+    [
       "Each group needs at least 2 teams: 5 teams make 2 groups at most",
       "Chaque groupe doit avoir au moins 2 équipes : avec 5 équipes, choisis 2 groupes au plus.",
     ],

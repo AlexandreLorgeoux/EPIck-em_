@@ -75,7 +75,8 @@ export type MatchState =
 // Part of a stage: single elimination only has winners
 export type BracketSide = "winners" | "losers" | "grand_final";
 
-export type BracketFormat = "single_elim" | "double_elim" | "round_robin";
+export type BracketFormat =
+  "single_elim" | "double_elim" | "round_robin" | "swiss";
 
 // Points of a round robin match
 export interface PointsScale {
@@ -86,7 +87,7 @@ export interface PointsScale {
 
 // What puts a team ahead of the next one on the same points
 export type StandingTiebreak =
-  "head_to_head" | "round_difference" | "rounds_won" | "seed";
+  "buchholz" | "head_to_head" | "round_difference" | "rounds_won" | "seed";
 
 export interface Standing {
   rank: number;
@@ -98,16 +99,19 @@ export interface Standing {
   roundsWon: number;
   roundsLost: number;
   points: number;
+  // Swiss only: the points of the opponents met
+  buchholz: number | null;
   // Null when the points already separate it from the next team
   tiebreak: StandingTiebreak | null;
 }
 
-// A group of a round robin stage
+// A group of a round robin stage; a Swiss stage has one, with everybody
 export interface BracketGroup {
   id: string;
   name: string;
   standings: Standing[];
-  // Who sits out each round, with an odd number of teams
+  // Who sits out each round, with an odd number of teams: in a Swiss
+  // stage, a bye that counts as a win
   rests: {
     round: number;
     team: { id: string; name: string; tag: string | null } | null;
@@ -168,10 +172,13 @@ export interface Bracket {
     seeding: SeedingMode;
     // Round robin only
     points: PointsScale | null;
+    // Swiss only: rounds in all, paired one at a time, so `rounds` may
+    // list fewer
+    swissRounds: number | null;
   };
   // In play order: winners bracket, losers bracket, grand final
   rounds: BracketRound[];
-  // Round robin only; empty for other formats
+  // Round robin and Swiss only; empty for other formats
   groups: BracketGroup[];
 }
 

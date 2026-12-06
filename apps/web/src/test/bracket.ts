@@ -3,6 +3,7 @@ import type {
   BracketMatch,
   BracketRound,
   BracketSlot,
+  Standing,
 } from "@/lib/api/models";
 
 type LooseSlot = Omit<BracketSlot, "from"> & Partial<Pick<BracketSlot, "from">>;
@@ -24,7 +25,7 @@ type LooseRound = Omit<BracketRound, "bracket" | "matches"> &
  */
 export function singleElimination(
   fixture: Omit<Bracket, "stage" | "rounds" | "groups"> & {
-    stage: Omit<Bracket["stage"], "points">;
+    stage: Omit<Bracket["stage"], "points" | "swissRounds">;
     rounds: LooseRound[];
   },
 ): Bracket {
@@ -36,7 +37,7 @@ export function singleElimination(
     match ? { id: match.id, label: match.label } : null;
   return {
     ...fixture,
-    stage: { ...fixture.stage, points: null },
+    stage: { ...fixture.stage, points: null, swissRounds: null },
     groups: [],
     rounds: fixture.rounds.map((entry) => ({
       ...entry,
@@ -124,6 +125,7 @@ export function roundRobin(): Bracket {
       roundsWon,
       roundsLost,
       points,
+      buchholz: null,
       tiebreak: null,
     };
   };
@@ -134,6 +136,7 @@ export function roundRobin(): Bracket {
       format: "round_robin",
       seeding: "auto",
       points: { win: 3, draw: 1, loss: 0 },
+      swissRounds: null,
     },
     rounds: [
       {
@@ -180,6 +183,106 @@ export function roundRobin(): Bracket {
           { round: 2, team: team("Bravo") },
           { round: 3, team: team("Alpha") },
         ],
+      },
+    ],
+  };
+}
+
+/**
+ * A Swiss stage of five teams over 3 rounds, in round 1: Alpha beat
+ * Charlie 2-1 (Match 1), Bravo against Delta is still to play (Match 2),
+ * Echo has the bye.
+ */
+export function swiss(): Bracket {
+  const slot = (
+    position: number,
+    name: string,
+    extra: Partial<BracketSlot> = {},
+  ): BracketSlot => ({
+    position,
+    state: "assigned",
+    seed: null,
+    team: team(name),
+    score: null,
+    winner: false,
+    from: null,
+    ...extra,
+  });
+  const match = (
+    n: number,
+    slots: BracketSlot[],
+    extra: Partial<BracketMatch> = {},
+  ): BracketMatch => ({
+    id: `m${n}`,
+    label: `Match ${n}`,
+    position: n,
+    bestOf: 1,
+    group: null,
+    state: "pending",
+    hasResult: false,
+    scheduledAt: null,
+    predictionLock: null,
+    winnerTo: null,
+    loserTo: null,
+    slots,
+    ...extra,
+  });
+  const row = (
+    rank: number,
+    name: string,
+    [wins, losses, roundsWon, roundsLost]: [number, number, number, number],
+    tiebreak: Standing["tiebreak"] = null,
+  ): Standing => ({
+    rank,
+    team: team(name),
+    played: wins + losses,
+    wins,
+    draws: 0,
+    losses,
+    roundsWon,
+    roundsLost,
+    points: wins,
+    buchholz: 0,
+    tiebreak,
+  });
+  return {
+    stage: {
+      id: "s1",
+      name: "Suisse",
+      format: "swiss",
+      seeding: "manual",
+      points: null,
+      swissRounds: 3,
+    },
+    rounds: [
+      {
+        bracket: "winners",
+        round: 1,
+        matches: [
+          match(
+            1,
+            [
+              slot(1, "Alpha", { score: 2, winner: true }),
+              slot(2, "Charlie", { score: 1 }),
+            ],
+            { state: "decided", hasResult: true, predictionLock: "played" },
+          ),
+          match(2, [slot(1, "Bravo"), slot(2, "Delta")]),
+        ],
+      },
+    ],
+    groups: [
+      {
+        id: "g1",
+        name: "A",
+        standings: [
+          row(1, "Alpha", [1, 0, 2, 1], "round_difference"),
+          row(2, "Echo", [1, 0, 0, 0]),
+          row(3, "Bravo", [0, 0, 0, 0], "seed"),
+          row(4, "Delta", [0, 0, 0, 0], "round_difference"),
+          row(5, "Charlie", [0, 1, 1, 2]),
+        ],
+        rests: [{ round: 1, team: team("Echo") }],
       },
     ],
   };

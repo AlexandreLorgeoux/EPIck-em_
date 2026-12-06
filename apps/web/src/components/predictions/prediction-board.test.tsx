@@ -64,6 +64,7 @@ const bracketOf = (...matches: BracketMatch[]): Bracket => ({
     format: "single_elim",
     seeding: "auto",
     points: null,
+    swissRounds: null,
   },
   groups: [],
   rounds: [{ bracket: "winners", round: 1, matches }],

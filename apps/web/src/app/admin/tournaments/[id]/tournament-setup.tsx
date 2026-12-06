@@ -26,6 +26,7 @@ import {
   roundRobinBody,
   type RoundRobinChoice,
 } from "./round-robin-settings";
+import { SwissSettings } from "./swiss-settings";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { ErrorMessage } from "@/components/messages";
 import { useToast } from "@/components/toast/toast-provider";
@@ -39,6 +40,7 @@ const FORMAT_NAMES: Record<BracketFormat, string> = {
   single_elim: "élimination simple",
   double_elim: "double élimination",
   round_robin: "poules",
+  swiss: "système suisse",
 };
 
 const messageOf = (caught: unknown) =>
@@ -70,6 +72,8 @@ export function TournamentSetup({
   const [grandFinalReset, setGrandFinalReset] = useState(true);
   const [bestOf, setBestOf] = useState(1);
   const [robin, setRobin] = useState<RoundRobinChoice>(defaultRoundRobin);
+  // Swiss: null keeps the default number of rounds
+  const [rounds, setRounds] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -171,6 +175,7 @@ export function TournamentSetup({
         bestOf,
         ...(format === "double_elim" ? { grandFinalReset } : {}),
         ...(format === "round_robin" ? roundRobinBody(robin, ordered) : {}),
+        ...(format === "swiss" && rounds !== null ? { rounds } : {}),
       });
       const [t, list] = await Promise.all([
         api.get<Tournament>(`/tournaments/${id}`),
@@ -181,7 +186,9 @@ export function TournamentSetup({
       onStarted?.(t.slug).catch(() => {});
       return format === "round_robin"
         ? "Poules générées : le tournoi est en cours."
-        : "Arbre généré : le tournoi est en cours.";
+        : format === "swiss"
+          ? "Ronde 1 générée : le tournoi est en cours."
+          : "Arbre généré : le tournoi est en cours.";
     });
 
   function cancel() {
@@ -438,7 +445,25 @@ export function TournamentSetup({
               />
               Poules : chaque équipe rencontre toutes les autres de son groupe
             </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="format"
+                value="swiss"
+                checked={format === "swiss"}
+                onChange={() => setFormat("swiss")}
+              />
+              Système suisse : à chaque ronde, les équipes au même nombre de
+              victoires se rencontrent, sans revanche
+            </label>
           </fieldset>
+          {format === "swiss" && (
+            <SwissSettings
+              teams={teams.length}
+              value={rounds}
+              onChange={setRounds}
+            />
+          )}
           {format === "round_robin" && (
             <RoundRobinSettings
               teams={ordered}

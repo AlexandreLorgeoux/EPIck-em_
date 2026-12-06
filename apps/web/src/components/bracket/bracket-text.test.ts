@@ -5,12 +5,13 @@ import type {
   BracketRound,
   BracketSlot,
 } from "@/lib/api/models";
-import { roundRobin, singleElimination } from "@/test/bracket";
+import { roundRobin, singleElimination, swiss } from "@/test/bracket";
 import {
   announceChanges,
   announceResult,
   championOf,
   matchStatus,
+  nextSwissRound,
   nextText,
   roundName,
   pointsText,
@@ -225,6 +226,7 @@ describe("double elimination", () => {
         format: "double_elim",
         seeding: "auto",
         points: null,
+        swissRounds: null,
       },
       groups: [],
       rounds: [
@@ -455,6 +457,48 @@ describe("round robin", () => {
     );
     expect(pointsText({ win: 2, draw: 1, loss: 0 })).toBe(
       "Victoire 2 points, nul 1 point, défaite 0 point",
+    );
+  });
+});
+
+describe("Swiss", () => {
+  // Round 1 played, as when the admin can pair round 2
+  const played = () => {
+    const b = swiss();
+    b.rounds[0].matches[1] = {
+      ...b.rounds[0].matches[1],
+      state: "decided",
+      hasResult: true,
+    };
+    return b;
+  };
+
+  it("names each round, and tells a win without a group", () => {
+    const b = swiss();
+    expect(roundTitle(b, b.rounds[0])).toBe("Ronde 1");
+    expect(announceResult(b, "m1")).toBe("Alpha bat Charlie 2 – 1.");
+  });
+
+  it("knows the next round, and when it can be paired", () => {
+    expect(nextSwissRound(swiss())).toEqual({ round: 2, left: 1 });
+    expect(nextSwissRound(played())).toEqual({ round: 2, left: 0 });
+    const last = played();
+    last.stage.swissRounds = 1;
+    expect(nextSwissRound(last)).toBeNull();
+    expect(nextSwissRound(roundRobin())).toBeNull();
+  });
+
+  it("crowns the leader only once every round is played", () => {
+    const b = played();
+    // Round 1 is over, but 2 more rounds are to come
+    expect(championOf(b)).toBeNull();
+    b.stage.swissRounds = 1;
+    expect(championOf(b)).toBe("Alpha");
+  });
+
+  it("explains the Buchholz tiebreak in words", () => {
+    expect(tiebreakText("buchholz", "Bravo")).toBe(
+      "Devant Bravo grâce au Buchholz : ses adversaires ont gagné plus de matchs",
     );
   });
 });

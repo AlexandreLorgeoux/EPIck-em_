@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { Bracket, BracketMatch } from "@/lib/api/models";
 import { BracketView } from "./bracket-view";
 import { GroupsView } from "./groups-view";
+import { SwissView } from "./swiss-view";
 import { TableView } from "./table-view";
 
 type View = "bracket" | "table";
@@ -15,7 +16,7 @@ const views: { value: View; label: string }[] = [
 
 /**
  * The matches of a tournament as a bracket or as a table, which show the
- * same data; a round robin has no bracket, its groups show standings and
+ * same data; a round robin or a Swiss stage has no bracket: standings and
  * a list of matches. `children` goes between the switch and the matches
  * (the admin's result form). Without `onOpen`, the views are read-only.
  */
@@ -37,11 +38,13 @@ export function BracketSwitcher({
   children?: ReactNode;
 }) {
   const [view, setView] = useState<View>("bracket");
-  if (bracket.stage.format === "round_robin") {
+  const format = bracket.stage.format;
+  if (format === "round_robin" || format === "swiss") {
+    const Standings = format === "swiss" ? SwissView : GroupsView;
     return (
       <>
         {children}
-        <GroupsView
+        <Standings
           bracket={bracket}
           onOpen={onOpen}
           busy={busy}
