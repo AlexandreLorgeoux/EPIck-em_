@@ -284,6 +284,71 @@ describe("TournamentSetup", () => {
     });
   });
 
+  it("adds a final stage fed by the first of each group", async () => {
+    const { fake, ui } = setup([
+      entry("Alpha"),
+      entry("Bravo"),
+      entry("Charlie"),
+      entry("Delta"),
+    ]);
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    await screen.findByRole("button", { name: "Générer l'arbre" });
+    // An elimination bracket says nothing of who goes through
+    expect(screen.queryByLabelText("Ajouter une phase finale")).toBeNull();
+    await ui.click(screen.getByLabelText(/^Poules/));
+    const groups = screen.getByLabelText("Nombre de groupes");
+    await ui.clear(groups);
+    await ui.type(groups, "2");
+    await ui.click(screen.getByLabelText("Ajouter une phase finale"));
+    await ui.click(screen.getByLabelText("Double élimination"));
+    const perGroup = screen.getByLabelText("Qualifiés par groupe");
+    // Groups of 2: 2 at most
+    expect(perGroup.getAttribute("max")).toBe("2");
+
+    await ui.click(
+      screen.getByLabelText("Je choisis la place de chaque tête de série"),
+    );
+    // In the auto order until changed: 1st of A, 1st of B, 2nd of A...
+    const seed2 = screen.getByLabelText("Tête de série 2");
+    expect((seed2 as HTMLSelectElement).value).toBe("B:1");
+    await ui.selectOptions(seed2, "2e du groupe B");
+    await ui.selectOptions(
+      screen.getByLabelText("Tête de série 4"),
+      "1er du groupe B",
+    );
+
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    expect(
+      screen.getByText(/puis une phase finale en double élimination/),
+    ).toBeTruthy();
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toEqual([
+        "Poules générées : le tournoi est en cours.",
+      ]),
+    );
+    expect(
+      (
+        fake.calls.find((c) => c.route.startsWith("POST"))?.body as {
+          finalStage: unknown;
+        }
+      ).finalStage,
+    ).toEqual({
+      format: "double_elim",
+      seeding: "manual",
+      bestOf: 1,
+      grandFinalReset: true,
+      placements: [
+        { group: "A", rank: 1 },
+        { group: "B", rank: 2 },
+        { group: "A", rank: 2 },
+        { group: "B", rank: 1 },
+      ],
+    });
+  });
+
   it("lets the admin pick the group of each team", async () => {
     const { fake, ui } = setup([
       entry("Alpha"),

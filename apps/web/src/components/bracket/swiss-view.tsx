@@ -1,9 +1,15 @@
 import { useId, type ReactNode } from "react";
 import type { Bracket, BracketMatch } from "@/lib/api/models";
-import { nextSwissRound, roundInSide } from "./bracket-text";
+import {
+  nextSwissRound,
+  qualifyingText,
+  roundInSide,
+  stageIsComplete,
+} from "./bracket-text";
 import { RoundMatches } from "./round-matches";
 import {
   StandingsTable,
+  qualifyColumn,
   roundColumns,
   type StandingColumn,
 } from "./standings-table";
@@ -39,13 +45,14 @@ export function SwissView({
   const [group] = bracket.groups;
   const next = nextSwissRound(bracket);
   const total = bracket.stage.swissRounds;
+  const qualifying = qualifyingText(bracket);
   return (
     <div className="flex flex-col gap-10">
       <p className="body-sm text-ink-soft">
         {total} ronde{total === 1 ? "" : "s"}. À chaque ronde, les équipes avec
         le même nombre de victoires se rencontrent, jamais deux fois. À égalité,
         le Buchholz départage : le total des victoires des adversaires
-        rencontrés.
+        rencontrés.{qualifying && ` ${qualifying}`}
       </p>
       {/* The scrolled table is already a region named "Classement" */}
       {group && (
@@ -55,7 +62,14 @@ export function SwissView({
             title="Classement"
             level={2}
             standings={group.standings}
-            columns={columns}
+            columns={
+              group.qualifying.length
+                ? [
+                    ...columns,
+                    qualifyColumn(group.qualifying, stageIsComplete(bracket)),
+                  ]
+                : columns
+            }
           />
         </div>
       )}

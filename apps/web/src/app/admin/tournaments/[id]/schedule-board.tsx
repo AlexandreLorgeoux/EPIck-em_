@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { roundTitle } from "@/components/bracket/bracket-text";
 import { MatchStart } from "@/components/bracket/match-start";
+import { StageNav } from "@/components/bracket/stage-nav";
 import { FormField, controlClass } from "@/components/form-field";
 import { ErrorMessage } from "@/components/messages";
 import { buttonClass } from "@/components/styles";
@@ -53,11 +54,16 @@ export function ScheduleBoard({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
 
+  // The stage chosen; the one being played until then
+  const stage = useRef<number>(undefined);
+
   const load = useCallback(async () => {
     try {
       const [t, b] = await Promise.all([
         api.get<Tournament>(`/tournaments/${tournamentId}`),
-        api.get<Bracket>(`/tournaments/${tournamentId}/bracket`),
+        api.get<Bracket>(`/tournaments/${tournamentId}/bracket`, {
+          query: { stage: stage.current },
+        }),
       ]);
       setTournament(t);
       setBracket(b);
@@ -75,7 +81,6 @@ export function ScheduleBoard({
   }, [tournamentId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the calls
     void load();
   }, [load]);
 
@@ -118,6 +123,13 @@ export function ScheduleBoard({
             tournoi, à l&apos;heure de <strong>{zoneName(timeZone)}</strong> (
             {timeZone}).
           </p>
+          <StageNav
+            bracket={bracket}
+            onStage={(position) => {
+              stage.current = position;
+              void load();
+            }}
+          />
           {bracket.rounds.map((entry) => (
             <section
               key={`${entry.bracket}-${entry.round}`}

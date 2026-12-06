@@ -11,6 +11,23 @@ export interface StandingColumn {
 
 export const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
+// Whether a team goes through to the next stage, in words: a place that
+// qualifies, then, once the stage is complete, qualified or out
+export const qualifyColumn = (
+  qualifying: number[],
+  complete: boolean,
+): StandingColumn => ({
+  title: "Qualification",
+  cell: (row) =>
+    qualifying.includes(row.rank)
+      ? complete
+        ? "Qualifiée"
+        : "Place qualificative"
+      : complete
+        ? "Éliminée"
+        : "",
+});
+
 // Rounds won and lost, and their difference: the same in every format
 export const roundColumns: StandingColumn[] = [
   { title: "Manches", cell: (row) => `${row.roundsWon} – ${row.roundsLost}` },

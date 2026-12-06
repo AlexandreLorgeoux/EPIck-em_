@@ -155,6 +155,22 @@ describe("explainMessage", () => {
       "La ronde 1 n'est pas terminée : encore 1 match à jouer avant d'apparier la suivante.",
     ],
     [
+      "5 teams per group cannot go through: the smallest group has 4 teams",
+      "5 qualifiés par groupe, c'est trop : le plus petit groupe n'a que 4 équipes. Choisis 4 qualifiés au plus.",
+    ],
+    [
+      "At least 2 teams must go through to play a final bracket",
+      "Il faut au moins 2 qualifiés pour jouer une phase finale : augmente le nombre de qualifiés par groupe.",
+    ],
+    [
+      "placements must list at least 2 different ranks, each in group A, B and within its number of teams",
+      "Chaque tête de série de la phase finale doit être une place différente, d'un groupe qui existe et dans la limite de ses équipes.",
+    ],
+    [
+      "Only a round robin or a Swiss stage can lead to a final bracket: their standings say who goes through",
+      "Seules les poules ou une phase suisse peuvent mener à une phase finale : leur classement désigne les qualifiés.",
+    ],
+    [
       "All 3 rounds are paired: the Swiss stage has no next round",
       "Les 3 rondes sont déjà générées : la phase suisse n'en a pas d'autre.",
     ],

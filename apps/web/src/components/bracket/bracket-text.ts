@@ -189,6 +189,8 @@ const winnerName = (match: BracketMatch | undefined) =>
 // The team that won the tournament, once it is decided: the final, or in
 // double elimination the grand final, or its reset when it is played
 export function championOf(bracket: Bracket): string | null {
+  // A stage before the last one only says who goes through
+  if (bracket.stage.position < bracket.stages.length) return null;
   // A round robin of one group, or a Swiss stage: the leader, once every
   // match is played (every round paired, for a Swiss stage)
   if (isRoundRobin(bracket) || isSwiss(bracket)) {
@@ -211,12 +213,21 @@ export function championOf(bracket: Bracket): string | null {
   return winnerName(reset);
 }
 
+// "1er", "2e", "3e"...
+export const ordinal = (rank: number) => (rank === 1 ? "1er" : `${rank}e`);
+
 // Where a slot's team comes from, while it is not known: "Vainqueur de
-// Match 1", "Perdant de Match 3"
+// Match 1", "Perdant de Match 3", "1er du groupe A"
 export function slotOrigin(slot: BracketSlot) {
-  if (!slot.from) return "À déterminer";
-  const who = slot.from.kind === "winner" ? "Vainqueur" : "Perdant";
-  return `${who} de ${slot.from.match.label}`;
+  const from = slot.from;
+  if (!from) return "À déterminer";
+  if (from.kind === "rank") {
+    return from.group
+      ? `${ordinal(from.rank)} du groupe ${from.group}`
+      : `${ordinal(from.rank)} de la phase ${from.stage.name}`;
+  }
+  const who = from.kind === "winner" ? "Vainqueur" : "Perdant";
+  return `${who} de ${from.match.label}`;
 }
 
 // The path of the bracket in words: "Le vainqueur joue Match 5"
@@ -280,3 +291,28 @@ export function pointsText({ win, draw, loss }: PointsScale) {
   const points = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
   return `Victoire ${points(win)}, nul ${points(draw)}, défaite ${points(loss)}`;
 }
+
+// Who goes on to the next stage: "Les 2 premiers de chaque groupe passent
+// en phase finale."; null for the last stage
+export function qualifyingText(bracket: Bracket): string | null {
+  const next = bracket.stages.find(
+    (s) => s.position === bracket.stage.position + 1,
+  );
+  const ranks = bracket.groups.map((g) => g.qualifying);
+  if (!next || !ranks.some((r) => r.length)) return null;
+  const to = next.name.toLowerCase();
+  // Ranks the admin picked: the Qualification column says which
+  const firsts = ranks.every(
+    (r) => r.length === ranks[0].length && r.every((rank, i) => rank === i + 1),
+  );
+  if (!firsts) return `Les places qualificatives passent en ${to}.`;
+  const count = ranks[0].length;
+  const who = count === 1 ? "Le premier" : `Les ${count} premiers`;
+  const ofEach = ranks.length > 1 ? " de chaque groupe" : "";
+  return `${who}${ofEach} ${count === 1 ? "passe" : "passent"} en ${to}.`;
+}
+
+// Whether the stage shown has all its matches decided
+export const stageIsComplete = (bracket: Bracket) =>
+  bracket.stages.find((s) => s.position === bracket.stage.position)?.state ===
+  "complete";

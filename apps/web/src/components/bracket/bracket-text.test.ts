@@ -5,7 +5,13 @@ import type {
   BracketRound,
   BracketSlot,
 } from "@/lib/api/models";
-import { roundRobin, singleElimination, swiss } from "@/test/bracket";
+import {
+  groupsThenFinal,
+  onlyStage,
+  roundRobin,
+  singleElimination,
+  swiss,
+} from "@/test/bracket";
 import {
   announceChanges,
   announceResult,
@@ -13,6 +19,7 @@ import {
   matchStatus,
   nextSwissRound,
   nextText,
+  qualifyingText,
   roundName,
   pointsText,
   roundTitle,
@@ -222,6 +229,7 @@ describe("double elimination", () => {
     return {
       stage: {
         id: "s1",
+        position: 1,
         name: "Bracket",
         format: "double_elim",
         seeding: "auto",
@@ -229,6 +237,7 @@ describe("double elimination", () => {
         swissRounds: null,
       },
       groups: [],
+      stages: onlyStage({ name: "Bracket", format: "double_elim" }),
       rounds: [
         round(
           "winners",
@@ -500,5 +509,56 @@ describe("Swiss", () => {
     expect(tiebreakText("buchholz", "Bravo")).toBe(
       "Devant Bravo grâce au Buchholz : ses adversaires ont gagné plus de matchs",
     );
+  });
+});
+
+describe("stage chaining", () => {
+  it("names the rank a final slot waits for", () => {
+    const { final } = groupsThenFinal();
+    const [first, second] = final.rounds[0].matches[0].slots;
+    expect(slotOrigin(first)).toBe("1er du groupe A");
+    expect(slotOrigin(second)).toBe("2e du groupe A");
+    // After a Swiss stage, a rank in its standings
+    expect(
+      slotOrigin({
+        ...second,
+        from: {
+          kind: "rank",
+          stage: { position: 1, name: "Suisse" },
+          group: null,
+          rank: 3,
+        },
+      }),
+    ).toBe("3e de la phase Suisse");
+  });
+
+  it("says who goes through to the next stage", () => {
+    const { groups, final } = groupsThenFinal();
+    expect(qualifyingText(groups)).toBe(
+      "Les 2 premiers passent en phase finale.",
+    );
+    const two = {
+      ...groups,
+      groups: [groups.groups[0], { ...groups.groups[0], id: "g2", name: "B" }],
+    };
+    expect(qualifyingText(two)).toBe(
+      "Les 2 premiers de chaque groupe passent en phase finale.",
+    );
+    two.groups[1] = { ...two.groups[1], qualifying: [1] };
+    expect(qualifyingText(two)).toBe(
+      "Les places qualificatives passent en phase finale.",
+    );
+    // The last stage sends nobody further
+    expect(qualifyingText(final)).toBeNull();
+  });
+
+  it("crowns nobody in a stage before the last one", () => {
+    const { groups } = groupsThenFinal();
+    groups.rounds[2].matches[0] = {
+      ...groups.rounds[2].matches[0],
+      state: "decided",
+      hasResult: true,
+    };
+    expect(championOf(groups)).toBeNull();
   });
 });

@@ -1,9 +1,15 @@
 import { useId, type ReactNode } from "react";
 import type { Bracket, BracketMatch } from "@/lib/api/models";
-import { pointsText, roundInSide } from "./bracket-text";
+import {
+  pointsText,
+  qualifyingText,
+  roundInSide,
+  stageIsComplete,
+} from "./bracket-text";
 import { RoundMatches } from "./round-matches";
 import {
   StandingsTable,
+  qualifyColumn,
   roundColumns,
   type StandingColumn,
 } from "./standings-table";
@@ -38,11 +44,13 @@ export function GroupsView({
   timeZone: string;
 }) {
   const id = useId();
+  const qualifying = qualifyingText(bracket);
+  const complete = stageIsComplete(bracket);
   return (
     <div className="flex flex-col gap-10">
       {bracket.stage.points && (
         <p className="body-sm text-ink-soft">
-          {pointsText(bracket.stage.points)}.
+          {pointsText(bracket.stage.points)}.{qualifying && ` ${qualifying}`}
         </p>
       )}
       {bracket.groups.map((group) => (
@@ -58,7 +66,11 @@ export function GroupsView({
             id={`${id}-${group.id}-standings`}
             title={`Classement du groupe ${group.name}`}
             standings={group.standings}
-            columns={columns}
+            columns={
+              group.qualifying.length
+                ? [...columns, qualifyColumn(group.qualifying, complete)]
+                : columns
+            }
           />
           <h3 className="heading">Matchs du groupe {group.name}</h3>
           {bracket.rounds.map((entry) => (

@@ -6,11 +6,13 @@ type Reply = [status: number, body?: unknown];
 type Handler = (body: unknown) => Reply;
 
 export function fakeApi(routes: Record<string, Reply | Handler>) {
-  const calls: { route: string; body: unknown }[] = [];
+  // search: the query string without "?", when there is one
+  const calls: { route: string; body: unknown; search?: string }[] = [];
   const fetchMock = jest.fn(async (url: string, init?: RequestInit) => {
     const route = `${init?.method ?? "GET"} ${url.replace(/^\/api/, "").split("?")[0]}`;
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ route, body });
+    const search = url.split("?")[1];
+    calls.push({ route, body, ...(search ? { search } : {}) });
     const entry = routes[route];
     if (!entry) throw new Error(`No fake reply for ${route}`);
     const [status, payload] = typeof entry === "function" ? entry(body) : entry;

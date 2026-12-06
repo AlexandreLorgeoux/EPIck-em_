@@ -88,6 +88,24 @@ export function ResultsBoard({
     setTournament(await api.get<Tournament>(`/tournaments/${id}`));
   }
 
+  // Another stage; the form of a match of this one closes
+  async function showStage(position: number) {
+    setOpen(null);
+    try {
+      setBracket(
+        await api.get<Bracket>(`/tournaments/${id}/bracket`, {
+          query: { stage: position },
+        }),
+      );
+    } catch (caught) {
+      toast.error(
+        isApiError(caught)
+          ? explainMessage(caught.message)
+          : "Impossible de charger cette phase. Réessaie dans un instant.",
+      );
+    }
+  }
+
   async function paired(next: Bracket) {
     setBracket(next);
     toast.success(pairedText(next));
@@ -146,6 +164,7 @@ export function ResultsBoard({
         bracket={bracket}
         timeZone={tournament.timezone}
         onOpen={(match) => setOpen(match)}
+        onStage={showStage}
       >
         {open && (
           <ResultForm
