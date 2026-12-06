@@ -14,7 +14,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { useToast } from "@/components/toast/toast-provider";
 import type { Role, User } from "@/lib/api/models";
 import { useAuth } from "@/lib/auth/auth-provider";
-import { loginPath } from "@/lib/auth/return-path";
+import { loginPath, registerPath } from "@/lib/auth/return-path";
 import { currentHref, navigationFor, type NavSection } from "@/lib/navigation";
 import { routes } from "@/lib/routes";
 import { NavIcon } from "./nav-icon";
@@ -97,6 +97,7 @@ export function Sidebar({
           <LogoMark />
           <span className="oc-wordmark">Oracup</span>
         </Link>
+        <TopbarAccount known={known} pathname={pathname} />
       </div>
 
       {/* Hidden by CSS on small screens, where the drawer opens; inert as
@@ -207,6 +208,42 @@ function SidebarContent({
   );
 }
 
+// Right of the small-screen bar: signed in, who; signed out, the way in.
+// The rest of the account is in the drawer.
+function TopbarAccount({
+  known,
+  pathname,
+}: {
+  known: KnownUser;
+  pathname: string | null;
+}) {
+  if (known === undefined) return null;
+  if (known === null) {
+    return (
+      <Link
+        href={pathname ? loginPath(pathname) : routes.login}
+        className="label ml-auto inline-flex min-h-11 items-center"
+      >
+        Se connecter
+      </Link>
+    );
+  }
+  return (
+    <p className="ml-auto flex min-w-0 items-center gap-2">
+      <span className="oc-avatar" aria-hidden="true">
+        {initial(known)}
+      </span>
+      {/* Only the initial on a phone: the name is in the drawer */}
+      <span className="label sr-only max-w-[10rem] truncate sm:not-sr-only">
+        <span className="sr-only">Connecté en tant que </span>
+        {known.displayName}
+      </span>
+    </p>
+  );
+}
+
+const initial = (user: User) => user.displayName.trim().charAt(0).toUpperCase();
+
 // Bottom of the sidebar: who is signed in and how to leave, or how to come
 // in. While the session is unknown, an empty block of the same size.
 function Account({
@@ -242,7 +279,7 @@ function Account({
         </li>
         <li>
           <Link
-            href={routes.register}
+            href={pathname ? registerPath(pathname) : routes.register}
             className="oc-nav__link"
             onClick={onNavigate}
           >
@@ -258,7 +295,7 @@ function Account({
     <div className="oc-account">
       <p className="oc-account__who">
         <span className="oc-avatar" aria-hidden="true">
-          {known.displayName.trim().charAt(0).toUpperCase()}
+          {initial(known)}
         </span>
         <span className="oc-sidebar__text min-w-0">
           <span className="label block truncate">{known.displayName}</span>
