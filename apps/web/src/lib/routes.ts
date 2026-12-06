@@ -9,6 +9,8 @@ export const routes = {
   register: "/register",
   tournaments: "/tournaments",
   tournament: (slug: string) => `/tournaments/${encodeURIComponent(slug)}`,
+  tournamentBracket: (slug: string) =>
+    `/tournaments/${encodeURIComponent(slug)}/bracket`,
   leaderboard: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/leaderboard`,
   // Shown, at the same URL, in place of a page the user's role cannot open
