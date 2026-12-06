@@ -11,6 +11,13 @@ describe("navigationFor", () => {
     ]);
   });
 
+  it("gives any signed-in user their own space", () => {
+    expect(labels(navigationFor("user"))).toEqual([
+      ["Explorer", ["Accueil", "Tournois"]],
+      ["Mon espace", ["Mes pronostics"]],
+    ]);
+  });
+
   it("hides the administration from users and players", () => {
     for (const role of ["user", "player"] as const) {
       expect(navigationFor(role).map((s) => s.id)).not.toContain("admin");
@@ -20,6 +27,7 @@ describe("navigationFor", () => {
   it("adds the administration for admins", () => {
     expect(labels(navigationFor("admin"))).toEqual([
       ["Explorer", ["Accueil", "Tournois"]],
+      ["Mon espace", ["Mes pronostics"]],
       ["Administration", ["Vue d'ensemble", "Tournois", "Équipes", "Joueurs"]],
     ]);
   });
