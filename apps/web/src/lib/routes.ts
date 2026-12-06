@@ -6,6 +6,7 @@ export const routes = {
   // Public: anyone, signed in or not
   home: "/",
   login: "/login",
+  register: "/register",
   tournaments: "/tournaments",
   tournament: (slug: string) => `/tournaments/${encodeURIComponent(slug)}`,
   leaderboard: (slug: string) =>
