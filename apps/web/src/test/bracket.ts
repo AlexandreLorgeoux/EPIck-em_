@@ -4,7 +4,15 @@ import type {
   BracketRound,
   BracketSlot,
   Standing,
+  StageSummary,
 } from "@/lib/api/models";
+
+// The stage list of a tournament with this one stage, being played
+export const onlyStage = (
+  stage: Pick<Bracket["stage"], "name" | "format">,
+): StageSummary[] => [
+  { position: 1, name: stage.name, format: stage.format, state: "running" },
+];
 
 type LooseSlot = Omit<BracketSlot, "from"> & Partial<Pick<BracketSlot, "from">>;
 type LooseMatch = Omit<
@@ -24,9 +32,12 @@ type LooseRound = Omit<BracketRound, "bracket" | "matches"> &
  * next. What the fixture gives (not null) is kept.
  */
 export function singleElimination(
-  fixture: Omit<Bracket, "stage" | "rounds" | "groups"> & {
-    stage: Omit<Bracket["stage"], "points" | "swissRounds">;
+  fixture: Omit<Bracket, "stage" | "rounds" | "groups" | "stages"> & {
+    stage: Omit<Bracket["stage"], "points" | "swissRounds" | "position"> &
+      Partial<Pick<Bracket["stage"], "position">>;
     rounds: LooseRound[];
+    // One stage, being played, when left out
+    stages?: Bracket["stages"];
   },
 ): Bracket {
   const at = (round: number, position: number) =>
@@ -37,7 +48,13 @@ export function singleElimination(
     match ? { id: match.id, label: match.label } : null;
   return {
     ...fixture,
-    stage: { ...fixture.stage, points: null, swissRounds: null },
+    stage: {
+      ...fixture.stage,
+      position: fixture.stage.position ?? 1,
+      points: null,
+      swissRounds: null,
+    },
+    stages: fixture.stages ?? onlyStage(fixture.stage),
     groups: [],
     rounds: fixture.rounds.map((entry) => ({
       ...entry,
@@ -132,6 +149,7 @@ export function roundRobin(): Bracket {
   return {
     stage: {
       id: "s1",
+      position: 1,
       name: "Poules",
       format: "round_robin",
       seeding: "auto",
@@ -170,9 +188,11 @@ export function roundRobin(): Bracket {
         matches: [match(3, [slot(1, "Bravo"), slot(2, "Charlie")])],
       },
     ],
+    stages: onlyStage({ name: "Poules", format: "round_robin" }),
     groups: [
       {
         ...group,
+        qualifying: [],
         standings: [
           row(1, "Alpha", [1, 1, 0, 3, 1, 4]),
           row(2, "Bravo", [0, 1, 0, 1, 1, 1]),
@@ -248,6 +268,7 @@ export function swiss(): Bracket {
   return {
     stage: {
       id: "s1",
+      position: 1,
       name: "Suisse",
       format: "swiss",
       seeding: "manual",
@@ -271,10 +292,12 @@ export function swiss(): Bracket {
         ],
       },
     ],
+    stages: onlyStage({ name: "Suisse", format: "swiss" }),
     groups: [
       {
         id: "g1",
         name: "A",
+        qualifying: [],
         standings: [
           row(1, "Alpha", [1, 0, 2, 1], "round_difference"),
           row(2, "Echo", [1, 0, 0, 0]),
@@ -286,4 +309,68 @@ export function swiss(): Bracket {
       },
     ],
   };
+}
+
+/**
+ * The round robin above, then a final where its first two meet: the
+ * final's slots name their rank in the group until it is complete.
+ */
+export function groupsThenFinal(): { groups: Bracket; final: Bracket } {
+  const stages: StageSummary[] = [
+    { position: 1, name: "Poules", format: "round_robin", state: "running" },
+    {
+      position: 2,
+      name: "Phase finale",
+      format: "single_elim",
+      state: "waiting",
+    },
+  ];
+  const first = roundRobin();
+  const groups: Bracket = {
+    ...first,
+    stages,
+    groups: first.groups.map((g) => ({ ...g, qualifying: [1, 2] })),
+  };
+  const rank = (position: number): BracketSlot => ({
+    position,
+    state: "open",
+    seed: null,
+    team: null,
+    score: null,
+    winner: false,
+    from: {
+      kind: "rank",
+      stage: { position: 1, name: "Poules" },
+      group: "A",
+      rank: position,
+    },
+  });
+  const final = singleElimination({
+    stage: {
+      id: "s2",
+      position: 2,
+      name: "Phase finale",
+      format: "single_elim",
+      seeding: "auto",
+    },
+    stages,
+    rounds: [
+      {
+        round: 1,
+        matches: [
+          {
+            id: "m4",
+            label: "Match 4",
+            position: 1,
+            state: "pending",
+            hasResult: false,
+            scheduledAt: null,
+            predictionLock: "teams-unknown",
+            slots: [rank(1), rank(2)],
+          },
+        ],
+      },
+    ],
+  });
+  return { groups, final };
 }

@@ -11,6 +11,7 @@ import type {
   Tournament,
 } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
+import { onlyStage } from "@/test/bracket";
 import { fakeApi } from "@/test/fake-api";
 import { toastMessages, withToasts } from "@/test/toasts";
 import { ScheduleBoard } from "./schedule-board";
@@ -53,6 +54,7 @@ const match = (n: number, extra: Partial<BracketMatch> = {}): BracketMatch => ({
 const bracketOf = (...matches: BracketMatch[]): Bracket => ({
   stage: {
     id: "s1",
+    position: 1,
     name: "Bracket",
     format: "single_elim",
     seeding: "auto",
@@ -60,6 +62,7 @@ const bracketOf = (...matches: BracketMatch[]): Bracket => ({
     swissRounds: null,
   },
   groups: [],
+  stages: onlyStage({ name: "Bracket", format: "single_elim" }),
   rounds: [{ bracket: "winners", round: 1, matches }],
 });
 

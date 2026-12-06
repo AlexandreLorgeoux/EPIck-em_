@@ -1,12 +1,12 @@
 /**
  * @jest-environment jsdom
  */
-import { describe, expect, it } from "@jest/globals";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, jest } from "@jest/globals";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Bracket } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
-import { singleElimination } from "@/test/bracket";
+import { groupsThenFinal, onlyStage, singleElimination } from "@/test/bracket";
 import { BracketSwitcher } from "./bracket-switcher";
 
 const bracket: Bracket = singleElimination({
@@ -110,6 +110,7 @@ describe("BracketSwitcher, double elimination", () => {
   const double: Bracket = {
     stage: {
       id: "s1",
+      position: 1,
       name: "Bracket",
       format: "double_elim",
       seeding: "auto",
@@ -117,6 +118,7 @@ describe("BracketSwitcher, double elimination", () => {
       swissRounds: null,
     },
     groups: [],
+    stages: onlyStage({ name: "Bracket", format: "double_elim" }),
     rounds: [
       {
         bracket: "winners",
@@ -203,5 +205,88 @@ describe("BracketSwitcher, double elimination", () => {
     render(<BracketSwitcher bracket={played} timeZone="Europe/Paris" />);
     expect(screen.getByText("Défaite")).toBeTruthy();
     expect(screen.queryByText("Éliminé")).toBeNull();
+  });
+});
+
+describe("BracketSwitcher, several stages", () => {
+  it("moves between stages and says the final waits for its teams", async () => {
+    const ui = userEvent.setup();
+    const onStage = jest.fn();
+    const { final } = groupsThenFinal();
+    const { container } = render(
+      <BracketSwitcher
+        bracket={final}
+        timeZone="Europe/Paris"
+        onStage={onStage}
+      />,
+    );
+    const stages = screen.getByRole("group", { name: "Phases" });
+    const buttons = within(stages).getAllByRole("button");
+    expect(
+      buttons.map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
+    ).toEqual([
+      ["Poules · en cours", "false"],
+      ["Phase finale · en attente", "true"],
+    ]);
+    expect(
+      screen.getByText(
+        "Les équipes de cette phase seront connues quand tous les matchs de la phase Poules seront joués.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText("1er du groupe A").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2e du groupe A").length).toBeGreaterThan(0);
+    await ui.click(buttons[1]);
+    expect(onStage).not.toHaveBeenCalled();
+    await ui.click(buttons[0]);
+    expect(onStage).toHaveBeenCalledWith(1);
+    await expectNoAxeViolations(container);
+  });
+
+  it("marks the places that qualify in the standings", async () => {
+    const { groups } = groupsThenFinal();
+    const { container } = render(
+      <BracketSwitcher
+        bracket={groups}
+        timeZone="Europe/Paris"
+        onStage={() => {}}
+      />,
+    );
+    expect(
+      screen.getByText(/Les 2 premiers passent en phase finale\./),
+    ).toBeTruthy();
+    const rows = within(
+      screen.getByRole("table", { name: "Classement du groupe A" }),
+    ).getAllByRole("row");
+    expect(rows[0].textContent).toContain("Qualification");
+    expect(
+      rows.slice(1).map((row) => row.lastElementChild?.textContent),
+    ).toEqual(["Place qualificative", "Place qualificative", ""]);
+    await expectNoAxeViolations(container);
+  });
+
+  it("says who went through once the stage is complete", () => {
+    const { groups } = groupsThenFinal();
+    const done = {
+      ...groups,
+      stages: groups.stages.map((s) => ({ ...s, state: "complete" as const })),
+    };
+    render(<BracketSwitcher bracket={done} timeZone="Europe/Paris" />);
+    const rows = within(
+      screen.getByRole("table", { name: "Classement du groupe A" }),
+    ).getAllByRole("row");
+    expect(
+      rows.slice(1).map((row) => row.lastElementChild?.textContent),
+    ).toEqual(["Qualifiée", "Qualifiée", "Éliminée"]);
+  });
+
+  it("shows no stage choice for a tournament of one stage", () => {
+    render(
+      <BracketSwitcher
+        bracket={bracket}
+        timeZone="Europe/Paris"
+        onStage={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("group", { name: "Phases" })).toBeNull();
   });
 });

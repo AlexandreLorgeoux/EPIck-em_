@@ -176,6 +176,8 @@ export interface Standing {
 export interface BracketGroup {
   id: string;
   name: string;
+  // Ranks that go through to the next stage; empty for the last stage
+  qualifying: number[];
   standings: Standing[];
   // Who sits out each round, with an odd number of teams: in a Swiss
   // stage, a bye that counts as a win
@@ -200,9 +202,20 @@ export interface BracketSlot {
   team: { id: string; name: string; tag: string | null } | null;
   score: number | null;
   winner: boolean;
-  // The match whose winner or loser takes this slot; null for a seed or a bye
-  from: { kind: "winner" | "loser"; match: MatchRef } | null;
+  // The match whose winner or loser takes this slot, or a rank in a group
+  // of the stage before; null for a seed or a bye
+  from: SlotFrom | null;
 }
+
+export type SlotFrom =
+  | { kind: "winner" | "loser"; match: MatchRef }
+  | {
+      kind: "rank";
+      stage: { position: number; name: string };
+      // Null after a Swiss stage: its one group is everybody
+      group: string | null;
+      rank: number;
+    };
 
 export interface BracketMatch {
   id: string;
@@ -231,9 +244,23 @@ export interface BracketRound {
   matches: BracketMatch[];
 }
 
+// waiting: the stage before is not complete, so its teams are not known
+export type StageState = "waiting" | "running" | "complete";
+
+export interface StageSummary {
+  position: number;
+  name: string;
+  format: BracketFormat;
+  state: StageState;
+}
+
+// One stage: GET /tournaments/:id/bracket?stage=2, the stage being played
+// without it
 export interface Bracket {
   stage: {
     id: string;
+    // 1 is the first stage
+    position: number;
     name: string;
     format: BracketFormat;
     seeding: SeedingMode;
@@ -247,6 +274,8 @@ export interface Bracket {
   rounds: BracketRound[];
   // Round robin and Swiss only; empty for other formats
   groups: BracketGroup[];
+  // Every stage of the tournament, in play order
+  stages: StageSummary[];
 }
 
 // GET /me/predictions

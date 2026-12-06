@@ -54,6 +54,8 @@ export function PredictionBoard({
   const latest = useRef<Bracket | null>(null);
   const said = useRef<Bracket | null>(null);
   const loadedFor = useRef<string>(undefined);
+  // The stage chosen; the one being played until then
+  const stage = useRef<number>(undefined);
 
   // Rejects when it fails, after showing the error unless there already
   // are predictions on screen
@@ -64,7 +66,10 @@ export function PredictionBoard({
     const { signal } = controller;
     try {
       const [bracket, predictions] = await Promise.all([
-        api.get<Bracket>(`/tournaments/${id}/bracket`, { signal }),
+        api.get<Bracket>(`/tournaments/${id}/bracket`, {
+          query: { stage: stage.current },
+          signal,
+        }),
         userId
           ? api.get<Prediction[]>("/me/predictions", {
               query: { tournament: id },
@@ -103,7 +108,6 @@ export function PredictionBoard({
   useEffect(() => {
     if (!userId) return;
     // The error is on screen, with a button to retry
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the calls
     read().catch(() => {});
     return () => running.current?.abort();
   }, [read, userId]);
@@ -140,6 +144,16 @@ export function PredictionBoard({
     );
     return () => clearTimeout(timer);
   }, [shown, read]);
+
+  // Another stage: nothing to announce about the one left
+  const showStage = useCallback(
+    (position: number) => {
+      stage.current = position;
+      said.current = null;
+      read().catch(() => {});
+    },
+    [read],
+  );
 
   // Never the predictions of the user signed in before
   const current = mine && mine.userId === userId ? mine : null;
@@ -202,6 +216,7 @@ export function PredictionBoard({
       <BracketSwitcher
         bracket={bracket}
         timeZone={tournament.timezone}
+        onStage={showStage}
         renderPrediction={
           current
             ? (match) => (

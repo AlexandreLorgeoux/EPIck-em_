@@ -23,6 +23,7 @@ import userEvent from "@testing-library/user-event";
 import type { Bracket, BracketMatch, Prediction } from "@/lib/api/models";
 import { AuthProvider } from "@/lib/auth/auth-provider";
 import { expectNoAxeViolations } from "@/test/axe";
+import { onlyStage } from "@/test/bracket";
 import { FakeEventSource } from "@/test/fake-event-source";
 import { fakeApi, signedOut, user } from "@/test/fake-api";
 import { toastMessages, withToasts } from "@/test/toasts";
@@ -60,6 +61,7 @@ const match = (
 const bracketOf = (...matches: BracketMatch[]): Bracket => ({
   stage: {
     id: "s1",
+    position: 1,
     name: "Bracket",
     format: "single_elim",
     seeding: "auto",
@@ -67,6 +69,7 @@ const bracketOf = (...matches: BracketMatch[]): Bracket => ({
     swissRounds: null,
   },
   groups: [],
+  stages: onlyStage({ name: "Bracket", format: "single_elim" }),
   rounds: [{ bracket: "winners", round: 1, matches }],
 });
 

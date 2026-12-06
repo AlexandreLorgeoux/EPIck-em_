@@ -1,4 +1,5 @@
 import type { Bracket, BracketMatch } from "@/lib/api/models";
+import { onlyStage } from "./bracket";
 
 const alpha = { id: "a", name: "Alpha", tag: null };
 const bravo = { id: "b", name: "Bravo", tag: null };
@@ -36,6 +37,7 @@ export const match = (
 export const bracketOf = (...matches: BracketMatch[]): Bracket => ({
   stage: {
     id: "s1",
+    position: 1,
     name: "Bracket",
     format: "single_elim",
     seeding: "auto",
@@ -43,5 +45,6 @@ export const bracketOf = (...matches: BracketMatch[]): Bracket => ({
     swissRounds: null,
   },
   groups: [],
+  stages: onlyStage({ name: "Bracket", format: "single_elim" }),
   rounds: [{ bracket: "winners", round: 1, matches }],
 });

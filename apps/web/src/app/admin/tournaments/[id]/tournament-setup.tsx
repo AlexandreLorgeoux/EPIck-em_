@@ -27,6 +27,12 @@ import {
   type RoundRobinChoice,
 } from "./round-robin-settings";
 import { SwissSettings } from "./swiss-settings";
+import {
+  FinalStageSettings,
+  defaultFinalStage,
+  finalStageBody,
+  type FinalStageChoice,
+} from "./final-stage-settings";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { ErrorMessage } from "@/components/messages";
 import { useToast } from "@/components/toast/toast-provider";
@@ -74,6 +80,8 @@ export function TournamentSetup({
   const [robin, setRobin] = useState<RoundRobinChoice>(defaultRoundRobin);
   // Swiss: null keeps the default number of rounds
   const [rounds, setRounds] = useState<number | null>(null);
+  // Round robin and Swiss: the bracket their best teams play next
+  const [final, setFinal] = useState<FinalStageChoice>(defaultFinalStage);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -176,6 +184,7 @@ export function TournamentSetup({
         ...(format === "double_elim" ? { grandFinalReset } : {}),
         ...(format === "round_robin" ? roundRobinBody(robin, ordered) : {}),
         ...(format === "swiss" && rounds !== null ? { rounds } : {}),
+        ...(staged ? finalStageBody(final, groupSizes.length) : {}),
       });
       const [t, list] = await Promise.all([
         api.get<Tournament>(`/tournaments/${id}`),
@@ -213,6 +222,23 @@ export function TournamentSetup({
   const ordered = order
     .map((teamId) => teams.find((t) => t.id === teamId))
     .filter((t): t is TournamentTeam => !!t);
+  // Only standings say who goes through to a final stage
+  const staged = format === "round_robin" || format === "swiss";
+  // Teams in each group: the smallest one caps the qualified per group
+  const groupSizes =
+    format !== "round_robin"
+      ? [teams.length]
+      : robin.draw === "manual"
+        ? Array.from(
+            { length: robin.groups },
+            (_, group) =>
+              teams.filter((t) => (robin.groupOf[t.id] ?? 0) === group).length,
+          )
+        : Array.from({ length: robin.groups }, (_, group) =>
+            Math.floor(
+              (teams.length + robin.groups - 1 - group) / robin.groups,
+            ),
+          );
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-16">
@@ -483,6 +509,14 @@ export function TournamentSetup({
               onChange={setRobin}
             />
           )}
+          {staged && (
+            <FinalStageSettings
+              groups={groupSizes.length}
+              smallest={Math.min(...groupSizes)}
+              value={final}
+              onChange={setFinal}
+            />
+          )}
           {format === "double_elim" && (
             <div className="flex flex-col gap-1">
               <label
@@ -546,8 +580,11 @@ export function TournamentSetup({
               </h3>
               <p>
                 Le tournoi devient public et passe en cours, en{" "}
-                {FORMAT_NAMES[format]} et en BO{bestOf}. Les {teams.length}{" "}
-                équipes et leur seeding (
+                {FORMAT_NAMES[format]} et en BO{bestOf}
+                {staged &&
+                  final.enabled &&
+                  `, puis une phase finale en ${FORMAT_NAMES[final.format]}`}
+                . Les {teams.length} équipes et leur seeding (
                 {mode === "manual" ? "ordre ci-dessus" : "tirage au sort"}) ne
                 pourront plus changer.
               </p>

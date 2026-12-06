@@ -11,7 +11,12 @@ import type {
   Tournament,
 } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
-import { roundRobin, singleElimination, swiss } from "@/test/bracket";
+import {
+  groupsThenFinal,
+  roundRobin,
+  singleElimination,
+  swiss,
+} from "@/test/bracket";
 import { fakeApi } from "@/test/fake-api";
 import { ResultsBoard } from "./results-board";
 import { toastMessages, withToasts } from "@/test/toasts";
@@ -532,5 +537,25 @@ describe("ResultsBoard, Swiss", () => {
         "La ronde 1 n'est pas terminée : encore 1 match à jouer avant d'apparier la suivante.",
       ),
     ).toBeTruthy();
+  });
+
+  it("moves to the final stage, which is read from the API", async () => {
+    const { groups, final } = groupsThenFinal();
+    const { fake, ui } = setup(groups);
+    await screen.findByRole("table", { name: "Classement du groupe A" });
+    fake.set("GET /tournaments/t1/bracket", [200, final]);
+    await ui.click(
+      screen.getByRole("button", { name: "Phase finale · en attente" }),
+    );
+    expect(await screen.findAllByText("1er du groupe A")).not.toHaveLength(0);
+    expect(fake.calls.at(-1)).toMatchObject({
+      route: "GET /tournaments/t1/bracket",
+      search: "stage=2",
+    });
+    expect(
+      screen
+        .getByRole("button", { name: "Phase finale · en attente" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 });

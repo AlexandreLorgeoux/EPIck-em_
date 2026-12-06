@@ -344,6 +344,31 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
       `Impossible d'apparier la ronde ${round} : toutes les combinaisons restantes font se rencontrer deux équipes une deuxième fois.`,
   ],
   [
+    /^Only a round robin or a Swiss stage can lead to a final bracket/,
+    () =>
+      "Seules les poules ou une phase suisse peuvent mener à une phase finale : leur classement désigne les qualifiés.",
+  ],
+  [
+    /^(\d+) teams per group cannot go through: the smallest group has (\d+) teams/,
+    ([, wanted, smallest]) =>
+      `${wanted} qualifiés par groupe, c'est trop : le plus petit groupe n'a que ${smallest} équipes. Choisis ${smallest} qualifiés au plus.`,
+  ],
+  [
+    /^At least 2 teams must go through to play a final bracket/,
+    () =>
+      "Il faut au moins 2 qualifiés pour jouer une phase finale : augmente le nombre de qualifiés par groupe.",
+  ],
+  [
+    /^placements must list at least 2 different ranks/,
+    () =>
+      "Chaque tête de série de la phase finale doit être une place différente, d'un groupe qui existe et dans la limite de ses équipes.",
+  ],
+  [
+    /^This tournament has no stage (\d+): it has (\d+)/,
+    ([, stage, count]) =>
+      `Ce tournoi n'a pas de phase ${stage} : il en a ${count}.`,
+  ],
+  [
     /^This game has (\d+) tournament\(s\)/,
     ([, count]) =>
       `Ce jeu a ${plural(Number(count), "tournoi")} : un jeu utilisé par un tournoi ne peut pas être supprimé.`,
