@@ -109,7 +109,7 @@ export interface GroupMatch {
 }
 
 export type Tiebreak =
-  'head_to_head' | 'round_difference' | 'rounds_won' | 'seed';
+  'buchholz' | 'head_to_head' | 'round_difference' | 'rounds_won' | 'seed';
 
 export interface StandingRow {
   participant: string;
@@ -121,9 +121,19 @@ export interface StandingRow {
   roundsWon: number;
   roundsLost: number;
   points: number;
+  // Swiss: points of the opponents met; null for a round robin
+  buchholz: number | null;
   // Why this row is ahead of the next one on the same points, null when
   // the points already separate them or for the last row
   tiebreak: Tiebreak | null;
+}
+
+export interface StandingOptions {
+  // Swiss: byes per participant, each one a win without rounds
+  byes?: ReadonlyMap<string, number>;
+  // Swiss: the Buchholz score separates participants on the same points,
+  // before head-to-head
+  buchholz?: boolean;
 }
 
 /**
@@ -131,12 +141,15 @@ export interface StandingRow {
  * on the same points: the points of the matches between them
  * (head-to-head), the round difference, the rounds won, and last the seed,
  * so the order is always complete and the same for the same input.
+ * A Swiss stage reads the Buchholz score first: the sum of the points of
+ * the opponents met, so the harder schedule goes ahead.
  */
 export function computeStandings(
   // Participants of the group, best seed first
   members: readonly string[],
   matches: readonly GroupMatch[],
   scale: PointsScale,
+  options: StandingOptions = {},
 ): StandingRow[] {
   const inGroup = new Set(members);
   const played = matches.filter(
@@ -184,22 +197,42 @@ export function computeStandings(
   };
 
   const overall = tally(inGroup);
+  for (const [p, count] of options.byes ?? []) {
+    const row = overall.get(p);
+    if (!row) continue;
+    row.played += count;
+    row.wins += count;
+    row.points += count * scale.win;
+  }
+  const buchholz = new Map(members.map((p) => [p, 0]));
+  for (const match of played) {
+    const [a, b] = match.participants as [string, string];
+    buchholz.set(a, buchholz.get(a)! + overall.get(b)!.points);
+    buchholz.set(b, buchholz.get(b)! + overall.get(a)!.points);
+  }
   const seedOf = new Map(members.map((p, i) => [p, i]));
   const ordered = [...members].sort(
     (a, b) => overall.get(b)!.points - overall.get(a)!.points,
   );
 
-  // Head-to-head is read among everybody on the same points
+  // Head-to-head is read among everybody level until then: on the same
+  // points, and the same Buchholz score in a Swiss stage
+  const level = (p: string) =>
+    options.buchholz
+      ? `${overall.get(p)!.points}:${buchholz.get(p)}`
+      : `${overall.get(p)!.points}`;
   const headToHead = new Map<string, number>();
-  for (const points of new Set(ordered.map((p) => overall.get(p)!.points))) {
-    const tied = new Set(
-      ordered.filter((p) => overall.get(p)!.points === points),
-    );
+  for (const key of new Set(ordered.map(level))) {
+    const tied = new Set(ordered.filter((p) => level(p) === key));
     const mini = tally(tied);
     for (const p of tied) headToHead.set(p, mini.get(p)!.points);
   }
 
-  const criteria: [Tiebreak, (p: string) => number][] = [
+  type Criterion = [Tiebreak, (p: string) => number];
+  const criteria: Criterion[] = [
+    ...(options.buchholz
+      ? [['buchholz', (p) => buchholz.get(p)!] satisfies Criterion]
+      : []),
     ['head_to_head', (p) => headToHead.get(p)!],
     [
       'round_difference',
@@ -226,6 +259,12 @@ export function computeStandings(
       next && overall.get(next)!.points === row.points
         ? criteria.find(([, value]) => value(participant) !== value(next))![0]
         : null;
-    return { participant, rank: i + 1, ...row, tiebreak };
+    return {
+      participant,
+      rank: i + 1,
+      ...row,
+      buchholz: options.buchholz ? buchholz.get(participant)! : null,
+      tiebreak,
+    };
   });
 }

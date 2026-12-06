@@ -155,6 +155,7 @@ describe('computeStandings', () => {
         roundsWon: 3,
         roundsLost: 1,
         points: 3,
+        buchholz: null,
         tiebreak: null,
       },
       {
@@ -167,6 +168,7 @@ describe('computeStandings', () => {
         roundsWon: 2,
         roundsLost: 2,
         points: 1,
+        buchholz: null,
         // Same points as Bravo, a better round difference
         tiebreak: 'round_difference',
       },
@@ -180,6 +182,7 @@ describe('computeStandings', () => {
         roundsWon: 3,
         roundsLost: 5,
         points: 1,
+        buchholz: null,
         tiebreak: null,
       },
     ]);
