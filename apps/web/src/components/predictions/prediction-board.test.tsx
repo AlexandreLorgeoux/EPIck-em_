@@ -153,7 +153,7 @@ describe("PredictionBoard", () => {
     renderBoard();
     const link = await screen.findByRole("link", { name: "Connecte-toi" });
     expect(link.getAttribute("href")).toBe(
-      "/login?next=%2Ftournaments%2Fcoupe",
+      "/login?next=%2Ftournaments%2Fcoupe%2Fbracket",
     );
     expect(screen.queryByRole("button", { name: /Pronostiquer/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Mes pronostics" })).toBeNull();
