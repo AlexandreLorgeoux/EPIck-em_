@@ -15,6 +15,9 @@ everything after it, predictions included.
 | Swiss | Done (ticket #77) | `swiss.ts` |
 | Free-for-all | Planned (ticket #78) | |
 
+A round robin or a Swiss stage can lead to a final bracket: see
+[Stage chaining](#stage-chaining) (ticket #79, `stages.ts`).
+
 ## Common rules
 
 - **Slots and feeders.** A match has two slots. Each slot says where its
@@ -276,3 +279,50 @@ impossible round, and the Buchholz and head-to-head tiebreaks.
 a match is left, refused after the last), a full stage without a rematch,
 byes, the best-of, access rules, draws refused, and standings after each
 result compared with a full rebuild.
+
+## Stage chaining
+
+A round robin or a Swiss stage can be followed by a **final stage**, a
+single or double elimination bracket played by its best teams ("top 2 of
+each group go to the final bracket"). Both stages are planned when the
+tournament starts (`finalStage` in `POST /tournaments/:id/bracket`).
+
+- **Placements.** Each first-round slot of the final names a rank in a
+  group of the first stage: "1er du groupe A", "2e du groupe B" (a
+  `stage_rank` feeder). The bracket is planned for seeds 1 to n, and seed
+  k takes the k-th placement.
+- **Seeding.** `auto` takes the first `perGroup` of every group, the first
+  of every group as the best seeds: with 2 groups and 2 per group, the
+  seeds are 1A, 1B, 2A, 2B, so round 1 is 1A - 2B and 1B - 2A. With 2 or 4
+  groups, two teams of the same group cannot meet in the first round.
+  `manual` takes the list of placements the admin gives, in seed order.
+- **Opening.** The final's slots stay open until every match of the first
+  stage is decided (and, for a Swiss stage, every round paired): a final
+  never starts on a temporary order. Then each slot takes the team at
+  its rank in the standings.
+- **Corrections.** The recalculation plays the stages in order: the
+  first stage's bracket and standings, then the final with the teams
+  they qualify. A correction that changes a rank moves the team in the
+  final, and a final result that names the team no longer there becomes
+  `stale`, as in any bracket. A full rebuild gives the same rows.
+- **Labels and points.** The final's matches are numbered after the first
+  stage's. For predictions, the final's rounds count from 1 like a bracket
+  on its own; group and Swiss matches count as round 1.
+- **Finished.** The tournament is finished once the final is.
+
+Limits: only a round robin or a Swiss stage can lead to another stage
+(their standings rank everybody), and that stage is an elimination
+bracket. A tournament has at most these two stages. There is no
+`qualifier` table: who goes through is read from the standings and the
+final's slots.
+
+### Tests
+
+`stages.spec.ts` checks the auto order, first rounds without two teams of
+a group with 2 or 4 groups, byes, numbering, rank feeders before and after
+the first stage is complete, and when a stage is complete.
+`test/stage-chaining.e2e-spec.ts` covers groups then a double elimination:
+the planned final, manual placements, refused settings, the final opening
+with the last group match, a correction that moves a qualified team (with
+a stale final result and a full rebuild), the tournament finished by the
+final, and a Swiss stage then a final.
