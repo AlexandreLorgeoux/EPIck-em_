@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { Role } from "@/lib/api/models";
 import { decideAccess, ruleFor } from "@/lib/auth/access";
+import { landingFor, safeReturnPath } from "@/lib/auth/return-path";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -59,6 +60,7 @@ function withCookies(header: string | null, setCookies: string[]): string {
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const signInForm = pathname === "/login" || pathname === "/register";
   // Signed-out visitors cost nothing: no token to read, no API call
   if (
     !ruleFor(pathname) &&
@@ -80,7 +82,13 @@ export async function proxy(request: NextRequest) {
 
   const decision = decideAccess(pathname, search, user);
   let response: NextResponse;
-  if (decision.kind === "login") {
+  if (signInForm && user) {
+    // Already signed in: straight to the page asked for, or the role's own
+    const next = request.nextUrl.searchParams.get("next");
+    response = NextResponse.redirect(
+      new URL(safeReturnPath(next, landingFor(user.role)), request.url),
+    );
+  } else if (decision.kind === "login") {
     response = NextResponse.redirect(new URL(decision.location, request.url));
   } else if (decision.kind === "forbidden") {
     // Same URL, with the forbidden page as content. Next.js serves a

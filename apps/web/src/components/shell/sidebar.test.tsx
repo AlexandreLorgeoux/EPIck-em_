@@ -152,11 +152,13 @@ describe("Sidebar", () => {
   });
 
   it("signs out from any page and says so", async () => {
+    window.history.replaceState({}, "", "/admin/players");
     await renderAt("/admin/players", admin);
     await userEvent
       .setup()
       .click(sidebar().getByRole("button", { name: "Se déconnecter" }));
-    expect(mockRouter.replace).toHaveBeenCalledWith("/login");
+    // An admin page needs an account: back to the home page
+    expect(mockRouter.replace).toHaveBeenCalledWith("/");
     expect(toastMessages("polite")).toEqual(["Tu es déconnecté."]);
   });
 
