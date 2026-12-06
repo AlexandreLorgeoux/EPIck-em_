@@ -21,6 +21,7 @@ import {
   type Feeder,
   type PlannedMatch,
 } from '../engine/single-elimination.js';
+import { SWISS_POINTS } from '../engine/swiss.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ACTIVE_REGISTRATION } from './tournament-teams.service.js';
 
@@ -65,7 +66,9 @@ export class BracketRecomputeService {
       where: {
         stage: {
           tournamentId,
-          format: { in: ['single_elim', 'double_elim', 'round_robin'] },
+          format: {
+            in: ['single_elim', 'double_elim', 'round_robin', 'swiss'],
+          },
         },
       },
       select: {
@@ -202,7 +205,7 @@ export class BracketRecomputeService {
       }),
     });
 
-    // Layer 2: the standings of the round robin groups
+    // Layer 2: the standings of the round robin groups and Swiss stages
     await this.writeStandings(
       tx,
       matches.filter((m) => m.poolId !== null),
@@ -216,6 +219,7 @@ export class BracketRecomputeService {
           decided: outcome.state === 'decided',
           winner: outcome.winner,
           score: resultScore.get(key) ?? null,
+          round: m.bracketRound,
         };
       },
     );
@@ -231,9 +235,9 @@ export class BracketRecomputeService {
         return [
           m.id,
           {
-            // Every round robin match is worth the same
+            // Every round robin or Swiss match is worth the same
             round:
-              m.stage.format === 'round_robin'
+              m.stage.format === 'round_robin' || m.stage.format === 'swiss'
                 ? 1
                 : scoringRound(
                     { bracket: m.bracket, round: m.bracketRound },
@@ -250,13 +254,16 @@ export class BracketRecomputeService {
     await this.scorePredictions(tx, ids, facts, rule);
   }
 
-  // Replaces the standings of every round robin stage among `matches`
+  // Replaces the standings of every round robin or Swiss stage among
+  // `matches`
   private async writeStandings<
     M extends { stageId: string; poolId: string | null },
   >(
     tx: Tx,
     matches: M[],
-    factsOf: (match: M) => Parameters<typeof computeStandings>[1][number],
+    factsOf: (
+      match: M,
+    ) => Parameters<typeof computeStandings>[1][number] & { round: number },
   ) {
     const stageIds = [...new Set(matches.map((m) => m.stageId))];
     if (!stageIds.length) return;
@@ -264,6 +271,7 @@ export class BracketRecomputeService {
       where: { id: { in: stageIds } },
       select: {
         id: true,
+        format: true,
         params: true,
         pools: {
           orderBy: { position: 'asc' },
@@ -279,14 +287,20 @@ export class BracketRecomputeService {
     });
     await tx.stageStanding.deleteMany({ where: { stageId: { in: stageIds } } });
     for (const stage of stages) {
-      const scale =
-        (stage.params as { points?: PointsScale } | null)?.points ??
-        DEFAULT_POINTS;
+      const swiss = stage.format === 'swiss';
+      const scale = swiss
+        ? SWISS_POINTS
+        : ((stage.params as { points?: PointsScale } | null)?.points ??
+          DEFAULT_POINTS);
       for (const pool of stage.pools) {
+        const members = pool.members.map((m) => m.registrationId);
+        const facts = matches.filter((m) => m.poolId === pool.id).map(factsOf);
         const rows = computeStandings(
-          pool.members.map((m) => m.registrationId),
-          matches.filter((m) => m.poolId === pool.id).map(factsOf),
+          members,
+          facts,
           scale,
+          // Swiss: who has no match in a round has the bye, a win
+          swiss ? { byes: byesOf(members, facts), buchholz: true } : undefined,
         );
         await tx.stageStanding.createMany({
           data: rows.map(({ participant, ...row }) => ({
@@ -359,6 +373,27 @@ export class BracketRecomputeService {
       });
     }
   }
+}
+
+// Byes of each participant: the rounds paired so far where they have no
+// match. Every participant is placed from round 1, since all are seeds.
+function byesOf(
+  members: string[],
+  facts: (Parameters<typeof computeStandings>[1][number] & {
+    round: number;
+  })[],
+) {
+  const rounds = new Set(facts.map((f) => f.round));
+  const byes = new Map<string, number>();
+  for (const round of rounds) {
+    const playing = new Set(
+      facts.filter((f) => f.round === round).flatMap((f) => f.participants),
+    );
+    for (const member of members) {
+      if (!playing.has(member)) byes.set(member, (byes.get(member) ?? 0) + 1);
+    }
+  }
+  return byes;
 }
 
 function toFeeder(

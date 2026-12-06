@@ -3,6 +3,7 @@ import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { BracketController } from './bracket.controller.js';
 import { BracketService } from './bracket.service.js';
 import { RoundBestOfService } from './round-best-of.service.js';
+import { SwissRoundsService } from './swiss-rounds.service.js';
 import { LeaderboardController } from './leaderboard.controller.js';
 import { LeaderboardService } from './leaderboard.service.js';
 import { MatchResultsController } from './match-results.controller.js';
@@ -35,6 +36,7 @@ import { TournamentsService } from './tournaments.service.js';
     MatchResultsService,
     MatchScheduleService,
     RoundBestOfService,
+    SwissRoundsService,
     ScoringService,
     LeaderboardService,
     TournamentEventsService,

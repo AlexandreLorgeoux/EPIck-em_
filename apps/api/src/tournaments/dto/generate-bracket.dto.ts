@@ -15,6 +15,7 @@ export const BRACKET_FORMATS = [
   'single_elim',
   'double_elim',
   'round_robin',
+  'swiss',
 ] as const;
 export const BEST_OF = [1, 3, 5] as const;
 export const GROUP_DRAWS = ['snake', 'manual'] as const;
@@ -51,7 +52,7 @@ export class GenerateBracketDto {
   // Single elimination when left out
   @IsOptional()
   @IsIn(BRACKET_FORMATS, {
-    message: 'format must be single_elim, double_elim or round_robin',
+    message: 'format must be single_elim, double_elim, round_robin or swiss',
   })
   format?: (typeof BRACKET_FORMATS)[number];
 
@@ -85,6 +86,13 @@ export class GenerateBracketDto {
   @IsOptional()
   @IsArray({ message: 'groupTeams must be a list of groups of team ids' })
   groupTeams?: string[][];
+
+  // Swiss only: number of rounds, ⌈log2(teams)⌉ when left out. Checked
+  // by the service: teams - 1 at most, so nobody meets twice.
+  @IsOptional()
+  @IsInt({ message: 'rounds must be a whole number' })
+  @Min(1, { message: 'rounds must be 1 or more' })
+  rounds?: number;
 
   // Round robin only: 3, 1 and 0 when left out
   @IsOptional()

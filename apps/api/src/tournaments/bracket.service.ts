@@ -18,6 +18,12 @@ import {
   matchKey,
   planSingleElimination,
 } from '../engine/single-elimination.js';
+import {
+  defaultSwissRounds,
+  maxSwissRounds,
+  pairSwiss,
+  planSwissRound,
+} from '../engine/swiss.js';
 import { predictionLock } from '../predictions/prediction-lock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
@@ -39,6 +45,13 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+const STAGE_NAMES = {
+  single_elim: 'Bracket',
+  double_elim: 'Bracket',
+  round_robin: 'Poules',
+  swiss: 'Suisse',
+} as const;
+
 const FEEDER_KIND = {
   seed: 'seed',
   bye: 'bye',
@@ -54,9 +67,9 @@ export class BracketService {
     private readonly recompute: BracketRecomputeService,
   ) {}
 
-  // Builds the bracket (single or double elimination) or the groups of a
-  // round robin, and starts the tournament, in one transaction: either all
-  // of it is saved, or nothing
+  // Builds the bracket (single or double elimination), the groups of a
+  // round robin or the first round of a Swiss stage, and starts the
+  // tournament, in one transaction: either all of it is saved, or nothing
   async generate(tournamentId: string, dto: GenerateBracketDto) {
     await this.tournaments.getDraft(tournamentId, 'started');
     const registrations = await this.prisma.registration.findMany({
@@ -77,14 +90,24 @@ export class BracketService {
     const grandFinalReset = dto.grandFinalReset ?? true;
     const points: PointsScale = dto.points ?? DEFAULT_POINTS;
     const bySeed = new Map(ordered.map((r, i) => [i + 1, r.id]));
-    // Round robin: the seeds of each group, best first
-    const groups = format === 'round_robin' ? this.groupsOf(ordered, dto) : [];
+    const rounds =
+      format === 'swiss' ? this.swissRounds(ordered.length, dto) : 0;
+    // Round robin: the seeds of each group, best first. A Swiss stage is
+    // one group with everybody.
+    const groups =
+      format === 'round_robin'
+        ? this.groupsOf(ordered, dto)
+        : format === 'swiss'
+          ? [[...bySeed.keys()]]
+          : [];
     const plan =
       format === 'round_robin'
         ? planRoundRobin(groups).matches
-        : format === 'double_elim'
-          ? planDoubleElimination(ordered.length, { grandFinalReset })
-          : planSingleElimination(ordered.length);
+        : format === 'swiss'
+          ? this.firstSwissRound(ordered.length)
+          : format === 'double_elim'
+            ? planDoubleElimination(ordered.length, { grandFinalReset })
+            : planSingleElimination(ordered.length);
 
     await this.prisma.$transaction(async (tx) => {
       for (const [seed, id] of bySeed) {
@@ -94,7 +117,7 @@ export class BracketService {
         data: {
           tournamentId,
           position: 1,
-          name: format === 'round_robin' ? 'Poules' : 'Bracket',
+          name: STAGE_NAMES[format],
           format,
           seedingMode: dto.seeding,
           params:
@@ -102,7 +125,9 @@ export class BracketService {
               ? { grandFinalReset }
               : format === 'round_robin'
                 ? { points: { ...points } }
-                : {},
+                : format === 'swiss'
+                  ? { rounds }
+                  : {},
         },
       });
       // Groups "A", "B"... and who plays in each, frozen from now on
@@ -275,8 +300,9 @@ export class BracketService {
         label: match.label,
         position: match.position,
         bestOf: match.bestOf,
-        // The group of a round robin match, null otherwise
-        group: match.pool,
+        // The group of a round robin match, null otherwise: a Swiss
+        // stage's only group is everybody
+        group: stage.format === 'round_robin' ? match.pool : null,
         state: match.outcome?.state ?? 'pending',
         // Where the winner and the loser play next; null when they do not
         winnerTo: ref(sentTo.get(match.id)?.winner),
@@ -333,6 +359,12 @@ export class BracketService {
             ? ((stage.params as { points?: PointsScale }).points ??
               DEFAULT_POINTS)
             : null,
+        // Rounds a Swiss stage plays in all, null for other formats: they
+        // are paired one at a time, so fewer may be listed
+        swissRounds:
+          stage.format === 'swiss'
+            ? (stage.params as { rounds: number }).rounds
+            : null,
       },
       rounds: [...rounds.values()],
       groups: await this.groups(stage.id, stage.matches),
@@ -340,7 +372,7 @@ export class BracketService {
   }
 
   // Groups of a round robin stage with their standings, and who rests in
-  // each round; empty for other formats
+  // each round (a bye, in a Swiss stage); empty for other formats
   private async groups(
     stageId: string,
     matches: {
@@ -384,6 +416,7 @@ export class BracketService {
           roundsWon: row.roundsWon,
           roundsLost: row.roundsLost,
           points: row.points,
+          buchholz: row.buchholz,
           tiebreak: row.tiebreak,
         })),
         // With an odd number of teams, one sits out each round
@@ -399,6 +432,34 @@ export class BracketService {
         }),
       };
     });
+  }
+
+  // Number of rounds of a Swiss stage: the default plays until one team
+  // alone can win them all; more would make teams meet twice
+  private swissRounds(teams: number, dto: GenerateBracketDto) {
+    const rounds = dto.rounds ?? defaultSwissRounds(teams);
+    const most = maxSwissRounds(teams);
+    if (rounds > most) {
+      throw fieldException(
+        'rounds',
+        `${teams} teams play ${most} round${most > 1 ? 's' : ''} at most without meeting twice`,
+      );
+    }
+    return rounds;
+  }
+
+  // Round 1 of a Swiss stage: everybody on 0 points, paired by seed
+  private firstSwissRound(teams: number) {
+    const seeds = Array.from({ length: teams }, (_, i) => i + 1);
+    const { pairs } = pairSwiss(
+      seeds.map((seed) => ({
+        seed,
+        points: 0,
+        met: new Set<number>(),
+        hadBye: false,
+      })),
+    );
+    return planSwissRound(1, pairs, 1);
   }
 
   // The seeds of each group: by snake, or as the admin listed the teams
