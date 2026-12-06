@@ -1,4 +1,5 @@
 import type { BracketSide, PlannedMatch } from './single-elimination.js';
+import { placementKey } from './stages.js';
 
 // Layer 1 of the cascade (docs/data-model.md, section 6): from the bracket
 // plan, the seeds and the results entered so far, who sits in every slot
@@ -9,7 +10,7 @@ export type SlotState = 'open' | 'assigned' | 'bye';
 export interface SlotView {
   participant: string | null;
   state: SlotState;
-  resolvedFrom: 'seed' | 'feeder' | 'bye' | 'none';
+  resolvedFrom: 'seed' | 'feeder' | 'stage_rank' | 'bye' | 'none';
 }
 
 export interface OutcomeView {
@@ -45,6 +46,9 @@ export function computeBracket(
   seeds: ReadonlyMap<number, string>,
   // The current result of each played match
   results: ReadonlyMap<string, ReportedResult> = new Map(),
+  // Who qualified at each placement of the stage before (placementKey);
+  // empty while that stage is not complete
+  qualified: ReadonlyMap<string, string> = new Map(),
 ): BracketState {
   const slots = new Map<string, SlotView>();
   const outcomes = new Map<string, OutcomeView>();
@@ -84,6 +88,13 @@ export function computeBracket(
         return participant
           ? { participant, state: 'assigned', resolvedFrom: 'seed' }
           : { participant: null, state: 'open', resolvedFrom: 'none' };
+      }
+      if (feeder.kind === 'rank') {
+        const participant =
+          qualified.get(placementKey(feeder.group, feeder.rank)) ?? null;
+        return participant
+          ? { participant, state: 'assigned', resolvedFrom: 'stage_rank' }
+          : open;
       }
       const outcome = outcomes.get(feeder.match);
       const participant =

@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public, Roles } from '../auth/roles.decorator.js';
 import { uuidParam } from '../common/uuid-param.pipe.js';
 import { BracketService } from './bracket.service.js';
+import { BracketQuery } from './dto/bracket.query.js';
 import { GenerateBracketDto } from './dto/generate-bracket.dto.js';
 import { SetBestOfDto } from './dto/set-best-of.dto.js';
 import { RoundBestOfService } from './round-best-of.service.js';
@@ -17,10 +18,15 @@ export class BracketController {
     private readonly swiss: SwissRoundsService,
   ) {}
 
+  // One stage: ?stage=2 for the second, the one being played by default
   @Public()
   @Get()
-  get(@Param('id', uuidParam()) id: string, @CurrentUser() user?: AuthUser) {
-    return this.bracket.get(id, user);
+  get(
+    @Param('id', uuidParam()) id: string,
+    @Query() query: BracketQuery,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    return this.bracket.get(id, user, query.stage);
   }
 
   // Generates the bracket and starts the tournament

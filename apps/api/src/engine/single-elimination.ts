@@ -8,7 +8,10 @@ export type Feeder =
   // No opponent: the other slot's participant goes through
   | { kind: 'bye' }
   | { kind: 'winner'; match: string }
-  | { kind: 'loser'; match: string };
+  | { kind: 'loser'; match: string }
+  // A rank in a group of the stage before (group 1 is "A"): known once
+  // that stage is complete (see stages.ts)
+  | { kind: 'rank'; group: number; rank: number };
 
 // Part of the stage a match belongs to: single elimination only has
 // winners; double elimination adds the losers bracket and the grand final

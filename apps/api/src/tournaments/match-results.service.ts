@@ -139,13 +139,14 @@ export class MatchResultsService {
           select: {
             tournamentId: true,
             format: true,
+            position: true,
             tournament: { select: { gameId: true } },
           },
         },
       },
     });
     if (!match) throw new NotFoundException(`No match ${matchId}`);
-    const { tournamentId, format } = match.stage;
+    const { tournamentId, format, position } = match.stage;
 
     const winner = roundsWinner([[first, second]]);
     if (winner === null && format !== 'round_robin') {
@@ -335,7 +336,8 @@ export class MatchResultsService {
       { type: 'bracket' },
       { type: 'leaderboard' },
     ]);
-    return this.bracket.get(tournamentId, user);
+    // The stage of the match, even when it completes it
+    return this.bracket.get(tournamentId, user, position);
   }
 
   // What the result form needs: the game's statistics, who plays, and the

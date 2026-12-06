@@ -29,10 +29,10 @@ export class MatchScheduleService {
     const scheduledAt = dto.scheduledAt ? new Date(dto.scheduledAt) : null;
     const match = await this.prisma.match.findUnique({
       where: { id: matchId },
-      select: { stage: { select: { tournamentId: true } } },
+      select: { stage: { select: { tournamentId: true, position: true } } },
     });
     if (!match) throw new NotFoundException(`No match ${matchId}`);
-    const { tournamentId } = match.stage;
+    const { tournamentId, position } = match.stage;
 
     const version = await this.prisma.$transaction(async (tx) => {
       // Read under the lock, so a result cannot land between check and save
@@ -85,6 +85,6 @@ export class MatchScheduleService {
     });
     // Open pages read the bracket again: the time and the lock changed
     this.events.publish(tournamentId, version, [{ type: 'bracket' }]);
-    return this.bracket.get(tournamentId, user);
+    return this.bracket.get(tournamentId, user, position);
   }
 }

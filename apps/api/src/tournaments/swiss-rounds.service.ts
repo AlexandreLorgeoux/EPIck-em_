@@ -156,6 +156,6 @@ export class SwissRoundsService {
       return entry.id;
     });
     this.events.publish(tournamentId, version, [{ type: 'bracket' }]);
-    return this.bracket.get(tournamentId, user);
+    return this.bracket.get(tournamentId, user, 1);
   }
 }

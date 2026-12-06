@@ -25,8 +25,9 @@ export class RoundBestOfService {
    * longer match. Returns the updated bracket.
    */
   async set(tournamentId: string, dto: SetBestOfDto, user: AuthUser) {
+    const stage = dto.stage ?? 1;
     const where = {
-      stage: { tournamentId },
+      stage: { tournamentId, position: stage },
       bracket: dto.bracket,
       bracketRound: dto.round,
     };
@@ -39,7 +40,7 @@ export class RoundBestOfService {
       });
       if (!matches.length) {
         throw new NotFoundException(
-          `This tournament has no round ${dto.round} in its ${dto.bracket} bracket`,
+          `This tournament has no round ${dto.round} in the ${dto.bracket} bracket of stage ${stage}`,
         );
       }
       if (matches.some((m) => m._count.results > 0)) {
@@ -68,6 +69,6 @@ export class RoundBestOfService {
       return entry.id;
     });
     this.events.publish(tournamentId, version, [{ type: 'bracket' }]);
-    return this.bracket.get(tournamentId, user);
+    return this.bracket.get(tournamentId, user, stage);
   }
 }
