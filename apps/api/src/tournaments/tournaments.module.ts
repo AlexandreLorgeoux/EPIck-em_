@@ -5,6 +5,7 @@ import { BracketService } from './bracket.service.js';
 import { RoundBestOfService } from './round-best-of.service.js';
 import { SwissRoundsService } from './swiss-rounds.service.js';
 import { LeaderboardController } from './leaderboard.controller.js';
+import { OverallLeaderboardController } from './overall-leaderboard.controller.js';
 import { LeaderboardService } from './leaderboard.service.js';
 import { MatchResultsController } from './match-results.controller.js';
 import { MatchResultsService } from './match-results.service.js';
@@ -27,6 +28,7 @@ import { TournamentsService } from './tournaments.service.js';
     MatchScheduleController,
     ScoringController,
     LeaderboardController,
+    OverallLeaderboardController,
   ],
   providers: [
     TournamentsService,

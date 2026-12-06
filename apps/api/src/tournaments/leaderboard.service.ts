@@ -89,4 +89,59 @@ export class LeaderboardService {
       me: me[0] ? toEntry(me[0]) : null,
     };
   }
+
+  /**
+   * Everyone who predicted, across every public tournament (drafts left
+   * out, for everyone), ranked like a tournament leaderboard. With `me`,
+   * the signed-in user's own row, wherever it is.
+   */
+  async overall(query: LeaderboardQuery, user?: AuthUser) {
+    const ranked = (where: Prisma.Sql, page: Prisma.Sql) =>
+      this.prisma.$queryRaw<RankedRow[]>`
+        WITH ranked AS (
+          SELECT p.user_id,
+                 u.display_name,
+                 (ROW_NUMBER() OVER (
+                   ORDER BY SUM(p.points) DESC,
+                            COUNT(*) FILTER (WHERE p.status = 'correct') DESC,
+                            MIN(p.created_at) ASC,
+                            p.user_id ASC
+                 ))::int AS rank,
+                 SUM(p.points)::int AS points,
+                 (COUNT(*) FILTER (WHERE p.status = 'correct'))::int AS correct_picks,
+                 COUNT(*)::int AS predictions
+          FROM prediction p
+          JOIN match m ON m.id = p.match_id
+          JOIN stage s ON s.id = m.stage_id
+          JOIN tournament t ON t.id = s.tournament_id
+          JOIN "user" u ON u.id = p.user_id
+          WHERE t.lifecycle <> 'draft'
+          GROUP BY p.user_id, u.display_name
+        )
+        SELECT * FROM ranked ${where} ORDER BY rank ${page}`;
+
+    const [entries, total, me] = await Promise.all([
+      ranked(
+        Prisma.empty,
+        Prisma.sql`LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}`,
+      ),
+      this.prisma.$queryRaw<{ total: number }[]>`
+        SELECT COUNT(DISTINCT p.user_id)::int AS total
+        FROM prediction p
+        JOIN match m ON m.id = p.match_id
+        JOIN stage s ON s.id = m.stage_id
+        JOIN tournament t ON t.id = s.tournament_id
+        WHERE t.lifecycle <> 'draft'`,
+      user
+        ? ranked(Prisma.sql`WHERE user_id = ${user.id}::uuid`, Prisma.empty)
+        : Promise.resolve([]),
+    ]);
+    return {
+      page: query.page,
+      pageSize: query.pageSize,
+      total: total[0].total,
+      entries: entries.map(toEntry),
+      me: me[0] ? toEntry(me[0]) : null,
+    };
+  }
 }
