@@ -76,8 +76,7 @@ export const navigation: readonly NavSection[] = [
     audience: "admin",
     entries: [
       { label: "Vue d'ensemble", href: routes.admin.home, icon: "dashboard" },
-      // #74
-      { label: "Jeux", href: "/admin/games", icon: "gamepad", hidden: true },
+      { label: "Jeux", href: routes.admin.games, icon: "gamepad" },
       { label: "Tournois", href: routes.admin.tournaments, icon: "trophy" },
       { label: "Équipes", href: routes.admin.teams, icon: "team" },
       { label: "Joueurs", href: routes.admin.players, icon: "user" },

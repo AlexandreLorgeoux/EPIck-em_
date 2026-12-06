@@ -6,6 +6,11 @@ export const metadata: Metadata = { title: "Administration" };
 
 const sections = [
   {
+    href: routes.admin.games,
+    title: "Jeux",
+    text: "Décrire les jeux et choisir les statistiques saisies avec les résultats.",
+  },
+  {
     href: routes.admin.tournaments,
     title: "Tournois",
     text: "Créer un tournoi, inscrire les équipes et générer l'arbre.",
@@ -27,7 +32,7 @@ export default function AdminHomePage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12">
       <h1 className="display">Administration</h1>
-      <ul className="grid gap-4 sm:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2">
         {sections.map((section) => (
           <li key={section.href} className="oc-card">
             <h2 className="heading">

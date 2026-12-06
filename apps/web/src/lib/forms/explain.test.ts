@@ -180,3 +180,53 @@ describe("explainMessage", () => {
     );
   });
 });
+
+describe("games and round statistics (#74)", () => {
+  const labels = {
+    logoUrl: "Adresse du logo",
+    "rounds.0.stats.k.p1": "Kills, Nova",
+    "rounds.0.stats.map": "Carte",
+  };
+  it.each([
+    [
+      "logoUrl",
+      "logoUrl must be a web address starting with https://",
+      "«Adresse du logo» doit être une adresse web complète, par exemple https://exemple.fr/logo.png.",
+    ],
+    [
+      "rounds.0.stats.k.p1",
+      "Kills must be a whole number",
+      "«Kills, Nova» doit être un nombre entier, par exemple 12.",
+    ],
+    [
+      "rounds.0.stats.map",
+      "Carte must be one of its listed values",
+      "«Carte» : choisis une valeur de la liste.",
+    ],
+    [
+      "scores",
+      "scores must match the rounds: 2-1",
+      "Le score doit correspondre au détail des manches : 2 – 1. Corrige le score ou les manches.",
+    ],
+    [
+      "rounds.2.scores",
+      "round 3 was not played: the match was over after round 2",
+      "Le match était fini après la manche 2 : vide la manche 3.",
+    ],
+  ])("explains %p: %p", (field, message, french) => {
+    expect(explainFieldError(field, message, { labels })).toBe(french);
+  });
+
+  it.each([
+    [
+      "This game has 2 tournament(s): a game with tournaments cannot be deleted",
+      "Ce jeu a 2 tournois : un jeu utilisé par un tournoi ne peut pas être supprimé.",
+    ],
+    [
+      "Carte is used by match results: hide it instead of deleting it",
+      "Carte est utilisée dans des résultats : masque-la plutôt que de la supprimer, les résultats passés la gardent.",
+    ],
+  ])("translates %p", (message, french) => {
+    expect(explainMessage(message)).toBe(french);
+  });
+});
