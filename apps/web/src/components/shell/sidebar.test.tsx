@@ -91,7 +91,7 @@ describe("Sidebar", () => {
       sidebar()
         .getByRole("link", { name: "Créer un compte" })
         .getAttribute("href"),
-    ).toBe("/register");
+    ).toBe("/register?next=%2Ftournaments");
     expect(
       sidebar().queryByRole("button", { name: "Se déconnecter" }),
     ).toBeNull();

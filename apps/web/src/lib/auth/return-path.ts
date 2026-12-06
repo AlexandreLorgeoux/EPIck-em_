@@ -10,17 +10,26 @@ export function safeReturnPath(
     !value.startsWith("/") ||
     value.startsWith("//") ||
     value.startsWith("/\\") ||
-    value.startsWith("/login")
+    // Never back to a sign-in form once signed in
+    value.startsWith("/login") ||
+    value.startsWith("/register")
   ) {
     return fallback;
   }
   return value;
 }
 
-// Login page URL that brings the user back to `returnTo` afterwards
-export function loginPath(returnTo?: string | null): string {
+// Sign-in or sign-up page URL that brings the user back to `returnTo`
+// afterwards
+const withNext = (page: string, returnTo?: string | null) => {
   const next = safeReturnPath(returnTo, "");
   return next && next !== "/"
-    ? `/login?next=${encodeURIComponent(next)}`
-    : "/login";
-}
+    ? `${page}?next=${encodeURIComponent(next)}`
+    : page;
+};
+
+export const loginPath = (returnTo?: string | null) =>
+  withNext("/login", returnTo);
+
+export const registerPath = (returnTo?: string | null) =>
+  withNext("/register", returnTo);
