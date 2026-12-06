@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { computeBracket, type ReportedResult } from '../engine/bracket.js';
+import {
+  computeBracket,
+  slotKey,
+  type OutcomeView,
+  type ReportedResult,
+  type SlotView,
+} from '../engine/bracket.js';
 import {
   DEFAULT_SCORING,
   scorePrediction,
@@ -21,11 +27,24 @@ import {
   type Feeder,
   type PlannedMatch,
 } from '../engine/single-elimination.js';
+import {
+  placementKey,
+  plannedMatches,
+  stageComplete,
+} from '../engine/stages.js';
 import { SWISS_POINTS } from '../engine/swiss.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ACTIVE_REGISTRATION } from './tournament-teams.service.js';
 
 type Tx = Prisma.TransactionClient;
+
+// The formats the engine plays; an FFA stage is not one yet
+const ENGINE_FORMATS = [
+  'single_elim',
+  'double_elim',
+  'round_robin',
+  'swiss',
+] as const;
 
 // The cascade (docs/data-model.md, section 6), run in the caller's
 // transaction: reads the setup and the raw results of a tournament, runs
@@ -62,111 +81,191 @@ export class BracketRecomputeService {
 
   async recompute(tx: Tx, tournamentId: string) {
     await this.lock(tx, tournamentId);
-    const matches = await tx.match.findMany({
-      where: {
-        stage: {
-          tournamentId,
-          format: {
-            in: ['single_elim', 'double_elim', 'round_robin', 'swiss'],
-          },
-        },
-      },
+    // In play order: a final stage reads the standings of the stage before
+    const stages = await tx.stage.findMany({
+      where: { tournamentId, format: { in: [...ENGINE_FORMATS] } },
+      orderBy: { position: 'asc' },
       select: {
         id: true,
-        stageId: true,
-        poolId: true,
-        stage: { select: { format: true } },
-        bracket: true,
-        bracketRound: true,
-        position: true,
-        label: true,
-        slots: {
+        format: true,
+        params: true,
+        pools: {
           orderBy: { position: 'asc' },
           select: {
             id: true,
-            feederKind: true,
-            seedNumber: true,
-            feederMatchId: true,
+            position: true,
+            members: {
+              orderBy: { position: 'asc' },
+              select: { registrationId: true },
+            },
           },
         },
-        // The current result is the highest version
-        results: {
-          orderBy: { version: 'desc' },
-          take: 1,
+        matches: {
           select: {
             id: true,
-            outcomeKind: true,
-            declaredWinnerSlot: true,
-            entrants: { select: { slotPosition: true, registrationId: true } },
-            rounds: {
-              orderBy: { number: 'asc' },
+            poolId: true,
+            bracket: true,
+            bracketRound: true,
+            position: true,
+            label: true,
+            slots: {
+              orderBy: { position: 'asc' },
               select: {
-                scores: { select: { slotPosition: true, score: true } },
+                id: true,
+                feederKind: true,
+                seedNumber: true,
+                feederMatchId: true,
+                feederPoolId: true,
+                feederRank: true,
+              },
+            },
+            // The current result is the highest version
+            results: {
+              orderBy: { version: 'desc' },
+              take: 1,
+              select: {
+                id: true,
+                outcomeKind: true,
+                declaredWinnerSlot: true,
+                entrants: {
+                  select: { slotPosition: true, registrationId: true },
+                },
+                rounds: {
+                  orderBy: { number: 'asc' },
+                  select: {
+                    scores: { select: { slotPosition: true, score: true } },
+                  },
+                },
               },
             },
           },
         },
       },
     });
+    const matches = stages.flatMap((stage) => stage.matches);
     if (!matches.length) return;
-
-    const keyOf = new Map(
-      matches.map((m) => [
-        m.id,
-        matchKey(m.bracketRound, m.position, m.bracket),
-      ]),
-    );
-    const plan: PlannedMatch[] = matches.map((m) => ({
-      key: keyOf.get(m.id)!,
-      bracket: m.bracket,
-      round: m.bracketRound,
-      position: m.position,
-      label: m.label,
-      slots: m.slots.map((slot) => toFeeder(slot, keyOf)) as [Feeder, Feeder],
-      // The second grand final match is the reset of the first
-      ...(m.bracket === 'grand_final' && m.bracketRound === 2
-        ? { resetOf: matchKey(1, 1, 'grand_final') }
-        : {}),
-    }));
-    const winnersRounds = Math.max(
-      ...plan.filter((m) => m.bracket === 'winners').map((m) => m.round),
-    );
 
     const registrations = await tx.registration.findMany({
       where: { tournamentId, seed: { not: null }, ...ACTIVE_REGISTRATION },
       select: { id: true, seed: true },
     });
     const seeds = new Map(registrations.map((r) => [r.seed!, r.id]));
+    // "First of group A" names a pool: its position is the group
+    const groupOf = new Map(
+      stages.flatMap((stage) => stage.pools.map((p) => [p.id, p.position])),
+    );
 
-    // A void result sends the match back to pending: it is left out
-    const results = new Map<string, ReportedResult>();
+    // What the engine says of every match, by match id, stage by stage
+    const outcomes = new Map<string, OutcomeView>();
+    const slots = new Map<string, SlotView[]>();
     const resultId = new Map<string, bigint>();
     const resultScore = new Map<string, readonly [number, number]>();
-    for (const m of matches) {
-      const current = m.results[0];
-      if (!current || current.outcomeKind === 'void') continue;
-      const rounds = current.rounds.map((round): RoundScores => [
-        scoreOf(round, 1),
-        scoreOf(round, 2),
-      ]);
-      const winner = resultWinner(
-        rounds,
-        current.declaredWinnerSlot,
-        m.stage.format === 'round_robin',
-      );
-      if (winner === null) continue;
-      const entrant = (slot: number) =>
-        current.entrants.find((e) => e.slotPosition === slot)?.registrationId ??
-        null;
-      results.set(keyOf.get(m.id)!, {
-        winner,
-        entrants: [entrant(1), entrant(2)],
-      });
-      resultId.set(keyOf.get(m.id)!, current.id);
-      resultScore.set(keyOf.get(m.id)!, matchScore(rounds));
-    }
+    const scoringRounds = new Map<string, number>();
+    const standings: Prisma.StageStandingCreateManyInput[] = [];
+    // Who went through the stage before, by placement: nobody until every
+    // match of it is decided, so a final never starts on a temporary order
+    let qualified = new Map<string, string>();
 
-    const state = computeBracket(plan, seeds, results);
+    for (const stage of stages) {
+      const keyOf = new Map(
+        stage.matches.map((m) => [
+          m.id,
+          matchKey(m.bracketRound, m.position, m.bracket),
+        ]),
+      );
+      const plan: PlannedMatch[] = stage.matches.map((m) => ({
+        key: keyOf.get(m.id)!,
+        bracket: m.bracket,
+        round: m.bracketRound,
+        position: m.position,
+        label: m.label,
+        slots: m.slots.map((slot) => toFeeder(slot, keyOf, groupOf)) as [
+          Feeder,
+          Feeder,
+        ],
+        // The second grand final match is the reset of the first
+        ...(m.bracket === 'grand_final' && m.bracketRound === 2
+          ? { resetOf: matchKey(1, 1, 'grand_final') }
+          : {}),
+      }));
+
+      // A void result sends the match back to pending: it is left out
+      const results = new Map<string, ReportedResult>();
+      for (const m of stage.matches) {
+        const current = m.results[0];
+        if (!current || current.outcomeKind === 'void') continue;
+        const rounds = current.rounds.map((round): RoundScores => [
+          scoreOf(round, 1),
+          scoreOf(round, 2),
+        ]);
+        const winner = resultWinner(
+          rounds,
+          current.declaredWinnerSlot,
+          stage.format === 'round_robin',
+        );
+        if (winner === null) continue;
+        const entrant = (slot: number) =>
+          current.entrants.find((e) => e.slotPosition === slot)
+            ?.registrationId ?? null;
+        results.set(keyOf.get(m.id)!, {
+          winner,
+          entrants: [entrant(1), entrant(2)],
+        });
+        resultId.set(m.id, current.id);
+        resultScore.set(m.id, matchScore(rounds));
+      }
+
+      const state = computeBracket(plan, seeds, results, qualified);
+      const winnersRounds = Math.max(
+        ...plan.filter((m) => m.bracket === 'winners').map((m) => m.round),
+      );
+      // The plan lists the stage's matches in the same order
+      plan.forEach((m, i) => {
+        const { id } = stage.matches[i];
+        outcomes.set(id, state.outcomes.get(m.key)!);
+        slots.set(id, [
+          state.slots.get(slotKey(m.key, 1))!,
+          state.slots.get(slotKey(m.key, 2))!,
+        ]);
+        // Every round robin or Swiss match is worth the same
+        scoringRounds.set(
+          id,
+          stage.format === 'round_robin' || stage.format === 'swiss'
+            ? 1
+            : scoringRound(m, winnersRounds),
+        );
+      });
+
+      // Layer 2: the standings of the round robin groups and Swiss stages
+      const rows = this.standingsOf(stage, (m) => ({
+        participants: slots.get(m.id)!.map((s) => s.participant) as [
+          string | null,
+          string | null,
+        ],
+        decided: outcomes.get(m.id)!.state === 'decided',
+        winner: outcomes.get(m.id)!.winner,
+        score: resultScore.get(m.id) ?? null,
+        round: m.bracketRound,
+      }));
+      standings.push(...rows);
+
+      const complete = stageComplete(
+        stage.matches.map((m) => outcomes.get(m.id)!.state),
+        plannedMatches(
+          stage,
+          stage.matches.length,
+          stage.pools[0]?.members.length ?? 0,
+        ),
+      );
+      qualified = new Map(
+        complete
+          ? rows.map((row) => [
+              placementKey(groupOf.get(row.poolId!)!, row.rank),
+              row.registrationId,
+            ])
+          : [],
+      );
+    }
 
     // Replace, don't append (section 6.3): the full set of rows is written
     // again, so the stored state is always what the engine computes
@@ -179,7 +278,7 @@ export class BracketRecomputeService {
     await tx.slotAssignment.createMany({
       data: matches.flatMap((m) =>
         m.slots.map((slot, i) => {
-          const view = state.slots.get(`${keyOf.get(m.id)}:${i + 1}`)!;
+          const view = slots.get(m.id)![i];
           return {
             matchSlotId: slot.id,
             registrationId: view.participant,
@@ -191,62 +290,37 @@ export class BracketRecomputeService {
     });
     await tx.matchOutcome.createMany({
       data: matches.map((m) => {
-        const key = keyOf.get(m.id)!;
-        const outcome = state.outcomes.get(key)!;
+        const outcome = outcomes.get(m.id)!;
         return {
           matchId: m.id,
           state: outcome.state,
           // Only a match decided by its result points to it, not a bye
           resultId:
-            outcome.state === 'pending' ? null : (resultId.get(key) ?? null),
+            outcome.state === 'pending' ? null : (resultId.get(m.id) ?? null),
           winnerRegistrationId: outcome.winner,
           loserRegistrationId: outcome.loser,
         };
       }),
     });
-
-    // Layer 2: the standings of the round robin groups and Swiss stages
-    await this.writeStandings(
-      tx,
-      matches.filter((m) => m.poolId !== null),
-      (m) => {
-        const key = keyOf.get(m.id)!;
-        const outcome = state.outcomes.get(key)!;
-        return {
-          participants: [1, 2].map(
-            (slot) => state.slots.get(`${key}:${slot}`)!.participant,
-          ) as [string | null, string | null],
-          decided: outcome.state === 'decided',
-          winner: outcome.winner,
-          score: resultScore.get(key) ?? null,
-          round: m.bracketRound,
-        };
-      },
-    );
+    await tx.stageStanding.deleteMany({
+      where: { stageId: { in: stages.map((stage) => stage.id) } },
+    });
+    await tx.stageStanding.createMany({ data: standings });
 
     // Layers 3 and 4: what each prediction is worth now
     const rule = await this.scoringRule(tx, tournamentId);
     const facts = new Map(
       matches.map((m) => {
-        const key = keyOf.get(m.id)!;
-        const outcome = state.outcomes.get(key)!;
-        const participant = (slot: 1 | 2) =>
-          state.slots.get(`${key}:${slot}`)!.participant;
+        const outcome = outcomes.get(m.id)!;
+        const [first, second] = slots.get(m.id)!;
         return [
           m.id,
           {
-            // Every round robin or Swiss match is worth the same
-            round:
-              m.stage.format === 'round_robin' || m.stage.format === 'swiss'
-                ? 1
-                : scoringRound(
-                    { bracket: m.bracket, round: m.bracketRound },
-                    winnersRounds,
-                  ),
-            participants: [participant(1), participant(2)] as const,
+            round: scoringRounds.get(m.id)!,
+            participants: [first.participant, second.participant] as const,
             state: outcome.state,
             winner: outcome.winner,
-            score: resultScore.get(key) ?? null,
+            score: resultScore.get(m.id) ?? null,
           },
         ];
       }),
@@ -254,64 +328,44 @@ export class BracketRecomputeService {
     await this.scorePredictions(tx, ids, facts, rule);
   }
 
-  // Replaces the standings of every round robin or Swiss stage among
-  // `matches`
-  private async writeStandings<
-    M extends { stageId: string; poolId: string | null },
-  >(
-    tx: Tx,
-    matches: M[],
+  // The standings of every group of a round robin or Swiss stage; none
+  // for other formats, which have no group
+  private standingsOf<M extends { poolId: string | null }>(
+    stage: {
+      id: string;
+      format: string;
+      params: Prisma.JsonValue;
+      pools: { id: string; members: { registrationId: string }[] }[];
+      matches: M[];
+    },
     factsOf: (
       match: M,
     ) => Parameters<typeof computeStandings>[1][number] & { round: number },
   ) {
-    const stageIds = [...new Set(matches.map((m) => m.stageId))];
-    if (!stageIds.length) return;
-    const stages = await tx.stage.findMany({
-      where: { id: { in: stageIds } },
-      select: {
-        id: true,
-        format: true,
-        params: true,
-        pools: {
-          orderBy: { position: 'asc' },
-          select: {
-            id: true,
-            members: {
-              orderBy: { position: 'asc' },
-              select: { registrationId: true },
-            },
-          },
-        },
-      },
+    const swiss = stage.format === 'swiss';
+    const scale = swiss
+      ? SWISS_POINTS
+      : ((stage.params as { points?: PointsScale } | null)?.points ??
+        DEFAULT_POINTS);
+    return stage.pools.flatMap((pool) => {
+      const members = pool.members.map((m) => m.registrationId);
+      const facts = stage.matches
+        .filter((m) => m.poolId === pool.id)
+        .map(factsOf);
+      const rows = computeStandings(
+        members,
+        facts,
+        scale,
+        // Swiss: who has no match in a round has the bye, a win
+        swiss ? { byes: byesOf(members, facts), buchholz: true } : undefined,
+      );
+      return rows.map(({ participant, ...row }) => ({
+        stageId: stage.id,
+        poolId: pool.id,
+        registrationId: participant,
+        ...row,
+      }));
     });
-    await tx.stageStanding.deleteMany({ where: { stageId: { in: stageIds } } });
-    for (const stage of stages) {
-      const swiss = stage.format === 'swiss';
-      const scale = swiss
-        ? SWISS_POINTS
-        : ((stage.params as { points?: PointsScale } | null)?.points ??
-          DEFAULT_POINTS);
-      for (const pool of stage.pools) {
-        const members = pool.members.map((m) => m.registrationId);
-        const facts = matches.filter((m) => m.poolId === pool.id).map(factsOf);
-        const rows = computeStandings(
-          members,
-          facts,
-          scale,
-          // Swiss: who has no match in a round has the bye, a win
-          swiss ? { byes: byesOf(members, facts), buchholz: true } : undefined,
-        );
-        await tx.stageStanding.createMany({
-          data: rows.map(({ participant, ...row }) => ({
-            stageId: stage.id,
-            poolId: pool.id,
-            registrationId: participant,
-            ...row,
-          })),
-        });
-      }
-    }
   }
 
   private async scoringRule(
@@ -401,8 +455,11 @@ function toFeeder(
     feederKind: string;
     seedNumber: number | null;
     feederMatchId: string | null;
+    feederPoolId: string | null;
+    feederRank: number | null;
   },
   keyOf: Map<string, string>,
+  groupOf: Map<string, number>,
 ): Feeder {
   switch (slot.feederKind) {
     case 'seed':
@@ -413,6 +470,12 @@ function toFeeder(
       return { kind: 'winner', match: keyOf.get(slot.feederMatchId!)! };
     case 'match_loser':
       return { kind: 'loser', match: keyOf.get(slot.feederMatchId!)! };
+    case 'stage_rank':
+      return {
+        kind: 'rank',
+        group: groupOf.get(slot.feederPoolId!)!,
+        rank: slot.feederRank!,
+      };
     default:
       throw new Error(`Feeder ${slot.feederKind} is not supported yet`);
   }

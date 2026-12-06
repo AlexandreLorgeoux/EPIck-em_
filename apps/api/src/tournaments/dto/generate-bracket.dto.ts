@@ -5,6 +5,7 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  Matches,
   Max,
   Min,
   ValidateNested,
@@ -19,6 +20,8 @@ export const BRACKET_FORMATS = [
 ] as const;
 export const BEST_OF = [1, 3, 5] as const;
 export const GROUP_DRAWS = ['snake', 'manual'] as const;
+// What a round robin or Swiss stage can lead to
+export const FINAL_FORMATS = ['single_elim', 'double_elim'] as const;
 
 const POINTS = (field: string) => ({
   int: { message: `${field} must be a whole number of points` },
@@ -42,6 +45,53 @@ export class PointsScaleDto {
   @Min(0, POINTS('loss').min)
   @Max(100, POINTS('loss').max)
   loss: number;
+}
+
+// A rank in a group of the first stage: "2nd of group B"
+export class PlacementDto {
+  @Matches(/^[A-P]$/, { message: 'group must be a group letter, A to P' })
+  group: string;
+
+  @IsInt({ message: 'rank must be a whole number' })
+  @Min(1, { message: 'rank must be 1 or more' })
+  rank: number;
+}
+
+// The bracket that follows a round robin or Swiss stage, fed by its best
+// teams. Checked by the service against the groups.
+export class FinalStageDto {
+  @IsIn(FINAL_FORMATS, {
+    message: 'format must be single_elim or double_elim',
+  })
+  format: (typeof FINAL_FORMATS)[number];
+
+  // auto: the first of every group, then the second...; manual: in the
+  // order of placements
+  @IsIn(SEEDING_MODES, { message: 'seeding must be manual or auto' })
+  seeding: (typeof SEEDING_MODES)[number];
+
+  // auto: how many teams of each group go through, 2 when left out
+  @IsOptional()
+  @IsInt({ message: 'perGroup must be a whole number' })
+  @Min(1, { message: 'perGroup must be 1 or more' })
+  perGroup?: number;
+
+  // manual: the rank of each seed of the bracket, best seed first
+  @IsOptional()
+  @IsArray({ message: 'placements must be a list of group and rank' })
+  @ValidateNested({ each: true })
+  @Type(() => PlacementDto)
+  placements?: PlacementDto[];
+
+  // 1 when left out
+  @IsOptional()
+  @IsIn(BEST_OF, { message: 'bestOf must be 1, 3 or 5' })
+  bestOf?: (typeof BEST_OF)[number];
+
+  // Double elimination only, true when left out
+  @IsOptional()
+  @IsBoolean({ message: 'grandFinalReset must be true or false' })
+  grandFinalReset?: boolean;
 }
 
 export class GenerateBracketDto {
@@ -99,4 +149,11 @@ export class GenerateBracketDto {
   @ValidateNested()
   @Type(() => PointsScaleDto)
   points?: PointsScaleDto;
+
+  // Round robin or Swiss only: a bracket played by the best teams once
+  // every match of the stage is decided
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FinalStageDto)
+  finalStage?: FinalStageDto;
 }
