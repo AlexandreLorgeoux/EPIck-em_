@@ -189,6 +189,8 @@ enum ScoreAuditAction {
   scoring_changed
   schedule_changed
   best_of_changed
+  // The next round of a Swiss stage was paired
+  round_generated
 
   @@map("score_audit_action")
 }
@@ -338,7 +340,8 @@ model Stage {
   @@map("stage")
 }
 
-// A group (poule) of a round robin stage
+// A group (poule) of a round robin stage. A Swiss stage has one, with
+// everybody in it
 model Pool {
   id       String @id @default(uuid(7)) @db.Uuid
   stageId  String @map("stage_id") @db.Uuid
@@ -374,6 +377,8 @@ model PoolMember {
 
 // What separates a participant from the next one on the same points
 enum StandingTiebreak {
+  // Swiss: the points of the opponents met
+  buchholz
   head_to_head
   round_difference
   rounds_won
@@ -382,8 +387,8 @@ enum StandingTiebreak {
   @@map("standing_tiebreak")
 }
 
-// Layer 2 of the cascade (derived): the standings of a round robin stage,
-// one row per participant, ranked inside its group
+// Layer 2 of the cascade (derived): the standings of a round robin or
+// Swiss stage, one row per participant, ranked inside its group
 model StageStanding {
   stageId        String            @map("stage_id") @db.Uuid
   registrationId String            @map("registration_id") @db.Uuid
@@ -397,6 +402,8 @@ model StageStanding {
   roundsWon      Int               @map("rounds_won")
   roundsLost     Int               @map("rounds_lost")
   points         Int
+  // Swiss only: the points of the opponents met
+  buchholz       Int?
   // Why this participant is ahead of the next one on the same points;
   // null when the points already separate them, or for the last one
   tiebreak       StandingTiebreak?
