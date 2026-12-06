@@ -249,6 +249,41 @@ describe("TournamentSetup", () => {
     });
   });
 
+  it("generates a Swiss stage with its number of rounds", async () => {
+    const { fake, ui } = setup([
+      entry("Alpha"),
+      entry("Bravo"),
+      entry("Charlie"),
+      entry("Delta"),
+      entry("Echo"),
+    ]);
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    await screen.findByRole("button", { name: "Générer l'arbre" });
+    await ui.click(screen.getByLabelText(/^Système suisse/));
+    const rounds = screen.getByLabelText("Nombre de rondes");
+    // ⌈log2(5)⌉ by default, 4 at most
+    expect((rounds as HTMLInputElement).value).toBe("3");
+    expect(rounds.getAttribute("max")).toBe("4");
+    await ui.clear(rounds);
+    await ui.type(rounds, "4");
+
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toEqual([
+        "Ronde 1 générée : le tournoi est en cours.",
+      ]),
+    );
+    expect(fake.calls.find((c) => c.route.startsWith("POST"))?.body).toEqual({
+      seeding: "auto",
+      format: "swiss",
+      bestOf: 1,
+      rounds: 4,
+    });
+  });
+
   it("lets the admin pick the group of each team", async () => {
     const { fake, ui } = setup([
       entry("Alpha"),

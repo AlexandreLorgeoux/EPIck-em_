@@ -11,7 +11,7 @@ import type {
   Tournament,
 } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
-import { roundRobin, singleElimination } from "@/test/bracket";
+import { roundRobin, singleElimination, swiss } from "@/test/bracket";
 import { fakeApi } from "@/test/fake-api";
 import { ResultsBoard } from "./results-board";
 import { toastMessages, withToasts } from "@/test/toasts";
@@ -462,5 +462,75 @@ describe("ResultsBoard", () => {
     await expectNoAxeViolations(container);
     await ui.click(screen.getByRole("button", { name: "Tableau" }));
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("ResultsBoard, Swiss", () => {
+  // Round 1 is over: Bravo beat Delta
+  const roundOver = () => {
+    const b = swiss();
+    b.rounds[0].matches[1] = {
+      ...b.rounds[0].matches[1],
+      state: "decided",
+      hasResult: true,
+    };
+    return b;
+  };
+
+  it("waits for the round to be played before pairing the next", async () => {
+    setup(swiss());
+    expect(
+      await screen.findByText(
+        "À générer quand la ronde 1 sera terminée : encore 1 match à jouer.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Générer la ronde 2" }),
+    ).toBeNull();
+  });
+
+  it("pairs the next round and says who plays", async () => {
+    const { fake, refresh, ui, container } = setup(roundOver());
+    const paired = roundOver();
+    paired.rounds.push({
+      bracket: "winners",
+      round: 2,
+      matches: [
+        { ...paired.rounds[0].matches[0], id: "m3", label: "Match 3" },
+        { ...paired.rounds[0].matches[1], id: "m4", label: "Match 4" },
+      ],
+    });
+    paired.groups[0].rests.push({
+      round: 2,
+      team: { id: "id-Charlie", name: "Charlie", tag: null },
+    });
+    fake.set("POST /tournaments/t1/bracket/rounds", [201, paired]);
+    await screen.findByRole("heading", { name: "Ronde 2 sur 3" });
+    await expectNoAxeViolations(container);
+    await ui.click(screen.getByRole("button", { name: "Générer la ronde 2" }));
+
+    await waitFor(() =>
+      expect(toastMessages("polite")).toContain(
+        "Ronde 2 générée : 2 matchs. Exempt : Charlie.",
+      ),
+    );
+    expect(refresh).toHaveBeenCalledWith("winter-cup");
+    expect(screen.getByRole("heading", { name: "Ronde 3 sur 3" })).toBeTruthy();
+  });
+
+  it("explains a refused pairing in French", async () => {
+    const { fake, ui } = setup(roundOver());
+    fake.set("POST /tournaments/t1/bracket/rounds", [
+      409,
+      { message: "Round 1 is not finished: 1 match left to play" },
+    ]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Générer la ronde 2" }),
+    );
+    expect(
+      await screen.findByText(
+        "La ronde 1 n'est pas terminée : encore 1 match à jouer avant d'apparier la suivante.",
+      ),
+    ).toBeTruthy();
   });
 });

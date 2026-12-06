@@ -211,6 +211,26 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
       "Place chaque équipe dans un groupe, avec au moins 2 équipes par groupe.",
   ],
   [
+    /^(\d+) teams play (\d+) rounds? at most without meeting twice/,
+    ([, teams, most]) =>
+      `Avec ${teams} équipes, ${most} ronde${Number(most) > 1 ? "s" : ""} au plus : au-delà, deux équipes se rencontreraient deux fois.`,
+  ],
+  [
+    /^Round (\d+) is not finished: (\d+) match(?:es)? left to play/,
+    ([, round, left]) =>
+      `La ronde ${round} n'est pas terminée : encore ${left} match${Number(left) > 1 ? "s" : ""} à jouer avant d'apparier la suivante.`,
+  ],
+  [
+    /^All (\d+) rounds are paired/,
+    ([, total]) =>
+      `Les ${total} rondes sont déjà générées : la phase suisse n'en a pas d'autre.`,
+  ],
+  [
+    /^Round (\d+) cannot be paired/,
+    ([, round]) =>
+      `Impossible d'apparier la ronde ${round} : toutes les combinaisons restantes font se rencontrer deux équipes une deuxième fois.`,
+  ],
+  [
     /^Cannot reach the server/,
     () => "Le serveur ne répond pas : vérifie ta connexion et réessaie.",
   ],
