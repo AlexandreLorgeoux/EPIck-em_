@@ -48,6 +48,48 @@ describe("proxy", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it("renews an expired session on a public page too", async () => {
+    const renewed = await token("user");
+    const fetchMock = jest.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ id: "u1", role: "user" }), {
+          status: 200,
+          headers: [
+            ["set-cookie", `access_token=${renewed}; Path=/; HttpOnly`],
+            ["set-cookie", "refresh_token=new-refresh; Path=/; HttpOnly"],
+          ],
+        }),
+    );
+    global.fetch = fetchMock;
+
+    const response = await proxy(
+      request("/tournaments", "refresh_token=old-refresh"),
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("x-middleware-request-cookie")).toContain(
+      `access_token=${renewed}`,
+    );
+  });
+
+  it("keeps a public page open when the session cannot be renewed", async () => {
+    global.fetch = jest.fn(
+      async () => new Response("{}", { status: 401 }),
+    ) as unknown as typeof fetch;
+    const response = await proxy(request("/", "refresh_token=revoked"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("does not call the API for a valid session on a public page", async () => {
+    global.fetch = jest.fn() as unknown as typeof fetch;
+    const response = await proxy(
+      request("/", `access_token=${await token("user")}`),
+    );
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it("sends a signed-out visitor to login with the return path", async () => {
     const response = await proxy(request("/admin/teams?page=2"));
     expect(response.status).toBe(307);

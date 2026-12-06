@@ -8,9 +8,11 @@ import {
   type AuthUser,
 } from "@/lib/auth/session-token";
 
-// Runs before protected pages render (Next.js 16 "proxy", formerly
-// middleware): sends signed-out visitors to the login page and shows the
-// "access denied" page to roles the page is not for. Rules live in src/lib/routes.ts.
+// Runs before pages render (Next.js 16 "proxy", formerly middleware): sends
+// signed-out visitors to the login page and shows the "access denied" page
+// to roles the page is not for. Rules live in src/lib/routes.ts. On every
+// page it also renews an expired session, so the sidebar rendered on the
+// server knows who is signed in (lib/auth/server-user.ts).
 
 const apiUrl = () => process.env.API_URL ?? "http://localhost:4000";
 
@@ -57,8 +59,14 @@ function withCookies(header: string | null, setCookies: string[]): string {
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  // Public pages: nothing to check, no cost
-  if (!ruleFor(pathname)) return NextResponse.next();
+  // Signed-out visitors cost nothing: no token to read, no API call
+  if (
+    !ruleFor(pathname) &&
+    !request.cookies.has(ACCESS_COOKIE) &&
+    !request.cookies.has(REFRESH_COOKIE)
+  ) {
+    return NextResponse.next();
+  }
 
   let user = await readAccessToken(request.cookies.get(ACCESS_COOKIE)?.value);
   let renewedCookies: string[] = [];
