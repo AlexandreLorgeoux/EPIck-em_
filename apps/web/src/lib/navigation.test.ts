@@ -27,8 +27,10 @@ describe("navigationFor", () => {
   it("adds the administration for admins", () => {
     expect(labels(navigationFor("admin"))).toEqual([
       ["Explorer", ["Accueil", "Tournois"]],
-      ["Mon espace", ["Mes pronostics"]],
-      ["Administration", ["Vue d'ensemble", "Tournois", "Équipes", "Joueurs"]],
+      [
+        "Administration",
+        ["Vue d'ensemble", "Jeux", "Tournois", "Équipes", "Joueurs"],
+      ],
     ]);
   });
 
@@ -65,6 +67,7 @@ describe("currentHref", () => {
     ["/tournaments/spring-cup/leaderboard", "/tournaments"],
     ["/admin", "/admin"],
     ["/admin/teams/42", "/admin/teams"],
+    ["/admin/games/3", "/admin/games"],
     ["/admin/tournaments/7/results", "/admin/tournaments"],
   ])("puts %s under %s", (path, href) => {
     expect(currentHref(path, admin)).toBe(href);

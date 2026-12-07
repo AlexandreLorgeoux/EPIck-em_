@@ -10,6 +10,7 @@ What is actually implemented in PostgreSQL today. The full target design, with e
 ```mermaid
 erDiagram
   game ||--o{ tournament : "is played in"
+  game ||--o{ game_stat : records
   user ||--o{ tournament : owns
   user ||--o{ session : "signs in with"
   tournament |o--o{ tournament : "duplicated from"
@@ -41,6 +42,9 @@ erDiagram
   registration ||--o{ match_result_entrant : "reported in"
   match_result ||--o{ round : has
   round ||--o{ round_score : has
+  round ||--o{ round_stat : has
+  game_stat ||--o{ round_stat : "typed by"
+  player |o--o{ round_stat : "about or picked in"
 
   match_slot ||--o| slot_assignment : "filled by"
   registration |o--o{ slot_assignment : "sits in"
@@ -67,9 +71,22 @@ erDiagram
     uuid id PK
     text slug UK
     text name
+    text description
+    enum kind "esport, board_game, sport, other"
+    text logo_url
     enum participant_kind
     int max_team_size
     bool draw_allowed
+  }
+  game_stat {
+    uuid id PK
+    uuid game_id FK
+    text name
+    enum type "number, choice, player"
+    enum scope "round, team, player"
+    text_array options
+    int position
+    bool hidden
   }
   source {
     uuid id PK
@@ -208,6 +225,16 @@ erDiagram
     int score
     int placement
   }
+  round_stat {
+    uuid id PK
+    uuid round_id FK
+    uuid stat_id FK
+    int slot_position
+    uuid player_id FK
+    int number_value
+    text choice_value
+    uuid player_value_id FK
+  }
   slot_assignment {
     uuid match_slot_id PK
     uuid registration_id FK
@@ -261,8 +288,8 @@ Every table is one of the kinds defined in [data-model.md, section 3](./data-mod
 
 | Kind | Tables | Who writes |
 | --- | --- | --- |
-| Setup | `game`, `source`, `user`, `tournament`, `stage`, `team`, `player`, `team_member`, `match`, `match_slot`, `scoring_config` | The API, on organizer actions |
-| Raw | `registration`, `match_result`, `match_result_entrant`, `round`, `round_score`, `prediction` (pick and exact score) | The API, on result entry, import or a user's prediction |
+| Setup | `game`, `game_stat`, `source`, `user`, `tournament`, `stage`, `team`, `player`, `team_member`, `match`, `match_slot`, `scoring_config` | The API, on organizer actions |
+| Raw | `registration`, `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`, `prediction` (pick and exact score) | The API, on result entry, import or a user's prediction |
 | Derived | `slot_assignment`, `match_outcome`, and the outcome columns of `prediction` (`status`, `points`, `resolved_at`) | The recalculation job only |
 | History | `score_audit_log` | The API, on each change that moves points; never edited |
 | Sessions | `session` | The API, on sign-in, refresh and sign-out (outside the data model kinds) |
@@ -276,7 +303,10 @@ These rules live in the migration, not only in the API code:
 | Rule | How |
 | --- | --- |
 | A registration enters a team or a player, never both or neither | `CHECK` constraint `registration_one_participant` |
-| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score` |
+| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat` |
+| Only a `choice` statistic has options, and a statistic has a name | `CHECK` constraints `game_stat_options_match_type` and `game_stat_name_not_blank` |
+| A round statistic value is about one team or one player at most, and holds exactly one value | `CHECK` constraints `round_stat_one_subject` and `round_stat_one_value` |
+| A statistic or a player that results use is never deleted | Foreign keys from `round_stat` with `ON DELETE RESTRICT` (the API hides the statistic instead) |
 | Version 2 and later give a reason and point to the version they replace | `CHECK` constraints on `match_result` |
 | Derived tables (`slot_assignment`, `match_outcome`, `stage_standing`) are only written by the recalculation job | Triggers reject any write unless the transaction ran `SET LOCAL app.recompute = 'on'` |
 | Standings counters are never negative | `CHECK` constraint `stage_standing_counts` |
@@ -316,8 +346,34 @@ The best seeds meet as late as possible (1 plays 8, 4 plays 5...), and byes go t
 `POST /matches/:id/result` (ticket #24), admin only, takes `{ "scores": [3, 1], "winnerSlot": 1 }`, scores in slot order. In one transaction:
 
 1. Checks that both teams are known, the match is not a bye nor a grand final reset that is not needed, the score is not a tie and the winner has the higher score. A best of 3 or 5 is entered as games won: the winner has 2 or 3. A round robin match can end in a draw: level scores with `"winnerSlot": null`.
-2. Saves the raw result: a `match_result` version with `declared_winner_slot` and `reported_by`, the two teams in `match_result_entrant`, and the score as one `round` with its `round_score` rows.
+2. Saves the raw result: a `match_result` version with `declared_winner_slot` and `reported_by`, the two teams in `match_result_entrant`, and its rounds with their `round_score` and `round_stat` rows (see below). Without `rounds`, the score is saved as one round.
 3. Runs layer 1 again for the whole tournament and replaces its `slot_assignment` and `match_outcome` rows, so the winner fills the next match. For a round robin or a Swiss stage, layer 2 then replaces the `stage_standing` rows of each group (ranking and tiebreaks in [tournament-formats.md](./tournament-formats.md)).
+
+**Rounds and statistics** (ticket #74): the body may add `rounds`, each with its `scores` and the game's `stats`:
+
+```json
+{
+  "scores": [2, 1],
+  "winnerSlot": 1,
+  "rounds": [
+    {
+      "scores": [13, 9],
+      "stats": [
+        { "statId": "<map>", "value": "Ascent" },
+        { "statId": "<rounds won>", "slot": 1, "value": 13 },
+        { "statId": "<kills>", "playerId": "<player>", "value": 21 },
+        { "statId": "<mvp>", "value": "<player>" }
+      ]
+    },
+    { "scores": [7, 13] },
+    { "scores": [13, 11] }
+  ]
+}
+```
+
+A best of 1 has one round, with the match score. A best-of has at most `bestOf` rounds, none tied and none after the match was decided, and the rounds won must equal `scores`. Every statistic is optional; a value must belong to the tournament's game, give a `slot` for a team statistic and a `playerId` (a member of one of the teams) for a player statistic, and fit its type: a whole number, one of the options, or a player of the match. A hidden statistic is refused, unless the previous version of the match recorded it. An error names its field, `rounds.0.scores` or `rounds.0.stats.<statId>[.<slot or playerId>]`, so the form shows it next to the input. The audit entry adds the round scores and the number of values. The bracket, standings and predictions read the rounds as before: one round gives its points, several give the rounds won.
+
+`GET /matches/:id/result`, admin only, gives what the form needs: the match's `bestOf`, its `game`, the statistics to ask (visible ones, plus hidden ones the current result uses), each team with its `players` (current members, plus former members the current result names), and the current `result` round by round, in the shape the form sends, to start a correction from.
 
 **Corrections** (ticket #27) use the same endpoint with a `reason`, required once the match has a result. The new row is version n+1, with `supersedes_id` pointing to the previous one, which stays: these tables are append-only.
 
@@ -326,6 +382,23 @@ When a correction changes who plays a later match that already has a result, tha
 A PostgreSQL advisory lock on the tournament serializes these writes: two results entered at the same time for one match give one `201`, and one `400` asking for a reason, since the match then has a result.
 
 Layer 1 runs inside the request for now, because the bracket is small and nothing else depends on it yet. It moves to the recompute job (section 7 of the data model) with the outbox tables. When the final has a result, every match is decided and the tournament status becomes `finished`.
+
+## Games and statistics
+
+Ticket #74, admin only:
+
+| Endpoint | Does |
+| --- | --- |
+| `GET /games` | Every game, by name, with `kind`, `tournaments` (how many) and `stats` (how many). |
+| `POST /games` | `{ "name", "kind", "description"?, "logoUrl"? }`. `kind` is `esport`, `board_game`, `sport` or `other`. The slug comes from the name: a second game with the same name, whatever its case or accents, is refused (400 on `name`). The logo is a link (`https://…`): there is no file upload yet. |
+| `GET /games/:id` | The game with its `stats` in form order, each with `inUse` (results record it). |
+| `PATCH /games/:id` | Any of the fields; `null` or an empty string removes the description or the logo. Renaming moves the slug, so a tournament created with the new name finds the game. |
+| `DELETE /games/:id` | Only a game without tournaments (409 otherwise), with its statistics. |
+| `POST /games/:id/stats` | `{ "name", "type", "scope", "options"? }`: `type` is `number`, `choice` (one of `options`, a list set by the admin: maps, characters) or `player` (MVP); `scope` is `round`, `team` or `player`. Options are trimmed, blank ones dropped, and required for a choice only. Names are unique in a game. |
+| `PATCH /games/:id/stats/:statId` | Name, options, `hidden`, and type or scope while no result uses the statistic (400 otherwise). |
+| `DELETE /games/:id/stats/:statId` | Only a statistic no result uses (409 otherwise): one in use is hidden instead, so past results keep their meaning. |
+
+A tournament still names its game by text (`POST /tournaments` with `game`): an unknown name creates the game, a known one, whatever its case or accents, reuses it. Deleting a player named in a statistic is refused (409).
 
 ## Sign-in sessions
 

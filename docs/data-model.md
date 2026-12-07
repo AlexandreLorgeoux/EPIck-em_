@@ -398,6 +398,9 @@ Conventions:
 | max_team_size | int | Players per team, 1 for solo games. |
 | draw_allowed | bool | Whether a round or a match can end in a draw. |
 | external_ref | text | Identifier of the game at the source, if any. |
+| description | text | What the game is, for admins. Optional. |
+| kind | enum | `esport`, `board_game`, `sport` or `other`. Descriptive only. |
+| logo_url | text | Link to the game's logo. A link until the platform stores uploaded files. |
 
 #### StatDefinition
 
@@ -412,6 +415,8 @@ Conventions:
 | choices | jsonb | For `choice`: the allowed list, set by the administrator. |
 | aggregation | enum | `sum`, `max` or `avg` for numbers, `mode` (most frequent) for choices. |
 | unit | text | Unit shown to users, may be empty. |
+
+> **As built (ticket #74).** The table is `game_stat`: `name` (unique in the game) stands for `code` and `label`; `type` is `number`, `choice` or `player` (a player of the match, for an MVP); `scope` adds `round` (one value for the round, such as the map) to `team` and `player`; `options` holds the choices; `position` orders the result form; `hidden` stops asking a statistic that results already use, since it can no longer be deleted. `aggregation` and `unit` are not stored yet: they come with the statistics questions and totals.
 
 #### Source
 
@@ -788,6 +793,8 @@ Scores are in `RoundScore`, one row per slot, so that a round can have any numbe
 | player_id | uuid | For player-level statistics: the player. Null for team-level. |
 | value | numeric | Value of a number statistic, null for a choice statistic. A statistic that was not recorded has **no row**. It is never stored as 0. |
 | choice_value | text | Value of a choice statistic (character, map). Exactly one of `value` and `choice_value` is set. |
+
+> **As built (ticket #74).** `round_stat` points to `stat_id` and names its subject by `slot_position` (team statistic) or `player_id` (player statistic), both null for a round statistic. The value is in `number_value` (whole numbers), `choice_value` or `player_value_id` (a player statistic such as the MVP); a `CHECK` keeps exactly one. It is append-only like `round`.
 
 #### Prediction
 
