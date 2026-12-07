@@ -442,13 +442,16 @@ enum StandingTiebreak {
   head_to_head
   round_difference
   rounds_won
+  // FFA: the best place in a lobby, then the number of 1st places
+  best_placement
+  wins
   seed
 
   @@map("standing_tiebreak")
 }
 
-// Layer 2 of the cascade (derived): the standings of a round robin or
-// Swiss stage, one row per participant, ranked inside its group
+// Layer 2 of the cascade (derived): the standings of a round robin, Swiss
+// or FFA stage, one row per participant, ranked inside its group
 model StageStanding {
   stageId        String            @map("stage_id") @db.Uuid
   registrationId String            @map("registration_id") @db.Uuid
@@ -464,6 +467,8 @@ model StageStanding {
   points         Int
   // Swiss only: the points of the opponents met
   buchholz       Int?
+  // FFA only: the best place in a lobby, null before the first result
+  bestPlacement  Int?              @map("best_placement")
   // Why this participant is ahead of the next one on the same points;
   // null when the points already separate them, or for the last one
   tiebreak       StandingTiebreak?
