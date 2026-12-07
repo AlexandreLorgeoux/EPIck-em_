@@ -42,6 +42,73 @@ export interface Team {
   members: TeamMember[];
 }
 
+export type GameKind = "esport" | "board_game" | "sport" | "other";
+export type StatType = "number" | "choice" | "player";
+// What a statistic is recorded for, in each round
+export type StatScope = "round" | "team" | "player";
+
+export interface GameStat {
+  id: string;
+  name: string;
+  type: StatType;
+  scope: StatScope;
+  // The values to pick from, for a choice
+  options: string[];
+  position: number;
+  // No longer asked in the result form
+  hidden: boolean;
+  // Results record it: it can be hidden, not deleted
+  inUse: boolean;
+}
+
+// A game in the admin list
+export interface GameSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  kind: GameKind;
+  logoUrl: string | null;
+  tournaments: number;
+  // How many statistics
+  stats: number;
+}
+
+export interface Game extends Omit<GameSummary, "stats"> {
+  stats: GameStat[];
+}
+
+// One statistic value of a round, as sent with a result
+export interface RoundStatValue {
+  statId: string;
+  // The team, for a team statistic
+  slot?: 1 | 2;
+  // The player, for a player statistic
+  playerId?: string;
+  // A number, an option, or a player id (MVP)
+  value: number | string;
+}
+
+// What the result form of a match asks (GET /matches/:id/result)
+export interface ResultSheet {
+  matchId: string;
+  label: string;
+  bestOf: number;
+  game: { id: string; name: string };
+  stats: Omit<GameStat, "position" | "inUse">[];
+  teams: {
+    slot: 1 | 2;
+    name: string | null;
+    players: { id: string; handle: string }[];
+  }[];
+  // The current result, round by round; null before the first one
+  result: {
+    version: number;
+    winnerSlot: number | null;
+    rounds: { scores: [number, number]; stats: RoundStatValue[] }[];
+  } | null;
+}
+
 export type TournamentStatus = "draft" | "running" | "finished";
 
 export interface Tournament {

@@ -28,6 +28,9 @@ export const routes = {
   // Admin area (tickets #25 to #27)
   admin: {
     home: "/admin",
+    games: "/admin/games",
+    newGame: "/admin/games/new",
+    game: (id: string) => `/admin/games/${id}`,
     teams: "/admin/teams",
     newTeam: "/admin/teams/new",
     team: (id: string) => `/admin/teams/${id}`,

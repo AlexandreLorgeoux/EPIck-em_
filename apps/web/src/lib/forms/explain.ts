@@ -131,6 +131,104 @@ const fieldRules: {
     explain: () =>
       "Ce match a déjà un résultat : explique en quelques mots pourquoi il change.",
   },
+  // Games and their statistics (#74)
+  {
+    pattern: /^\w+ must be (\d+) characters or fewer$/,
+    explain: ([, max], label, value) =>
+      `«${label}» doit faire au plus ${max} caractères.` +
+      lengthAdvice(value?.trim().length, 0, Number(max)),
+  },
+  {
+    pattern: /^logoUrl must be a web address/,
+    explain: (_, label) =>
+      `«${label}» doit être une adresse web complète, par exemple https://exemple.fr/logo.png.`,
+  },
+  {
+    pattern: /^(kind|type|scope) must be one of/,
+    explain: (_, label) => `«${label}» : choisis une option de la liste.`,
+  },
+  {
+    pattern: /^name is already used by another game/,
+    explain: () => "Un jeu porte déjà ce nom : choisis-en un autre.",
+  },
+  {
+    pattern: /^name is already used by another statistic/,
+    explain: () =>
+      "Ce jeu a déjà une statistique de ce nom : choisis-en un autre.",
+  },
+  {
+    pattern: /^options must list at least one value/,
+    explain: () =>
+      "Une liste de choix a besoin d'au moins une valeur : saisis-en une par ligne.",
+  },
+  {
+    pattern: /^each option must be between (\d+) and (\d+) characters/,
+    explain: ([, min, max]) =>
+      `Chaque valeur de la liste doit faire entre ${min} et ${max} caractères : raccourcis les plus longues.`,
+  },
+  {
+    pattern: /^options must have (\d+) values or fewer/,
+    explain: ([, max]) =>
+      `La liste a au plus ${max} valeurs : retire celles qui ne servent pas.`,
+  },
+  {
+    pattern: /^(type|scope) cannot change: results already use/,
+    explain: (_, label) =>
+      `«${label}» ne peut plus changer : des résultats utilisent déjà cette statistique. Crée-en une nouvelle si besoin.`,
+  },
+  // Rounds and statistics of a result
+  {
+    pattern: /^scores must match the rounds: (\d+)-(\d+)/,
+    explain: ([, first, second]) =>
+      `Le score doit correspondre au détail des manches : ${first} – ${second}. Corrige le score ou les manches.`,
+  },
+  {
+    pattern: /^round (\d+) cannot end in a tie/,
+    explain: ([, round]) =>
+      `La manche ${round} ne peut pas finir à égalité : saisis le score qui l'a décidée.`,
+  },
+  {
+    pattern:
+      /^round (\d+) was not played: the match was over after round (\d+)/,
+    explain: ([, round, over]) =>
+      `Le match était fini après la manche ${over} : vide la manche ${round}.`,
+  },
+  {
+    pattern: /^(.+) is a best of 1: enter one round/,
+    explain: ([, match]) => `${match} se joue en une seule manche.`,
+  },
+  {
+    pattern: /^(.+) is a best of (\d+): enter \d+ rounds or fewer/,
+    explain: ([, match, bestOf]) =>
+      `${match} se joue en BO${bestOf} : au plus ${bestOf} manches.`,
+  },
+  {
+    pattern: /^each round score must be/,
+    explain: () =>
+      "Chaque manche jouée a deux scores, des nombres entiers de 0 ou plus : remplis les deux, ou laisse la manche vide.",
+  },
+  {
+    pattern: /^.+ must be a whole number$/,
+    explain: (_, label) =>
+      `«${label}» doit être un nombre entier, par exemple 12.`,
+  },
+  {
+    pattern: /^.+ must be one of its listed values/,
+    explain: (_, label) => `«${label}» : choisis une valeur de la liste.`,
+  },
+  {
+    pattern: /^(.+ must be a player|playerId is not a player) of this match/,
+    explain: (_, label) => `«${label}» : choisis un joueur du match.`,
+  },
+  {
+    pattern: /^.+ is hidden: it is no longer recorded/,
+    explain: (_, label) =>
+      `«${label}» est masquée : elle n'est plus saisie. Vide ce champ.`,
+  },
+  {
+    pattern: /^.+ is entered twice/,
+    explain: (_, label) => `«${label}» est saisie deux fois.`,
+  },
   {
     pattern: /^\w+ must be a valid UUID/,
     explain: (_, label) =>
@@ -244,6 +342,21 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^Round (\d+) cannot be paired/,
     ([, round]) =>
       `Impossible d'apparier la ronde ${round} : toutes les combinaisons restantes font se rencontrer deux équipes une deuxième fois.`,
+  ],
+  [
+    /^This game has (\d+) tournament\(s\)/,
+    ([, count]) =>
+      `Ce jeu a ${plural(Number(count), "tournoi")} : un jeu utilisé par un tournoi ne peut pas être supprimé.`,
+  ],
+  [
+    /^(.+) is used by match results: hide it instead of deleting it$/,
+    ([, stat]) =>
+      `${stat} est utilisée dans des résultats : masque-la plutôt que de la supprimer, les résultats passés la gardent.`,
+  ],
+  [
+    /^This player appears in match statistics/,
+    () =>
+      "Ce joueur apparaît dans les statistiques de matchs joués : il ne peut pas être supprimé.",
   ],
   [
     /^Cannot reach the server/,

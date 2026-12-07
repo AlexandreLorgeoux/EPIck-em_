@@ -199,18 +199,75 @@ enum ScoreAuditAction {
 // Setup: configuration chosen by an organizer
 // ---------------------------------------------------------------------------
 
+// What kind of game it is: it describes the game, it decides nothing
+enum GameKind {
+  esport
+  board_game
+  sport
+  other
+
+  @@map("game_kind")
+}
+
+// What a statistic records: a number (kills), one value of a list (map,
+// character) or a player (MVP)
+enum StatType {
+  number
+  choice
+  player
+
+  @@map("stat_type")
+}
+
+// Who a statistic is recorded for, in each round: the round itself (the
+// map played), each team (rounds won on the map) or each player (kills)
+enum StatScope {
+  round
+  team
+  player
+
+  @@map("stat_scope")
+}
+
 model Game {
   id              String          @id @default(uuid(7)) @db.Uuid
   slug            String          @unique
   name            String
+  description     String?
+  kind            GameKind        @default(esport)
+  // Link to an image: the platform stores no uploaded file yet
+  logoUrl         String?         @map("logo_url")
   participantKind ParticipantKind @map("participant_kind")
   maxTeamSize     Int             @map("max_team_size")
   drawAllowed     Boolean         @default(false) @map("draw_allowed")
   externalRef     String?         @map("external_ref")
 
   tournaments Tournament[]
+  stats       GameStat[]
 
   @@map("game")
+}
+
+// A statistic admins record in each round of the game's matches. One in
+// use is hidden rather than deleted, so past results keep their meaning.
+model GameStat {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  gameId    String    @map("game_id") @db.Uuid
+  name      String
+  type      StatType
+  scope     StatScope
+  // The values to choose from, for a choice
+  options   String[]  @default([])
+  // Order in the result form
+  position  Int
+  hidden    Boolean   @default(false)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  game   Game        @relation(fields: [gameId], references: [id])
+  values RoundStat[]
+
+  @@unique([gameId, name])
+  @@map("game_stat")
 }
 
 model Source {
@@ -446,6 +503,9 @@ model Player {
   captainOf     Team[]         @relation("TeamCaptain")
   memberships   TeamMember[]
   registrations Registration[]
+  // Round statistics recorded for this player, and those naming them (MVP)
+  roundStats    RoundStat[]    @relation("RoundStatSubject")
+  pickedInStats RoundStat[]    @relation("RoundStatValue")
 
   @@index([userId])
   @@map("player")
@@ -620,6 +680,7 @@ model Round {
 
   matchResult MatchResult  @relation(fields: [matchResultId], references: [id])
   scores      RoundScore[]
+  stats       RoundStat[]
 
   @@unique([matchResultId, number])
   @@map("round")
@@ -636,6 +697,30 @@ model RoundScore {
 
   @@id([roundId, slotPosition])
   @@map("round_score")
+}
+
+// A value of a game statistic in a round, raw like the round itself
+// (append-only). A team statistic names its slot, a player statistic its
+// player; the value sits in the column of the statistic's type (CHECKs in
+// the migration).
+model RoundStat {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  roundId       String  @map("round_id") @db.Uuid
+  statId        String  @map("stat_id") @db.Uuid
+  slotPosition  Int?    @map("slot_position")
+  playerId      String? @map("player_id") @db.Uuid
+  numberValue   Int?    @map("number_value")
+  choiceValue   String? @map("choice_value")
+  playerValueId String? @map("player_value_id") @db.Uuid
+
+  round       Round    @relation(fields: [roundId], references: [id])
+  stat        GameStat @relation(fields: [statId], references: [id])
+  player      Player?  @relation("RoundStatSubject", fields: [playerId], references: [id], onDelete: Restrict)
+  playerValue Player?  @relation("RoundStatValue", fields: [playerValueId], references: [id], onDelete: Restrict)
+
+  @@index([roundId])
+  @@index([statId])
+  @@map("round_stat")
 }
 
 // A user's prediction on a match: one per user and match, edited until the

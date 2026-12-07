@@ -90,6 +90,15 @@ export class PlayersService {
         `This player is registered in ${registrations} tournament(s): withdraw the registrations before deleting the player`,
       );
     }
+    // Results are kept forever: a player named in one stays
+    const stats = await this.prisma.roundStat.count({
+      where: { OR: [{ playerId: id }, { playerValueId: id }] },
+    });
+    if (stats > 0) {
+      throw new ConflictException(
+        'This player appears in match statistics: a player with results cannot be deleted',
+      );
+    }
     await this.prisma.$transaction([
       this.prisma.team.updateMany({
         where: { captainPlayerId: id },
