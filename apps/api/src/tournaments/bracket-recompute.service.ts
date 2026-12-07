@@ -32,18 +32,24 @@ import {
   plannedMatches,
   stageComplete,
 } from '../engine/stages.js';
+import {
+  computeFfaStandings,
+  computeLobby,
+  type LobbyFacts,
+} from '../engine/ffa.js';
 import { SWISS_POINTS } from '../engine/swiss.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ACTIVE_REGISTRATION } from './tournament-teams.service.js';
 
 type Tx = Prisma.TransactionClient;
 
-// The formats the engine plays; an FFA stage is not one yet
+// The formats the engine plays: all of them
 const ENGINE_FORMATS = [
   'single_elim',
   'double_elim',
   'round_robin',
   'swiss',
+  'ffa',
 ] as const;
 
 // The cascade (docs/data-model.md, section 6), run in the caller's
@@ -133,7 +139,13 @@ export class BracketRecomputeService {
                 rounds: {
                   orderBy: { number: 'asc' },
                   select: {
-                    scores: { select: { slotPosition: true, score: true } },
+                    scores: {
+                      select: {
+                        slotPosition: true,
+                        score: true,
+                        placement: true,
+                      },
+                    },
                   },
                 },
               },
@@ -167,6 +179,19 @@ export class BracketRecomputeService {
     let qualified = new Map<string, string>();
 
     for (const stage of stages) {
+      // An FFA stage has lobbies, not duels; nothing follows it
+      if (stage.format === 'ffa') {
+        standings.push(
+          ...this.ffaStage(stage, seeds, {
+            outcomes,
+            slots,
+            resultId,
+            scoringRounds,
+          }),
+        );
+        qualified = new Map();
+        continue;
+      }
       const keyOf = new Map(
         stage.matches.map((m) => [
           m.id,
@@ -312,12 +337,11 @@ export class BracketRecomputeService {
     const facts = new Map(
       matches.map((m) => {
         const outcome = outcomes.get(m.id)!;
-        const [first, second] = slots.get(m.id)!;
         return [
           m.id,
           {
             round: scoringRounds.get(m.id)!,
-            participants: [first.participant, second.participant] as const,
+            participants: slots.get(m.id)!.map((s) => s.participant),
             state: outcome.state,
             winner: outcome.winner,
             score: resultScore.get(m.id) ?? null,
@@ -326,6 +350,95 @@ export class BracketRecomputeService {
       }),
     );
     await this.scorePredictions(tx, ids, facts, rule);
+  }
+
+  // An FFA stage: each lobby from its seeds and its placements, then the
+  // standings summed over the rounds. Every lobby is worth round 1 for
+  // predictions, like a group match.
+  private ffaStage(
+    stage: {
+      id: string;
+      params: Prisma.JsonValue;
+      pools: { id: string; members: { registrationId: string }[] }[];
+      matches: {
+        id: string;
+        bracketRound: number;
+        slots: { seedNumber: number | null }[];
+        results: {
+          id: bigint;
+          outcomeKind: string;
+          entrants: { slotPosition: number; registrationId: string }[];
+          rounds: {
+            scores: { slotPosition: number; placement: number | null }[];
+          }[];
+        }[];
+      }[];
+    },
+    seeds: Map<number, string>,
+    out: {
+      outcomes: Map<string, OutcomeView>;
+      slots: Map<string, SlotView[]>;
+      resultId: Map<string, bigint>;
+      scoringRounds: Map<string, number>;
+    },
+  ): Prisma.StageStandingCreateManyInput[] {
+    const lobbies: LobbyFacts[] = stage.matches.map((m) => {
+      const current = m.results[0];
+      const result =
+        current && current.outcomeKind !== 'void' ? current : undefined;
+      const placements = result
+        ? m.slots.map(
+            (_, i) =>
+              result.rounds[0]?.scores.find((s) => s.slotPosition === i + 1)
+                ?.placement ?? 0,
+          )
+        : null;
+      const state = computeLobby(
+        m.slots.map((slot) => slot.seedNumber!),
+        seeds,
+        result && placements
+          ? {
+              placements,
+              entrants: m.slots.map(
+                (_, i) =>
+                  result.entrants.find((e) => e.slotPosition === i + 1)
+                    ?.registrationId ?? null,
+              ),
+            }
+          : undefined,
+      );
+      out.outcomes.set(m.id, state.outcome);
+      out.slots.set(m.id, state.slots);
+      out.scoringRounds.set(m.id, 1);
+      if (result) out.resultId.set(m.id, result.id);
+      return {
+        round: m.bracketRound,
+        participants: state.slots.map((s) => s.participant),
+        placements: state.outcome.state === 'decided' ? placements : null,
+      };
+    });
+    const [pool] = stage.pools;
+    const rows = computeFfaStandings(
+      pool.members.map((m) => m.registrationId),
+      lobbies,
+      (stage.params as { points: number[] }).points,
+    );
+    return rows.map((row) => ({
+      stageId: stage.id,
+      poolId: pool.id,
+      registrationId: row.participant,
+      rank: row.rank,
+      played: row.played,
+      wins: row.wins,
+      draws: 0,
+      losses: row.played - row.wins,
+      roundsWon: 0,
+      roundsLost: 0,
+      points: row.points,
+      buchholz: null,
+      bestPlacement: row.bestPlacement,
+      tiebreak: row.tiebreak,
+    }));
   }
 
   // The standings of every group of a round robin or Swiss stage; none

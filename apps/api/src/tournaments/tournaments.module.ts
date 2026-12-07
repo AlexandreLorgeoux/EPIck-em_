@@ -7,7 +7,12 @@ import { SwissRoundsService } from './swiss-rounds.service.js';
 import { LeaderboardController } from './leaderboard.controller.js';
 import { OverallLeaderboardController } from './overall-leaderboard.controller.js';
 import { LeaderboardService } from './leaderboard.service.js';
-import { MatchResultsController } from './match-results.controller.js';
+import {
+  MatchPlacementsController,
+  MatchResultsController,
+} from './match-results.controller.js';
+import { MatchPlacementsService } from './match-placements.service.js';
+import { FfaRoundsService } from './ffa-rounds.service.js';
 import { MatchResultsService } from './match-results.service.js';
 import { MatchScheduleController } from './match-schedule.controller.js';
 import { MatchScheduleService } from './match-schedule.service.js';
@@ -25,6 +30,7 @@ import { TournamentsService } from './tournaments.service.js';
     TournamentTeamsController,
     BracketController,
     MatchResultsController,
+    MatchPlacementsController,
     MatchScheduleController,
     ScoringController,
     LeaderboardController,
@@ -36,9 +42,11 @@ import { TournamentsService } from './tournaments.service.js';
     BracketService,
     BracketRecomputeService,
     MatchResultsService,
+    MatchPlacementsService,
     MatchScheduleService,
     RoundBestOfService,
     SwissRoundsService,
+    FfaRoundsService,
     ScoringService,
     LeaderboardService,
     TournamentEventsService,

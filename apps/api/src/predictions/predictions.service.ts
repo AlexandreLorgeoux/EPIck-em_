@@ -25,6 +25,7 @@ const matchSelect = {
   _count: { select: { results: true } },
   stage: {
     select: {
+      format: true,
       tournament: {
         select: { id: true, slug: true, name: true, lifecycle: true },
       },
@@ -236,9 +237,12 @@ export class PredictionsService {
       const names = match.slots
         .map((s) => s.assignment?.registration?.team?.name)
         .join(' or ');
+      // An FFA lobby can have more than two
+      const which =
+        match.stage.format === 'ffa' ? 'the teams' : 'the two teams';
       throw fieldException(
         'teamId',
-        `teamId must be one of the two teams of ${match.label}: ${names}`,
+        `teamId must be one of ${which} of ${match.label}: ${names}`,
       );
     }
     return slot.assignment!.registrationId!;
@@ -252,6 +256,13 @@ export class PredictionsService {
     field = 'score',
   ) {
     if (!score) return null;
+    // An FFA lobby is ranked by placement: there is no score to predict
+    if (match.stage.format === 'ffa') {
+      throw fieldException(
+        field,
+        `${match.label} is ranked by placement: predict its winner only, without a score`,
+      );
+    }
     const [first, second] = score;
     if (first === second) {
       throw fieldException(

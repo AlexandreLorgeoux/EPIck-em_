@@ -1,5 +1,7 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -17,6 +19,7 @@ export const BRACKET_FORMATS = [
   'double_elim',
   'round_robin',
   'swiss',
+  'ffa',
 ] as const;
 export const BEST_OF = [1, 3, 5] as const;
 export const GROUP_DRAWS = ['snake', 'manual'] as const;
@@ -45,6 +48,17 @@ export class PointsScaleDto {
   @Min(0, POINTS('loss').min)
   @Max(100, POINTS('loss').max)
   loss: number;
+}
+
+// FFA: after round afterRound, only the keep best play on
+export class CutDto {
+  @IsInt({ message: 'afterRound must be a whole number' })
+  @Min(1, { message: 'afterRound must be 1 or more' })
+  afterRound: number;
+
+  @IsInt({ message: 'keep must be a whole number' })
+  @Min(2, { message: 'keep must be 2 or more' })
+  keep: number;
 }
 
 // A rank in a group of the first stage: "2nd of group B"
@@ -102,7 +116,8 @@ export class GenerateBracketDto {
   // Single elimination when left out
   @IsOptional()
   @IsIn(BRACKET_FORMATS, {
-    message: 'format must be single_elim, double_elim, round_robin or swiss',
+    message:
+      'format must be single_elim, double_elim, round_robin, swiss or ffa',
   })
   format?: (typeof BRACKET_FORMATS)[number];
 
@@ -137,12 +152,38 @@ export class GenerateBracketDto {
   @IsArray({ message: 'groupTeams must be a list of groups of team ids' })
   groupTeams?: string[][];
 
-  // Swiss only: number of rounds, ⌈log2(teams)⌉ when left out. Checked
-  // by the service: teams - 1 at most, so nobody meets twice.
+  // Swiss: number of rounds, ⌈log2(teams)⌉ when left out. Checked by the
+  // service: teams - 1 at most, so nobody meets twice. FFA: 3 when left
+  // out, 20 at most.
   @IsOptional()
   @IsInt({ message: 'rounds must be a whole number' })
   @Min(1, { message: 'rounds must be 1 or more' })
   rounds?: number;
+
+  // FFA only: most teams in a lobby, 16 when left out
+  @IsOptional()
+  @IsInt({ message: 'lobbySize must be a whole number' })
+  @Min(2, { message: 'lobbySize must be 2 or more' })
+  @Max(16, { message: 'lobbySize must be 16 or less' })
+  lobbySize?: number;
+
+  // FFA only: points of the 1st, 2nd... place; a place past the list is
+  // worth 0. 10, 7, 5, 4, 3, 2, 1 when left out
+  @IsOptional()
+  @IsArray({ message: 'placementPoints must be a list of points' })
+  @ArrayMinSize(1, { message: 'placementPoints must give at least 1 place' })
+  @ArrayMaxSize(16, { message: 'placementPoints must give 16 places at most' })
+  @IsInt({ each: true, message: 'each placement is worth a whole number' })
+  @Min(0, { each: true, message: 'each placement is worth 0 or more' })
+  @Max(100, { each: true, message: 'each placement is worth 100 or less' })
+  placementPoints?: number[];
+
+  // FFA only: rounds after which only the best play on
+  @IsOptional()
+  @IsArray({ message: 'cuts must be a list of afterRound and keep' })
+  @ValidateNested({ each: true })
+  @Type(() => CutDto)
+  cuts?: CutDto[];
 
   // Round robin only: 3, 1 and 0 when left out
   @IsOptional()

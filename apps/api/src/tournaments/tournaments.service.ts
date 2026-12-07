@@ -200,7 +200,7 @@ export class TournamentsService {
   // Matches played and in total per tournament, from the derived bracket.
   // A grand final reset that is not needed counts as done. A Swiss stage
   // counts the matches of the rounds not paired yet: half the teams play
-  // in each round.
+  // in each round. An FFA stage counts its lobbies, planned when it starts.
   private async matchProgress(ids: string[]) {
     const progress = new Map<string, MatchProgress>();
     if (!ids.length) return progress;
@@ -216,6 +216,7 @@ export class TournamentsService {
                    SELECT count(*) / 2 FROM pool_member pm
                    JOIN pool p ON p.id = pm.pool_id
                    WHERE p.stage_id = s.id)
+                 WHEN s.format = 'ffa' THEN (s.params->>'lobbies')::int
                  ELSE count(m.id)
                END AS total,
                count(o.match_id) FILTER (WHERE o.state IN ('decided', 'skipped')) AS decided
