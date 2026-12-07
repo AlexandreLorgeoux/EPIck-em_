@@ -6,6 +6,7 @@ import type {
   BracketSlot,
 } from "@/lib/api/models";
 import {
+  ffa,
   groupsThenFinal,
   onlyStage,
   roundRobin,
@@ -17,8 +18,9 @@ import {
   announceResult,
   championOf,
   matchStatus,
-  nextSwissRound,
+  nextRound,
   nextText,
+  placementPointsText,
   qualifyingText,
   roundName,
   pointsText,
@@ -235,6 +237,7 @@ describe("double elimination", () => {
         seeding: "auto",
         points: null,
         swissRounds: null,
+        ffa: null,
       },
       groups: [],
       stages: onlyStage({ name: "Bracket", format: "double_elim" }),
@@ -489,12 +492,12 @@ describe("Swiss", () => {
   });
 
   it("knows the next round, and when it can be paired", () => {
-    expect(nextSwissRound(swiss())).toEqual({ round: 2, left: 1 });
-    expect(nextSwissRound(played())).toEqual({ round: 2, left: 0 });
+    expect(nextRound(swiss())).toEqual({ round: 2, left: 1 });
+    expect(nextRound(played())).toEqual({ round: 2, left: 0 });
     const last = played();
     last.stage.swissRounds = 1;
-    expect(nextSwissRound(last)).toBeNull();
-    expect(nextSwissRound(roundRobin())).toBeNull();
+    expect(nextRound(last)).toBeNull();
+    expect(nextRound(roundRobin())).toBeNull();
   });
 
   it("crowns the leader only once every round is played", () => {
@@ -560,5 +563,35 @@ describe("stage chaining", () => {
       hasResult: true,
     };
     expect(championOf(groups)).toBeNull();
+  });
+});
+
+describe("FFA", () => {
+  it("names each round, and tells the winner of a lobby", () => {
+    const b = ffa();
+    expect(roundTitle(b, b.rounds[0])).toBe("Manche 1");
+    expect(announceResult(b, "m1")).toBe("Charlie gagne Lobby 1.");
+  });
+
+  it("knows the next round, and crowns the leader after the last", () => {
+    const b = ffa();
+    expect(nextRound(b)).toEqual({ round: 2, left: 0 });
+    // Round 2 is to come
+    expect(championOf(b)).toBeNull();
+    b.stage.ffa!.rounds = 1;
+    expect(nextRound(b)).toBeNull();
+    expect(championOf(b)).toBe("Charlie");
+  });
+
+  it("explains the points of each place and the FFA tiebreaks", () => {
+    expect(placementPointsText([10, 7, 1])).toBe(
+      "1re place 10 points, 2e 7, 3e 1, les suivantes 0 point",
+    );
+    expect(tiebreakText("best_placement", "Bravo")).toBe(
+      "Devant Bravo grâce à sa meilleure place dans un lobby",
+    );
+    expect(tiebreakText("wins", "Bravo")).toBe(
+      "Devant Bravo grâce à plus de victoires",
+    );
   });
 });

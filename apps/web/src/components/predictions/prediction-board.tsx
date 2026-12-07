@@ -223,6 +223,7 @@ export function PredictionBoard({
                 <MatchPrediction
                   match={match}
                   timeZone={tournament.timezone}
+                  byPlacement={bracket.stage.format === "ffa"}
                   prediction={current.predictions.get(match.id)}
                   onSaved={(saved) => {
                     setMine(

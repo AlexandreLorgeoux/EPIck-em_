@@ -23,7 +23,7 @@ import userEvent from "@testing-library/user-event";
 import type { Bracket, BracketMatch, Prediction } from "@/lib/api/models";
 import { AuthProvider } from "@/lib/auth/auth-provider";
 import { expectNoAxeViolations } from "@/test/axe";
-import { onlyStage } from "@/test/bracket";
+import { ffa, onlyStage } from "@/test/bracket";
 import { FakeEventSource } from "@/test/fake-event-source";
 import { fakeApi, signedOut, user } from "@/test/fake-api";
 import { toastMessages, withToasts } from "@/test/toasts";
@@ -67,6 +67,7 @@ const bracketOf = (...matches: BracketMatch[]): Bracket => ({
     seeding: "auto",
     points: null,
     swissRounds: null,
+    ffa: null,
   },
   groups: [],
   stages: onlyStage({ name: "Bracket", format: "single_elim" }),
@@ -233,6 +234,53 @@ describe("PredictionBoard", () => {
       route: "PATCH /predictions/p1",
       body: { teamId: "b", score: null },
     });
+  });
+
+  it("predicts the winner of an FFA lobby, without a score", async () => {
+    const lobbies = ffa();
+    const [lobby] = lobbies.rounds[0].matches;
+    lobbies.rounds[0].matches[0] = {
+      ...lobby,
+      state: "pending",
+      hasResult: false,
+      predictionLock: null,
+      slots: lobby.slots.map((slot) => ({
+        ...slot,
+        placement: null,
+        points: null,
+        winner: false,
+      })),
+    };
+    const fake = signedIn([], {
+      "GET /tournaments/t1/bracket": [200, lobbies],
+      "POST /predictions": [201, prediction(1)],
+    });
+    const { container } = render(
+      withToasts(
+        <AuthProvider>
+          <PredictionBoard
+            tournament={{ id: "t1", slug: "coupe", timezone: "Europe/Paris" }}
+            bracket={lobbies}
+          />
+        </AuthProvider>,
+      ),
+    );
+    const ui = userEvent.setup();
+    await ui.click(
+      await screen.findByRole("button", { name: "Pronostiquer, Lobby 1" }),
+    );
+    // Any of the four teams, and no exact score to give
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.queryByRole("group", { name: /Score exact/ })).toBeNull();
+    await expectNoAxeViolations(container);
+    await ui.click(screen.getByRole("radio", { name: "Charlie" }));
+    await ui.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() =>
+      expect(fake.calls.at(-1)).toEqual({
+        route: "POST /predictions",
+        body: { matchId: "m1", teamId: "id-Charlie" },
+      }),
+    );
   });
 
   it("predicts and edits from the table", async () => {

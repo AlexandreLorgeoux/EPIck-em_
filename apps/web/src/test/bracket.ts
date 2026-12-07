@@ -33,7 +33,10 @@ type LooseRound = Omit<BracketRound, "bracket" | "matches"> &
  */
 export function singleElimination(
   fixture: Omit<Bracket, "stage" | "rounds" | "groups" | "stages"> & {
-    stage: Omit<Bracket["stage"], "points" | "swissRounds" | "position"> &
+    stage: Omit<
+      Bracket["stage"],
+      "points" | "swissRounds" | "ffa" | "position"
+    > &
       Partial<Pick<Bracket["stage"], "position">>;
     rounds: LooseRound[];
     // One stage, being played, when left out
@@ -53,6 +56,7 @@ export function singleElimination(
       position: fixture.stage.position ?? 1,
       points: null,
       swissRounds: null,
+      ffa: null,
     },
     stages: fixture.stages ?? onlyStage(fixture.stage),
     groups: [],
@@ -143,6 +147,7 @@ export function roundRobin(): Bracket {
       roundsLost,
       points,
       buchholz: null,
+      bestPlacement: null,
       tiebreak: null,
     };
   };
@@ -155,6 +160,7 @@ export function roundRobin(): Bracket {
       seeding: "auto",
       points: { win: 3, draw: 1, loss: 0 },
       swissRounds: null,
+      ffa: null,
     },
     rounds: [
       {
@@ -263,6 +269,7 @@ export function swiss(): Bracket {
     roundsLost,
     points: wins,
     buchholz: 0,
+    bestPlacement: null,
     tiebreak,
   });
   return {
@@ -274,6 +281,7 @@ export function swiss(): Bracket {
       seeding: "manual",
       points: null,
       swissRounds: 3,
+      ffa: null,
     },
     rounds: [
       {
@@ -373,4 +381,106 @@ export function groupsThenFinal(): { groups: Bracket; final: Bracket } {
     ],
   });
   return { groups, final };
+}
+
+/**
+ * An FFA stage of four teams in one lobby, over 2 rounds with a cut that
+ * keeps 2: round 1 (Lobby 1) is played, Charlie 1st, Alpha 2nd, Delta
+ * 3rd, Bravo 4th; round 2 is not made yet.
+ */
+export function ffa(): Bracket {
+  const placed = (
+    position: number,
+    name: string,
+    placement: number,
+    points: number,
+  ): BracketSlot => ({
+    position,
+    state: "assigned",
+    seed: position,
+    team: team(name),
+    score: null,
+    placement,
+    points,
+    winner: placement === 1,
+    from: null,
+  });
+  const row = (
+    rank: number,
+    name: string,
+    points: number,
+    bestPlacement: number,
+  ): Standing => ({
+    rank,
+    team: team(name),
+    played: 1,
+    wins: bestPlacement === 1 ? 1 : 0,
+    draws: 0,
+    losses: bestPlacement === 1 ? 0 : 1,
+    roundsWon: 0,
+    roundsLost: 0,
+    points,
+    buchholz: null,
+    bestPlacement,
+    tiebreak: null,
+  });
+  return {
+    stage: {
+      id: "s1",
+      position: 1,
+      name: "FFA",
+      format: "ffa",
+      seeding: "manual",
+      points: null,
+      swissRounds: null,
+      ffa: {
+        rounds: 2,
+        lobbySize: 16,
+        points: [10, 7, 5],
+        cuts: [{ afterRound: 1, keep: 2 }],
+      },
+    },
+    stages: onlyStage({ name: "FFA", format: "ffa" }),
+    rounds: [
+      {
+        bracket: "winners",
+        round: 1,
+        matches: [
+          {
+            id: "m1",
+            label: "Lobby 1",
+            position: 1,
+            bestOf: 1,
+            group: null,
+            state: "decided",
+            hasResult: true,
+            scheduledAt: null,
+            predictionLock: "played",
+            winnerTo: null,
+            loserTo: null,
+            slots: [
+              placed(1, "Alpha", 2, 7),
+              placed(2, "Bravo", 4, 0),
+              placed(3, "Charlie", 1, 10),
+              placed(4, "Delta", 3, 5),
+            ],
+          },
+        ],
+      },
+    ],
+    groups: [
+      {
+        id: "g1",
+        name: "A",
+        qualifying: [],
+        standings: [
+          row(1, "Charlie", 10, 1),
+          row(2, "Alpha", 7, 2),
+          row(3, "Delta", 5, 3),
+          row(4, "Bravo", 0, 4),
+        ],
+        rests: [],
+      },
+    ],
+  };
 }

@@ -12,6 +12,7 @@ import type {
 } from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
 import {
+  ffa,
   groupsThenFinal,
   roundRobin,
   singleElimination,
@@ -557,5 +558,125 @@ describe("ResultsBoard, Swiss", () => {
         .getByRole("button", { name: "Phase finale · en attente" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+});
+
+describe("ResultsBoard, FFA", () => {
+  // Round 1 is made but not played yet
+  const unplayed = () => {
+    const b = ffa();
+    const [lobby] = b.rounds[0].matches;
+    b.rounds[0].matches[0] = {
+      ...lobby,
+      state: "pending",
+      hasResult: false,
+      predictionLock: null,
+      slots: lobby.slots.map((slot) => ({
+        ...slot,
+        placement: null,
+        points: null,
+        winner: false,
+      })),
+    };
+    return b;
+  };
+
+  it("enters the place of each team and announces the winner", async () => {
+    const { fake, ui } = setup(unplayed());
+    fake.set("POST /matches/m1/placements", [201, ffa()]);
+    fake.set("GET /tournaments/t1", [200, tournament]);
+    await ui.click(
+      await screen.findByRole("button", {
+        name: "Saisir le résultat de Lobby 1",
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Résultat de Lobby 1" }),
+    ).toBeTruthy();
+    for (const [team, place] of [
+      ["Place d'Alpha", "2e"],
+      ["Place de Bravo", "4e"],
+      ["Place de Charlie", "1re"],
+      ["Place de Delta", "3e"],
+    ]) {
+      await ui.selectOptions(screen.getByLabelText(team), place);
+    }
+    await ui.click(
+      screen.getByRole("button", { name: "Enregistrer le classement" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toEqual(["Charlie gagne Lobby 1."]),
+    );
+    expect(
+      fake.calls.find((c) => c.route === "POST /matches/m1/placements")?.body,
+    ).toEqual({ placements: [2, 4, 1, 3] });
+  });
+
+  it("says next to the team which place is wrong", async () => {
+    const { fake, ui } = setup(unplayed());
+    const message =
+      "placement 1 is already given to slot 1: each place goes to one team";
+    fake.set("POST /matches/m1/placements", [
+      400,
+      { message: [message], errors: { "placements.1": [message] } },
+    ]);
+    await ui.click(
+      await screen.findByRole("button", {
+        name: "Saisir le résultat de Lobby 1",
+      }),
+    );
+    await ui.selectOptions(screen.getByLabelText("Place d'Alpha"), "1re");
+    await ui.selectOptions(screen.getByLabelText("Place de Bravo"), "1re");
+    await ui.click(
+      screen.getByRole("button", { name: "Enregistrer le classement" }),
+    );
+    const bravo = screen.getByLabelText("Place de Bravo");
+    await waitFor(() => expect(document.activeElement).toBe(bravo));
+    expect(bravo.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      document.getElementById(bravo.getAttribute("aria-describedby")!)
+        ?.textContent,
+    ).toBe(
+      "«Place de Bravo» : la place 1 est déjà donnée à une autre équipe. Chaque place ne va qu'à une équipe.",
+    );
+  });
+
+  it("makes the next round and says who the cut left out", async () => {
+    const { fake, ui, container } = setup(ffa());
+    const next = ffa();
+    next.rounds.push({
+      bracket: "winners",
+      round: 2,
+      matches: [
+        {
+          ...next.rounds[0].matches[0],
+          id: "m2",
+          label: "Lobby 2",
+          state: "pending",
+          hasResult: false,
+          slots: next.rounds[0].matches[0].slots.slice(0, 2),
+        },
+      ],
+    });
+    next.groups[0].rests = [
+      { round: 2, team: { id: "id-Delta", name: "Delta", tag: null } },
+      { round: 2, team: { id: "id-Bravo", name: "Bravo", tag: null } },
+    ];
+    fake.set("POST /tournaments/t1/bracket/rounds", [201, next]);
+    expect(
+      await screen.findByRole("heading", { name: "Manche 2 sur 2" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "La manche 1 est terminée. Les lobbies seront composés selon le classement, avec les 2 premières équipes seulement.",
+      ),
+    ).toBeTruthy();
+    await expectNoAxeViolations(container);
+    await ui.click(screen.getByRole("button", { name: "Générer la manche 2" }));
+    await waitFor(() =>
+      expect(toastMessages("polite")).toEqual([
+        "Manche 2 générée : 1 lobby. Éliminées : Delta, Bravo.",
+      ]),
+    );
   });
 });

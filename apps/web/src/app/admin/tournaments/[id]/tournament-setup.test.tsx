@@ -349,6 +349,56 @@ describe("TournamentSetup", () => {
     });
   });
 
+  it("generates an FFA stage with its lobbies, points and cut", async () => {
+    const { fake, ui } = setup([
+      entry("Alpha"),
+      entry("Bravo"),
+      entry("Charlie"),
+      entry("Delta"),
+      entry("Echo"),
+    ]);
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    await screen.findByRole("button", { name: "Générer l'arbre" });
+    await ui.click(screen.getByLabelText(/^FFA/));
+    // A lobby is one game: no best-of to choose
+    expect(screen.queryByLabelText("Format des matchs")).toBeNull();
+    const rounds = screen.getByLabelText("Nombre de manches");
+    await ui.clear(rounds);
+    await ui.type(rounds, "2");
+    const size = screen.getByLabelText("Équipes par lobby");
+    await ui.clear(size);
+    await ui.type(size, "3");
+    expect(
+      screen.getByText(/Avec 5 équipes : 2 lobbies à la première manche/),
+    ).toBeTruthy();
+    const points = screen.getByLabelText("Points par place");
+    await ui.clear(points);
+    await ui.type(points, "8, 4, 2");
+    await ui.type(
+      screen.getByLabelText("Équipes gardées après la manche 1"),
+      "3",
+    );
+
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toEqual([
+        "Manche 1 générée : le tournoi est en cours.",
+      ]),
+    );
+    expect(fake.calls.find((c) => c.route.startsWith("POST"))?.body).toEqual({
+      seeding: "auto",
+      format: "ffa",
+      bestOf: 1,
+      rounds: 2,
+      lobbySize: 3,
+      placementPoints: [8, 4, 2],
+      cuts: [{ afterRound: 1, keep: 3 }],
+    });
+  });
+
   it("lets the admin pick the group of each team", async () => {
     const { fake, ui } = setup([
       entry("Alpha"),

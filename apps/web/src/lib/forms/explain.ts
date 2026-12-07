@@ -107,6 +107,34 @@ const fieldRules: {
     explain: () => "Choisis l'une des deux équipes du match.",
   },
   {
+    pattern: /^teamId must be one of the teams/,
+    explain: () => "Choisis l'une des équipes du lobby.",
+  },
+  {
+    pattern: /^(.+) is ranked by placement: predict its winner only/,
+    explain: ([, lobby]) =>
+      `${lobby} se classe par places : pronostique seulement son vainqueur, sans score.`,
+  },
+  {
+    pattern: /^placement must be between 1 and (\d+)/,
+    explain: ([, count], label) =>
+      `«${label}» doit être une place de 1 à ${count} : il y a ${count} équipes dans le lobby.`,
+  },
+  {
+    pattern: /^placement (\d+) is already given to slot (\d+)/,
+    explain: ([, place], label) =>
+      `«${label}» : la place ${place} est déjà donnée à une autre équipe. Chaque place ne va qu'à une équipe.`,
+  },
+  {
+    pattern: /^each placement must be a whole number/,
+    explain: () => "Choisis une place pour chaque équipe du lobby.",
+  },
+  {
+    pattern: /^(.+) has (\d+) teams: give the place of each one/,
+    explain: ([, lobby, count]) =>
+      `${lobby} compte ${count} équipes : donne la place de chacune.`,
+  },
+  {
     pattern:
       /^(.+) is a best of (\d+): enter the games won, the winner has (\d+)/,
     explain: ([, match, bestOf, needed]) =>
@@ -382,6 +410,39 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^This player appears in match statistics/,
     () =>
       "Ce joueur apparaît dans les statistiques de matchs joués : il ne peut pas être supprimé.",
+  ],
+  [
+    /^Round (\d+) is not finished: (\d+) lobb(?:y|ies) left to play/,
+    ([, round, left]) =>
+      `La manche ${round} n'est pas terminée : encore ${left} lobb${Number(left) > 1 ? "ies" : "y"} à jouer avant de générer la suivante.`,
+  ],
+  [
+    /^All (\d+) rounds are made/,
+    ([, total]) =>
+      `Les ${total} manches sont déjà générées : la phase FFA n'en a pas d'autre.`,
+  ],
+  [
+    /^This match is an FFA lobby/,
+    () => "Ce match est un lobby FFA : saisis la place de chaque équipe.",
+  ],
+  [
+    /^An FFA stage plays (\d+) rounds at most/,
+    ([, most]) => `Une phase FFA se joue en ${most} manches au plus.`,
+  ],
+  [
+    /^placementPoints must never grow/,
+    () =>
+      "Les points par place ne peuvent pas augmenter : chaque place vaut au moins autant que la suivante, par exemple 10, 7, 5.",
+  ],
+  [
+    /^The cut after round (\d+) must keep fewer than the (\d+) teams playing it/,
+    ([, round, playing]) =>
+      `La coupure après la manche ${round} doit garder moins de ${playing} équipes : ${playing} la jouent.`,
+  ],
+  [
+    /^Each cut comes after a different round, before the last one \(round (\d+)\)/,
+    ([, last]) =>
+      `Chaque coupure suit une manche différente, avant la dernière (manche ${last}).`,
   ],
   [
     /^Cannot reach the server/,

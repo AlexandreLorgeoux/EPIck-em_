@@ -16,7 +16,8 @@ import {
 } from "@/components/bracket/bracket-text";
 import { BracketSwitcher } from "@/components/bracket/bracket-switcher";
 import { ResultForm } from "./result-form";
-import { SwissNextRound, pairedText } from "./swiss-next-round";
+import { NextRound, pairedText } from "./next-round";
+import { PlacementForm } from "./placement-form";
 import { ErrorMessage } from "@/components/messages";
 
 // Enter and correct the results of a running tournament, from the bracket
@@ -158,7 +159,7 @@ export function ResultsBoard({
         </p>
       )}
 
-      <SwissNextRound id={id} bracket={bracket} onPaired={paired} />
+      <NextRound id={id} bracket={bracket} onPaired={paired} />
 
       <BracketSwitcher
         bracket={bracket}
@@ -166,7 +167,15 @@ export function ResultsBoard({
         onOpen={(match) => setOpen(match)}
         onStage={showStage}
       >
-        {open && (
+        {open && bracket.stage.format === "ffa" && (
+          <PlacementForm
+            key={open.id}
+            match={open}
+            onSaved={saved}
+            onCancel={close}
+          />
+        )}
+        {open && bracket.stage.format !== "ffa" && (
           <ResultForm
             key={open.id}
             match={open}

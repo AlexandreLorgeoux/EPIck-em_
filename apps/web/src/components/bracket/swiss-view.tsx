@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import type { Bracket, BracketMatch } from "@/lib/api/models";
 import {
-  nextSwissRound,
+  nextRound,
   qualifyingText,
   roundInSide,
   stageIsComplete,
@@ -43,7 +43,7 @@ export function SwissView({
 }) {
   const id = useId();
   const [group] = bracket.groups;
-  const next = nextSwissRound(bracket);
+  const next = nextRound(bracket);
   const total = bracket.stage.swissRounds;
   const qualifying = qualifyingText(bracket);
   return (
