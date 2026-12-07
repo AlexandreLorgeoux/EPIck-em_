@@ -147,6 +147,11 @@ export class MatchResultsService {
     });
     if (!match) throw new NotFoundException(`No match ${matchId}`);
     const { tournamentId, format, position } = match.stage;
+    if (format === 'ffa') {
+      throw new ConflictException(
+        'This match is an FFA lobby: enter its placements with POST /matches/:id/placements',
+      );
+    }
 
     const winner = roundsWinner([[first, second]]);
     if (winner === null && format !== 'round_robin') {

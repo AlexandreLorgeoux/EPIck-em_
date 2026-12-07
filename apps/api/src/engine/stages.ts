@@ -52,7 +52,8 @@ export const stageComplete = (states: readonly string[], planned: number) =>
   states.every((state) => state === 'decided' || state === 'skipped');
 
 // Matches a stage plays in all: a Swiss stage pairs its rounds one at a
-// time, half the teams playing in each
+// time, half the teams playing in each; an FFA stage counts its lobbies
+// when it starts
 export const plannedMatches = (
   stage: { format: string; params: unknown },
   matches: number,
@@ -60,4 +61,6 @@ export const plannedMatches = (
 ) =>
   stage.format === 'swiss'
     ? (stage.params as { rounds: number }).rounds * Math.floor(teams / 2)
-    : matches;
+    : stage.format === 'ffa'
+      ? (stage.params as { lobbies: number }).lobbies
+      : matches;

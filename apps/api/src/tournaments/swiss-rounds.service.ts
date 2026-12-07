@@ -8,6 +8,7 @@ import { pairSwiss, planSwissRound } from '../engine/swiss.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { BracketService } from './bracket.service.js';
+import { FfaRoundsService } from './ffa-rounds.service.js';
 import { TournamentEventsService } from './tournament-events.service.js';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class SwissRoundsService {
     private readonly recompute: BracketRecomputeService,
     private readonly bracket: BracketService,
     private readonly events: TournamentEventsService,
+    private readonly ffa: FfaRoundsService,
   ) {}
 
   /**
@@ -26,6 +28,12 @@ export class SwissRoundsService {
    * updated bracket.
    */
   async next(tournamentId: string, user: AuthUser) {
+    // An FFA stage is played round by round too, with lobbies
+    const ffa = await this.prisma.stage.findFirst({
+      where: { tournamentId, format: 'ffa' },
+      select: { id: true },
+    });
+    if (ffa) return this.ffa.next(tournamentId, user);
     const version = await this.prisma.$transaction(async (tx) => {
       // Read under the lock, so a result cannot land between check and save
       await this.recompute.lock(tx, tournamentId);
@@ -59,7 +67,7 @@ export class SwissRoundsService {
       });
       if (!stage) {
         throw new NotFoundException(
-          'This tournament has no Swiss stage: only a Swiss stage is paired round by round',
+          'This tournament has no Swiss or FFA stage: only those are played round by round',
         );
       }
       const total = (stage.params as { rounds: number }).rounds;

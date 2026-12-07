@@ -28,8 +28,9 @@ export interface PredictionPick {
 export interface MatchFacts {
   // Round the match counts as, 1 for the first (see scoringRound)
   round: number;
-  // Who sits in slots 1 and 2 now, null while unknown
-  participants: readonly [string | null, string | null];
+  // Who sits in each slot now, null while unknown: two in a duel, up to
+  // 16 in an FFA lobby
+  participants: readonly (string | null)[];
   state: OutcomeView['state'];
   winner: string | null;
   // Score of the result that decided the match, in slot order
@@ -54,15 +55,12 @@ export function scorePrediction(
 ): PredictionOutcome {
   // A grand final reset that is not played: nothing to predict
   if (match.state === 'skipped') return { status: 'cancelled', points: 0 };
-  const [first, second] = match.participants;
   // A correction moved the picked team out of this match: the prediction
   // is about a match that no longer exists, so nobody wins or loses
   // (data model 6.4)
   if (
-    first !== null &&
-    second !== null &&
-    prediction.picked !== first &&
-    prediction.picked !== second
+    match.participants.every((p) => p !== null) &&
+    !match.participants.includes(prediction.picked)
   ) {
     return { status: 'cancelled', points: 0 };
   }

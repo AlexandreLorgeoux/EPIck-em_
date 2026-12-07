@@ -27,6 +27,16 @@ import {
   type Placement,
 } from '../engine/stages.js';
 import {
+  DEFAULT_PLACEMENT_POINTS,
+  lobbyCount,
+  MAX_LOBBY,
+  placementPoints,
+  planLobbies,
+  type Cut,
+  roundSizes,
+  type FfaLobby,
+} from '../engine/ffa.js';
+import {
   defaultSwissRounds,
   maxSwissRounds,
   pairSwiss,
@@ -62,7 +72,11 @@ const STAGE_NAMES = {
   double_elim: 'Bracket',
   round_robin: 'Poules',
   swiss: 'Suisse',
+  ffa: 'FFA',
 } as const;
+// FFA: rounds when the admin does not say, and at most
+const DEFAULT_FFA_ROUNDS = 3;
+const MAX_FFA_ROUNDS = 20;
 const FINAL_STAGE_NAME = 'Phase finale';
 
 const FEEDER_KIND = {
@@ -82,7 +96,7 @@ export class BracketService {
   ) {}
 
   // Builds the bracket (single or double elimination), the groups of a
-  // round robin or the first round of a Swiss stage, and the final bracket
+  // round robin, the first round of a Swiss or FFA stage, and the final bracket
   // that may follow them, then starts the tournament, in one transaction:
   // either all of it is saved, or nothing
   async generate(tournamentId: string, dto: GenerateBracketDto) {
@@ -107,14 +121,19 @@ export class BracketService {
     const bySeed = new Map(ordered.map((r, i) => [i + 1, r.id]));
     const rounds =
       format === 'swiss' ? this.swissRounds(ordered.length, dto) : 0;
-    // Round robin: the seeds of each group, best first. A Swiss stage is
-    // one group with everybody.
+    const ffa = format === 'ffa' ? this.ffaSettings(ordered.length, dto) : null;
+    // Round robin: the seeds of each group, best first. A Swiss or FFA
+    // stage is one group with everybody.
     const groups =
       format === 'round_robin'
         ? this.groupsOf(ordered, dto)
-        : format === 'swiss'
+        : format === 'swiss' || format === 'ffa'
           ? [[...bySeed.keys()]]
           : [];
+    // FFA: the lobbies of round 1, by seed
+    const lobbies = ffa
+      ? planLobbies([...bySeed.keys()], ffa.lobbySize, 1, 1)
+      : [];
     const plan =
       format === 'round_robin'
         ? planRoundRobin(groups).matches
@@ -122,7 +141,9 @@ export class BracketService {
           ? this.firstSwissRound(ordered.length)
           : format === 'double_elim'
             ? planDoubleElimination(ordered.length, { grandFinalReset })
-            : planSingleElimination(ordered.length);
+            : format === 'ffa'
+              ? []
+              : planSingleElimination(ordered.length);
     // Swiss: every round is planned now to number the final's matches
     const firstStageMatches =
       format === 'swiss'
@@ -151,7 +172,7 @@ export class BracketService {
                 ? { points: { ...points } }
                 : format === 'swiss'
                   ? { rounds }
-                  : {},
+                  : (ffa ?? {}),
         },
       });
       // Groups "A", "B"... and who plays in each, frozen from now on
@@ -181,6 +202,7 @@ export class BracketService {
         ),
       });
       await this.saveMatches(tx, stage.id, plan, dto.bestOf ?? 1, poolId);
+      if (ffa) await this.saveLobbies(tx, stage.id, poolId(0)!, lobbies);
       if (final) {
         const finalStage = await tx.stage.create({
           data: {
@@ -264,6 +286,89 @@ export class BracketService {
         })),
       ),
     });
+  }
+
+  // Saves the lobbies of an FFA round, one slot per seed. A lobby is one
+  // game, ranked by placement: no best-of.
+  async saveLobbies(
+    tx: Prisma.TransactionClient,
+    stageId: string,
+    poolId: string,
+    lobbies: FfaLobby[],
+  ) {
+    const matches = await tx.match.createManyAndReturn({
+      data: lobbies.map((lobby) => ({
+        stageId,
+        poolId,
+        bracketRound: lobby.round,
+        position: lobby.position,
+        label: lobby.label,
+        bestOf: 1,
+      })),
+      select: { id: true, position: true },
+    });
+    await tx.matchSlot.createMany({
+      data: lobbies.flatMap((lobby) =>
+        lobby.seeds.map((seed, i) => ({
+          matchId: matches.find((m) => m.position === lobby.position)!.id,
+          position: i + 1,
+          feederKind: 'seed' as const,
+          seedNumber: seed,
+        })),
+      ),
+    });
+  }
+
+  // Rounds, lobby size, placement points and cuts of an FFA stage, and how
+  // many lobbies it plays in all, so its end is known before the last round
+  private ffaSettings(teams: number, dto: GenerateBracketDto) {
+    const rounds = dto.rounds ?? DEFAULT_FFA_ROUNDS;
+    if (rounds > MAX_FFA_ROUNDS) {
+      throw fieldException(
+        'rounds',
+        `An FFA stage plays ${MAX_FFA_ROUNDS} rounds at most`,
+      );
+    }
+    const points = dto.placementPoints ?? DEFAULT_PLACEMENT_POINTS;
+    if (points.some((p, i) => i > 0 && p > points[i - 1])) {
+      throw fieldException(
+        'placementPoints',
+        'placementPoints must never grow: a place is worth at least as many points as the next one',
+      );
+    }
+    const cuts = [...(dto.cuts ?? [])]
+      .map(({ afterRound, keep }) => ({ afterRound, keep }))
+      .sort((a, b) => a.afterRound - b.afterRound);
+    let playing = teams;
+    cuts.forEach((cut, i) => {
+      if (
+        cut.afterRound >= rounds ||
+        cuts[i - 1]?.afterRound === cut.afterRound
+      ) {
+        throw fieldException(
+          'cuts',
+          `Each cut comes after a different round, before the last one (round ${rounds})`,
+        );
+      }
+      if (cut.keep >= playing) {
+        throw fieldException(
+          'cuts',
+          `The cut after round ${cut.afterRound} must keep fewer than the ${playing} teams playing it`,
+        );
+      }
+      playing = cut.keep;
+    });
+    const lobbySize = dto.lobbySize ?? MAX_LOBBY;
+    return {
+      rounds,
+      lobbySize,
+      points: [...points],
+      cuts,
+      lobbies: roundSizes(teams, rounds, cuts).reduce(
+        (sum, playing) => sum + lobbyCount(playing, lobbySize),
+        0,
+      ),
+    };
   }
 
   // The bracket after a round robin or Swiss stage: who goes through, in
@@ -379,7 +484,13 @@ export class BracketService {
                     rounds: {
                       orderBy: { number: 'asc' },
                       select: {
-                        scores: { select: { slotPosition: true, score: true } },
+                        scores: {
+                          select: {
+                            slotPosition: true,
+                            score: true,
+                            placement: true,
+                          },
+                        },
                       },
                     },
                   },
@@ -430,21 +541,38 @@ export class BracketService {
       string,
       { bracket: string; round: number; matches: unknown[] }
     >();
+    // FFA: what each placement is worth
+    const ffa =
+      stage.format === 'ffa'
+        ? (stage.params as unknown as {
+            rounds: number;
+            lobbySize: number;
+            points: number[];
+            cuts: Cut[];
+          })
+        : null;
     for (const match of stage.matches) {
       const winner = match.outcome?.winnerRegistrationId ?? null;
       const result = match.outcome?.result;
-      const score = result
-        ? matchScore(
-            result.rounds.map(
-              (round): RoundScores =>
-                [1, 2].map(
-                  (slot) =>
-                    round.scores.find((s) => s.slotPosition === slot)?.score ??
-                    0,
-                ) as [number, number],
-            ),
-          )
-        : null;
+      // An FFA lobby has placements, one round, not a duel's score
+      const placementOf = (slot: number) =>
+        ffa && result
+          ? (result.rounds[0]?.scores.find((s) => s.slotPosition === slot)
+              ?.placement ?? null)
+          : null;
+      const score =
+        result && !ffa
+          ? matchScore(
+              result.rounds.map(
+                (round): RoundScores =>
+                  [1, 2].map(
+                    (slot) =>
+                      round.scores.find((s) => s.slotPosition === slot)
+                        ?.score ?? 0,
+                  ) as [number, number],
+              ),
+            )
+          : null;
       const roundKey = `${match.bracket}:${match.bracketRound}`;
       const round = rounds.get(roundKey) ?? {
         bracket: match.bracket,
@@ -484,6 +612,12 @@ export class BracketService {
             seed: registration?.seed ?? null,
             team: registration?.team ?? null,
             score: score ? score[slot.position - 1] : null,
+            // FFA: the place in the lobby and the points it is worth
+            placement: placementOf(slot.position),
+            points:
+              ffa && placementOf(slot.position) !== null
+                ? placementPoints(ffa.points, placementOf(slot.position)!)
+                : null,
             winner: Boolean(
               winner && slot.assignment?.registrationId === winner,
             ),
@@ -535,6 +669,14 @@ export class BracketService {
           stage.format === 'swiss'
             ? (stage.params as { rounds: number }).rounds
             : null,
+        // FFA settings, null for other formats: rounds are made one at a
+        // time, so fewer may be listed
+        ffa: ffa && {
+          rounds: ffa.rounds,
+          lobbySize: ffa.lobbySize,
+          points: ffa.points,
+          cuts: ffa.cuts,
+        },
       },
       rounds: [...rounds.values()],
       groups: await this.groups(stage.id, stage.matches),
@@ -636,6 +778,7 @@ export class BracketService {
           roundsLost: row.roundsLost,
           points: row.points,
           buchholz: row.buchholz,
+          bestPlacement: row.bestPlacement,
           tiebreak: row.tiebreak,
         })),
         // With an odd number of teams, one sits out each round
