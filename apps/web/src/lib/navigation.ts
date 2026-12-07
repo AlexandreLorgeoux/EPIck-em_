@@ -47,12 +47,10 @@ export const navigation: readonly NavSection[] = [
     title: "Mon espace",
     audience: "signed-in",
     entries: [
-      // #86
       {
         label: "Mes pronostics",
-        href: "/me/predictions",
+        href: routes.myPredictions,
         icon: "target",
-        hidden: true,
       },
       { label: "Mes tournois", href: routes.me.tournaments, icon: "flag" },
       { label: "Mon profil", href: routes.me.profile, icon: "user" },

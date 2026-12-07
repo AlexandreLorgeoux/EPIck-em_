@@ -53,6 +53,7 @@ The current page is the entry with the longest `href` the path is equal to or be
 - A tournament has one page per tab, so a link opens the right one: Aperçu (`/tournaments/<slug>`), Arbre (`/bracket`), Classement (`/leaderboard`). The layout holds the header and the tabs; the header shows the one action that matters now (`mainAction` in `lib/matches.ts`): Pronostiquer, Voir le direct, Voir les résultats or Voir l'arbre.
 - Aperçu: live, next and last matches, kept up to date by the live events, in place, with changes said politely to screen readers.
 - `MatchCard` (`components/match`) is the one card for a match in a list: where it is played, its state (LIVE badge, relative start time, Terminé), one row per team with its score, the winner marked in words. The bracket tab keeps its own tree and table views.
+- "Mes pronostics": `/me/predictions` (signed-in only, rule in `lib/routes.ts`) lists every prediction by tournament, newest first, with points, rank and a status filter; open ones link to where they can still change. The same view, for one tournament, is its "Mes pronostics" tab (`/tournaments/<slug>/predictions`), shown to signed-in users. Pending predictions update live.
 - Loading states are skeletons the size of the content (`components/skeleton.tsx`), with a status sentence for screen readers.
 
 ## Pages of the sidebar (#87)

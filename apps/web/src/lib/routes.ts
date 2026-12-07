@@ -11,10 +11,14 @@ export const routes = {
   tournament: (slug: string) => `/tournaments/${encodeURIComponent(slug)}`,
   tournamentBracket: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/bracket`,
+  tournamentPredictions: (slug: string) =>
+    `/tournaments/${encodeURIComponent(slug)}/predictions`,
   leaderboard: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/leaderboard`,
   // Ranking across every tournament (#87)
   leaderboards: "/leaderboards",
+  // Signed-in only
+  myPredictions: "/me/predictions",
   // Shown, at the same URL, in place of a page the user's role cannot open
   forbidden: "/forbidden",
 
@@ -58,5 +62,6 @@ export interface AccessRule {
 
 export const accessRules: readonly AccessRule[] = [
   { prefix: routes.admin.home, allow: ["admin"] },
+  // The user's own pages
   { prefix: routes.me.home, allow: "signed-in" },
 ];

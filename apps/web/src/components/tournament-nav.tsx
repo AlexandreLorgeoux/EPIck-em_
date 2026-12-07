@@ -2,12 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/auth/auth-provider";
 import { routes } from "@/lib/routes";
 
-const tabsOf = (slug: string) => [
+// "Mes pronostics" only for a signed-in user
+const tabsOf = (slug: string, signedIn: boolean) => [
   { label: "Aperçu", href: routes.tournament(slug) },
   { label: "Arbre", href: routes.tournamentBracket(slug) },
   { label: "Classement", href: routes.leaderboard(slug) },
+  ...(signedIn
+    ? [{ label: "Mes pronostics", href: routes.tournamentPredictions(slug) }]
+    : []),
 ];
 
 // The tabs of a public tournament, one page each, so a link opens the
@@ -21,10 +26,11 @@ export function TournamentNav({
   // null while the path is not known (static shell)
   current: string | null;
 }) {
+  const { user } = useAuth();
   return (
     <nav aria-label="Tournoi" className="border-b border-line">
       <ul className="flex flex-wrap gap-x-6">
-        {tabsOf(slug).map(({ label, href }) => (
+        {tabsOf(slug, user !== null).map(({ label, href }) => (
           <li key={href}>
             <Link
               href={href}

@@ -20,14 +20,14 @@ describe("navigationFor", () => {
   it("gives signed-in users their own space", () => {
     expect(labels(navigationFor("user"))).toEqual([
       ["Explorer", ["Accueil", "Tournois", "Classements"]],
-      ["Mon espace", ["Mes tournois", "Mon profil"]],
+      ["Mon espace", ["Mes pronostics", "Mes tournois", "Mon profil"]],
     ]);
   });
 
   it("adds the administration for admins", () => {
     expect(labels(navigationFor("admin"))).toEqual([
       ["Explorer", ["Accueil", "Tournois", "Classements"]],
-      ["Mon espace", ["Mes tournois", "Mon profil"]],
+      ["Mon espace", ["Mes pronostics", "Mes tournois", "Mon profil"]],
       [
         "Administration",
         ["Vue d'ensemble", "Jeux", "Tournois", "Équipes", "Joueurs"],

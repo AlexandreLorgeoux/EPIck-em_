@@ -464,3 +464,10 @@
     opacity: 0.55;
   }
 }
+
+/* Choices drawn as buttons around a hidden radio (filters): the focus ring
+   goes on the visible part */
+label.oc-btn:has(input:focus-visible) {
+  outline: var(--stroke-focus) solid var(--focus);
+  outline-offset: 2px;
+}
