@@ -69,3 +69,7 @@ Thumbs.db
 *.pem
 *.sqlite
 tmp/
+
+# Personal local notes
+/MOBILE-ANDROID.local.md
+/docs/MOBILE-ANDROID.local.md

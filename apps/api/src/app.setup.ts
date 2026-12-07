@@ -17,6 +17,17 @@ export function configureApp(app: INestApplication) {
       /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy,
     );
   }
+
+  // Optional browser origins for the Expo Web preview. Native apps have no
+  // origin and do not need CORS; leave unset in production unless a browser
+  // client is explicitly allowed.
+  const corsOrigins = process.env.CORS_ORIGINS?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (corsOrigins?.length) {
+    app.enableCors({ origin: corsOrigins, credentials: true });
+  }
+
   app.use(cookieParser());
   app.use(authenticate(app.get(TokenService)));
   app.useGlobalPipes(

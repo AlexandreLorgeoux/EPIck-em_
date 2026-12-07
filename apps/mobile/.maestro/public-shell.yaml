@@ -1,0 +1,13 @@
+appId: com.oracup.app
+---
+- launchApp
+- assertVisible: 'Tournois'
+- assertVisible: 'Coupe de démonstration'
+- tapOn: 'Coupe de démonstration'
+- assertVisible: 'Coupe de démonstration'
+- assertVisible: 'Arbre'
+- assertVisible: 'Fais défiler horizontalement pour suivre les tours.'
+- tapOn: 'Tableau'
+- assertVisible: 'Finale'
+- tapOn: 'Classement'
+- assertVisible: 'participant'
