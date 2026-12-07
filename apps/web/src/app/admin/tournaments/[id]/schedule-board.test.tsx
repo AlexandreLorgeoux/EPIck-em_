@@ -60,6 +60,7 @@ const bracketOf = (...matches: BracketMatch[]): Bracket => ({
     seeding: "auto",
     points: null,
     swissRounds: null,
+    ffa: null,
   },
   groups: [],
   stages: onlyStage({ name: "Bracket", format: "single_elim" }),

@@ -171,6 +171,18 @@ describe("explainMessage", () => {
       "Seules les poules ou une phase suisse peuvent mener à une phase finale : leur classement désigne les qualifiés.",
     ],
     [
+      "Round 1 is not finished: 2 lobbies left to play",
+      "La manche 1 n'est pas terminée : encore 2 lobbies à jouer avant de générer la suivante.",
+    ],
+    [
+      "placementPoints must never grow: a place is worth at least as many points as the next one",
+      "Les points par place ne peuvent pas augmenter : chaque place vaut au moins autant que la suivante, par exemple 10, 7, 5.",
+    ],
+    [
+      "The cut after round 1 must keep fewer than the 4 teams playing it",
+      "La coupure après la manche 1 doit garder moins de 4 équipes : 4 la jouent.",
+    ],
+    [
       "All 3 rounds are paired: the Swiss stage has no next round",
       "Les 3 rondes sont déjà générées : la phase suisse n'en a pas d'autre.",
     ],

@@ -35,11 +35,19 @@ export const isRoundRobin = (bracket: Bracket) =>
 
 export const isSwiss = (bracket: Bracket) => bracket.stage.format === "swiss";
 
-// Swiss: the round to pair next, null when every round is paired. It can
-// be paired once every match of the round before is decided.
-export function nextSwissRound(bracket: Bracket) {
-  const total = bracket.stage.swissRounds;
-  if (!isSwiss(bracket) || total === null) return null;
+export const isFfa = (bracket: Bracket) => bracket.stage.format === "ffa";
+
+// Rounds a Swiss or FFA stage plays in all, null for other formats
+export const totalRounds = (bracket: Bracket) =>
+  isSwiss(bracket)
+    ? bracket.stage.swissRounds
+    : (bracket.stage.ffa?.rounds ?? null);
+
+// Swiss or FFA: the round to make next, null when every round is made. It
+// can be made once every match of the round before is decided.
+export function nextRound(bracket: Bracket) {
+  const total = totalRounds(bracket);
+  if (total === null) return null;
   const last = bracket.rounds.at(-1);
   if (!last || last.round >= total) return null;
   return {
@@ -55,6 +63,7 @@ export function roundInSide(bracket: Bracket, entry: BracketRound) {
   // Every team plays once per round: a round is a matchday
   if (isRoundRobin(bracket)) return `Journée ${entry.round}`;
   if (isSwiss(bracket)) return `Ronde ${entry.round}`;
+  if (isFfa(bracket)) return `Manche ${entry.round}`;
   if (entry.bracket === "grand_final") {
     return entry.round === 1 ? "Grande finale" : "Revanche";
   }
@@ -128,7 +137,11 @@ export function announceResult(bracket: Bracket, matchId: string): string {
     ?.name;
 
   let sentence: string;
-  if (isRoundRobin(bracket) || isSwiss(bracket)) {
+  if (isFfa(bracket)) {
+    sentence = winner
+      ? `${winner} gagne ${match.label}.`
+      : `Résultat de ${match.label} enregistré.`;
+  } else if (isRoundRobin(bracket) || isSwiss(bracket)) {
     const [first, second] = match.slots.map((slot) => slot.team?.name);
     const group = match.group ? ` dans le groupe ${match.group.name}` : "";
     // The winner's score first: "Alpha bat Charlie 2 – 0"
@@ -191,15 +204,14 @@ const winnerName = (match: BracketMatch | undefined) =>
 export function championOf(bracket: Bracket): string | null {
   // A stage before the last one only says who goes through
   if (bracket.stage.position < bracket.stages.length) return null;
-  // A round robin of one group, or a Swiss stage: the leader, once every
-  // match is played (every round paired, for a Swiss stage)
-  if (isRoundRobin(bracket) || isSwiss(bracket)) {
+  // A round robin of one group, or a Swiss or FFA stage: the leader, once
+  // every match is played (every round made, for a Swiss or FFA stage)
+  if (isRoundRobin(bracket) || isSwiss(bracket) || isFfa(bracket)) {
     const done =
       bracket.rounds
         .flatMap((r) => r.matches)
         .every((m) => m.state === "decided") &&
-      (!isSwiss(bracket) ||
-        bracket.rounds.length === bracket.stage.swissRounds);
+      (isRoundRobin(bracket) || bracket.rounds.length === totalRounds(bracket));
     return bracket.groups.length === 1 && done
       ? (bracket.groups[0].standings[0]?.team?.name ?? null)
       : null;
@@ -215,6 +227,9 @@ export function championOf(bracket: Bracket): string | null {
 
 // "1er", "2e", "3e"...
 export const ordinal = (rank: number) => (rank === 1 ? "1er" : `${rank}e`);
+
+// A place in an FFA lobby, a feminine word: "1re", "2e"...
+export const placeName = (place: number) => (place === 1 ? "1re" : `${place}e`);
 
 // Where a slot's team comes from, while it is not known: "Vainqueur de
 // Match 1", "Perdant de Match 3", "1er du groupe A"
@@ -278,6 +293,8 @@ const TIEBREAKS: Record<StandingTiebreak, string> = {
   head_to_head: "à la confrontation directe",
   round_difference: "à la différence de manches",
   rounds_won: "aux manches gagnées",
+  best_placement: "à sa meilleure place dans un lobby",
+  wins: "à plus de victoires",
   seed: "à la tête de série",
 };
 
@@ -316,3 +333,13 @@ export function qualifyingText(bracket: Bracket): string | null {
 export const stageIsComplete = (bracket: Bracket) =>
   bracket.stages.find((s) => s.position === bracket.stage.position)?.state ===
   "complete";
+
+// "1re place 10 points, 2e 7, 3e 5… les suivantes 0 point"
+export function placementPointsText(points: number[]) {
+  const place = (i: number) => (i === 0 ? "1re place" : placeName(i + 1));
+  const worth = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
+  return (
+    points.map((n, i) => `${place(i)} ${i === 0 ? worth(n) : n}`).join(", ") +
+    `, les suivantes 0 point`
+  );
+}

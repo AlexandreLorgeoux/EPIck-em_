@@ -24,9 +24,12 @@ export function MatchPrediction({
   onSaved,
   onRefused,
   timeZone,
+  byPlacement,
 }: {
   match: BracketMatch;
   timeZone: string;
+  // An FFA lobby: its winner only, no exact score
+  byPlacement?: boolean;
   prediction?: Prediction;
   onSaved: (prediction: Prediction) => void;
   onRefused: () => Promise<void>;
@@ -58,6 +61,7 @@ export function MatchPrediction({
       <PredictionForm
         match={match}
         prediction={prediction}
+        byPlacement={byPlacement}
         onSaved={(saved) => {
           onSaved(saved);
           close();

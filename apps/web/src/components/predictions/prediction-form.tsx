@@ -21,15 +21,18 @@ const toScore = (value: string) => (value === "" ? null : Number(value));
 /**
  * A user's prediction on one match: the winner and, if they want, the
  * exact score. The API checks both, and whether the match is still open.
+ * An FFA lobby is ranked by placement: its winner only.
  */
 export function PredictionForm({
   match,
   prediction,
+  byPlacement = false,
   onSaved,
   onRefused,
   onCancel,
 }: {
   match: BracketMatch;
+  byPlacement?: boolean;
   prediction?: Prediction;
   onSaved: (prediction: Prediction) => void;
   // The match locked, or changed, since the page loaded
@@ -51,7 +54,8 @@ export function PredictionForm({
 
   const submit = form.onSubmit(async (values) => {
     const scores = [toScore(values.score1), toScore(values.score2)];
-    const score = scores.every((s) => s === null) ? null : scores;
+    const score =
+      byPlacement || scores.every((s) => s === null) ? null : scores;
     try {
       const saved = prediction
         ? await api.patch<Prediction>(`/predictions/${prediction.id}`, {
@@ -122,40 +126,42 @@ export function PredictionForm({
         )}
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="oc-field__label">
-          Score exact <span className="font-normal">(facultatif)</span>
-        </legend>
-        <div className="grid grid-cols-2 gap-3">
-          {match.slots.map(({ team, position }, i) => (
-            <div key={position} className="flex min-w-0 flex-col gap-1">
-              <label htmlFor={`${id}-score-${i}`} className="break-words">
-                <span className="sr-only">Score de </span>
-                {team?.name}
-              </label>
-              <input
-                id={`${id}-score-${i}`}
-                name={`score${i + 1}`}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={1000}
-                step={1}
-                // Only kept with the pick it goes with
-                defaultValue={prediction?.team ? prediction.score?.[i] : ""}
-                aria-invalid={errors.score ? true : undefined}
-                aria-describedby={
-                  errors.score ? `${id}-score-error` : undefined
-                }
-                className={`${controlClass} w-full tabular-nums`}
-              />
-            </div>
-          ))}
-        </div>
-        {errors.score && (
-          <FieldError id={`${id}-score-error`}>{errors.score}</FieldError>
-        )}
-      </fieldset>
+      {!byPlacement && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="oc-field__label">
+            Score exact <span className="font-normal">(facultatif)</span>
+          </legend>
+          <div className="grid grid-cols-2 gap-3">
+            {match.slots.map(({ team, position }, i) => (
+              <div key={position} className="flex min-w-0 flex-col gap-1">
+                <label htmlFor={`${id}-score-${i}`} className="break-words">
+                  <span className="sr-only">Score de </span>
+                  {team?.name}
+                </label>
+                <input
+                  id={`${id}-score-${i}`}
+                  name={`score${i + 1}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={1000}
+                  step={1}
+                  // Only kept with the pick it goes with
+                  defaultValue={prediction?.team ? prediction.score?.[i] : ""}
+                  aria-invalid={errors.score ? true : undefined}
+                  aria-describedby={
+                    errors.score ? `${id}-score-error` : undefined
+                  }
+                  className={`${controlClass} w-full tabular-nums`}
+                />
+              </div>
+            ))}
+          </div>
+          {errors.score && (
+            <FieldError id={`${id}-score-error`}>{errors.score}</FieldError>
+          )}
+        </fieldset>
+      )}
 
       {form.formError && (
         <ErrorMessage announce={false}>{form.formError}</ErrorMessage>

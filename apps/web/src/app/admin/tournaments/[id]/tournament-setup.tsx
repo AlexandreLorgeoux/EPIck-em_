@@ -28,6 +28,12 @@ import {
 } from "./round-robin-settings";
 import { SwissSettings } from "./swiss-settings";
 import {
+  FfaSettings,
+  defaultFfa,
+  ffaBody,
+  type FfaChoice,
+} from "./ffa-settings";
+import {
   FinalStageSettings,
   defaultFinalStage,
   finalStageBody,
@@ -47,6 +53,7 @@ const FORMAT_NAMES: Record<BracketFormat, string> = {
   double_elim: "double élimination",
   round_robin: "poules",
   swiss: "système suisse",
+  ffa: "FFA",
 };
 
 const messageOf = (caught: unknown) =>
@@ -82,6 +89,7 @@ export function TournamentSetup({
   const [rounds, setRounds] = useState<number | null>(null);
   // Round robin and Swiss: the bracket their best teams play next
   const [final, setFinal] = useState<FinalStageChoice>(defaultFinalStage);
+  const [ffa, setFfa] = useState<FfaChoice>(defaultFfa);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -184,6 +192,7 @@ export function TournamentSetup({
         ...(format === "double_elim" ? { grandFinalReset } : {}),
         ...(format === "round_robin" ? roundRobinBody(robin, ordered) : {}),
         ...(format === "swiss" && rounds !== null ? { rounds } : {}),
+        ...(format === "ffa" ? ffaBody(ffa) : {}),
         ...(staged ? finalStageBody(final, groupSizes.length) : {}),
       });
       const [t, list] = await Promise.all([
@@ -197,7 +206,9 @@ export function TournamentSetup({
         ? "Poules générées : le tournoi est en cours."
         : format === "swiss"
           ? "Ronde 1 générée : le tournoi est en cours."
-          : "Arbre généré : le tournoi est en cours.";
+          : format === "ffa"
+            ? "Manche 1 générée : le tournoi est en cours."
+            : "Arbre généré : le tournoi est en cours.";
     });
 
   function cancel() {
@@ -494,6 +505,17 @@ export function TournamentSetup({
               Système suisse : à chaque ronde, les équipes au même nombre de
               victoires se rencontrent, sans revanche
             </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="radio"
+                name="format"
+                value="ffa"
+                checked={format === "ffa"}
+                onChange={() => setFormat("ffa")}
+              />
+              FFA : des lobbies de plusieurs équipes, classées par place, sur
+              plusieurs manches
+            </label>
           </fieldset>
           {format === "swiss" && (
             <SwissSettings
@@ -501,6 +523,9 @@ export function TournamentSetup({
               value={rounds}
               onChange={setRounds}
             />
+          )}
+          {format === "ffa" && (
+            <FfaSettings teams={teams.length} value={ffa} onChange={setFfa} />
           )}
           {format === "round_robin" && (
             <RoundRobinSettings
@@ -538,26 +563,29 @@ export function TournamentSetup({
               </p>
             </div>
           )}
-          <div className="flex flex-col gap-1">
-            <label htmlFor={ids.bestOf} className="oc-field__label">
-              Format des matchs
-            </label>
-            <p id={`${ids.bestOf}-hint`} className="oc-field__hint">
-              Pour tous les matchs ; chaque tour peut changer ensuite, tant
-              qu&apos;il n&apos;est pas joué.
-            </p>
-            <select
-              id={ids.bestOf}
-              value={bestOf}
-              aria-describedby={`${ids.bestOf}-hint`}
-              onChange={(event) => setBestOf(Number(event.target.value))}
-              className={`${controlClass} self-start`}
-            >
-              <option value={1}>BO1 : une manche</option>
-              <option value={3}>BO3 : deux manches gagnantes</option>
-              <option value={5}>BO5 : trois manches gagnantes</option>
-            </select>
-          </div>
+          {/* An FFA lobby is one game, ranked by placement */}
+          {format !== "ffa" && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={ids.bestOf} className="oc-field__label">
+                Format des matchs
+              </label>
+              <p id={`${ids.bestOf}-hint`} className="oc-field__hint">
+                Pour tous les matchs ; chaque tour peut changer ensuite, tant
+                qu&apos;il n&apos;est pas joué.
+              </p>
+              <select
+                id={ids.bestOf}
+                value={bestOf}
+                aria-describedby={`${ids.bestOf}-hint`}
+                onChange={(event) => setBestOf(Number(event.target.value))}
+                className={`${controlClass} self-start`}
+              >
+                <option value={1}>BO1 : une manche</option>
+                <option value={3}>BO3 : deux manches gagnantes</option>
+                <option value={5}>BO5 : trois manches gagnantes</option>
+              </select>
+            </div>
+          )}
           {!confirming ? (
             <button
               ref={generateRef}
@@ -580,7 +608,8 @@ export function TournamentSetup({
               </h3>
               <p>
                 Le tournoi devient public et passe en cours, en{" "}
-                {FORMAT_NAMES[format]} et en BO{bestOf}
+                {FORMAT_NAMES[format]}
+                {format !== "ffa" && ` et en BO${bestOf}`}
                 {staged &&
                   final.enabled &&
                   `, puis une phase finale en ${FORMAT_NAMES[final.format]}`}

@@ -143,7 +143,7 @@ export type MatchState =
 export type BracketSide = "winners" | "losers" | "grand_final";
 
 export type BracketFormat =
-  "single_elim" | "double_elim" | "round_robin" | "swiss";
+  "single_elim" | "double_elim" | "round_robin" | "swiss" | "ffa";
 
 // Points of a round robin match
 export interface PointsScale {
@@ -154,7 +154,13 @@ export interface PointsScale {
 
 // What puts a team ahead of the next one on the same points
 export type StandingTiebreak =
-  "buchholz" | "head_to_head" | "round_difference" | "rounds_won" | "seed";
+  | "buchholz"
+  | "head_to_head"
+  | "round_difference"
+  | "rounds_won"
+  | "best_placement"
+  | "wins"
+  | "seed";
 
 export interface Standing {
   rank: number;
@@ -168,6 +174,8 @@ export interface Standing {
   points: number;
   // Swiss only: the points of the opponents met
   buchholz: number | null;
+  // FFA only: the best place in a lobby, null before the first result
+  bestPlacement: number | null;
   // Null when the points already separate it from the next team
   tiebreak: StandingTiebreak | null;
 }
@@ -201,6 +209,10 @@ export interface BracketSlot {
   seed: number | null;
   team: { id: string; name: string; tag: string | null } | null;
   score: number | null;
+  // FFA lobbies only: the place in the lobby and the points it is worth,
+  // null until the lobby is played
+  placement?: number | null;
+  points?: number | null;
   winner: boolean;
   // The match whose winner or loser takes this slot, or a rank in a group
   // of the stage before; null for a seed or a bye
@@ -244,6 +256,17 @@ export interface BracketRound {
   matches: BracketMatch[];
 }
 
+// An FFA stage: rounds of lobbies, made one at a time
+export interface FfaSettings {
+  rounds: number;
+  // Most teams in a lobby
+  lobbySize: number;
+  // Points of the 1st, 2nd... place; a place past the list is worth 0
+  points: number[];
+  // After round afterRound, only the keep best play on
+  cuts: { afterRound: number; keep: number }[];
+}
+
 // waiting: the stage before is not complete, so its teams are not known
 export type StageState = "waiting" | "running" | "complete";
 
@@ -269,6 +292,8 @@ export interface Bracket {
     // Swiss only: rounds in all, paired one at a time, so `rounds` may
     // list fewer
     swissRounds: number | null;
+    // FFA only
+    ffa: FfaSettings | null;
   };
   // In play order: winners bracket, losers bracket, grand final
   rounds: BracketRound[];
