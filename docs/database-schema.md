@@ -307,7 +307,7 @@ These rules live in the migration, not only in the API code:
 | Rule | How |
 | --- | --- |
 | A registration enters a team or a player, never both or neither | `CHECK` constraint `registration_one_participant` |
-| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`. |
+| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`. Only the demo reset deletes rows, in a transaction that sets `app.purge` (see Demo data) |
 | Only a `choice` statistic has options, and a statistic has a name | `CHECK` constraints `game_stat_options_match_type` and `game_stat_name_not_blank` |
 | A round statistic value is about one team or one player at most, and holds exactly one value | `CHECK` constraints `round_stat_one_subject` and `round_stat_one_value` |
 | A statistic or a player that results use is never deleted | Foreign keys from `round_stat` with `ON DELETE RESTRICT` (the API hides the statistic instead) |
@@ -317,7 +317,7 @@ These rules live in the migration, not only in the API code:
 | One prediction per user and match | Unique index on `prediction (user_id, match_id)` |
 | An exact score has both sides, and no score or points is negative | `CHECK` constraints on `prediction` and `scoring_config` |
 | A prediction is inserted `pending`; its status, points and resolution date change only in the recalculation | Trigger `guard_prediction_outcome`, same `app.recompute` setting as derived tables |
-| The score audit log is never edited or deleted | Trigger `reject_history_mutation` on `score_audit_log` |
+| The score audit log is never edited or deleted | Trigger `reject_history_mutation` on `score_audit_log`; the same `app.purge` exception for the demo reset |
 
 Writing derived rows from the job, with Prisma:
 
@@ -473,7 +473,29 @@ The version of a tournament is the id of its latest `score_audit_log` entry, so 
 
 ## Demo data
 
-`npm run db:seed -w apps/api` fills the database in `DATABASE_URL` with a demo: the running tournament `/tournaments/coupe-de-demonstration` with 8 teams, 12 synthetic users (`is_synthetic`, no password, addresses in `.test`) who predicted every first-round match, and 2 results already entered, which resolve the predictions on those 2 matches. Everything is fictitious, and a second run does nothing. It goes through the API services (`apps/api/src/seed/demo.ts`), so it follows the same rules as the admin screens.
+`npm run db:seed -w apps/api` replaces the demo in the database in `DATABASE_URL` (ticket #88). Everything is fictitious: invented games, animal teams, pseudonyms and `.test` addresses. It goes through the API services (`apps/api/src/seed/demo.ts`), so it follows the same rules as the admin screens; only the match times are written directly, since the schedule service refuses a time already passed.
+
+| Tournament | Game | Format | State |
+| --- | --- | --- | --- |
+| `/tournaments/coupe-de-demonstration` | Arène Turbo | Single elimination, 8 teams | First round predicted, 2 matches played |
+| `/tournaments/ligue-des-glaces` | Givre et Gloire | Round robin (2 groups of 4), then double elimination for the 2 best of each group | Groups over, first round of the final played with statistics, the first losers match **live** (started 20 minutes ago) |
+| `/tournaments/open-suisse-turbo` | Arène Turbo | Swiss, 3 rounds | Round 1 played, round 2 half played |
+| `/tournaments/chute-libre-saison-1` | Chute Libre | FFA, lobbies of 6, 3 rounds, the 6 best kept after round 2 | Round 1 played, round 2 half played |
+
+12 synthetic users (`is_synthetic`, no password) predict every match once its teams are known, so the predictions are resolved on played matches and pending on the others, and the leaderboards are filled. Open matches start every 45 minutes from the run; each tournament starts at its first match.
+
+Two accounts sign in, both synthetic with a `.test` address:
+
+| Account | Role | Password |
+| --- | --- | --- |
+| `admin@demo.oracup.test` | admin | `DEMO_ADMIN_PASSWORD` |
+| `spectateur@demo.oracup.test` | user, with predictions on every tournament ("Mes pronostics") | `DEMO_USER_PASSWORD` |
+
+Outside production, an unset password takes the local default given in the README. With `NODE_ENV=production` the variables are required: an account without one is not created, and the seed says so without printing any password.
+
+**Starting over.** Each run first removes the tournaments of the demo organizer (`organisateur@demo.oracup.test`) with everything they hold, then creates them again: the same slugs, no duplicates. Games, teams, players and accounts are found by name and kept. Results and the audit log are append-only, so the removal runs in one transaction that sets `app.purge`: the triggers then accept a `DELETE` (never an `UPDATE`), and nothing else in the API sets it (migration `20261209100000_allow_demo_purge`, `apps/api/src/seed/demo-purge.ts`). Tournaments of other owners are never touched.
+
+With Docker, after `docker compose up`: `docker compose --profile demo run --rm seed`.
 
 ## Not implemented yet
 
