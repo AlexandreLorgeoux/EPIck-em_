@@ -27,6 +27,7 @@ describe("navigationFor", () => {
   it("adds the administration for admins", () => {
     expect(labels(navigationFor("admin"))).toEqual([
       ["Explorer", ["Accueil", "Tournois"]],
+      ["Mon espace", ["Mes pronostics"]],
       [
         "Administration",
         ["Vue d'ensemble", "Jeux", "Tournois", "Équipes", "Joueurs"],
