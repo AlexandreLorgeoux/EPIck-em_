@@ -13,7 +13,7 @@ everything after it, predictions included.
 | Double elimination | Done (ticket #75) | `double-elimination.ts` |
 | Round robin | Done (ticket #76) | `round-robin.ts` |
 | Swiss | Done (ticket #77) | `swiss.ts` |
-| Free-for-all | Planned (ticket #78) | |
+| Free-for-all | Done (ticket #78) | `ffa.ts` |
 
 A round robin or a Swiss stage can lead to a final bracket: see
 [Stage chaining](#stage-chaining) (ticket #79, `stages.ts`).
@@ -279,6 +279,65 @@ impossible round, and the Buchholz and head-to-head tiebreaks.
 a match is left, refused after the last), a full stage without a rematch,
 byes, the best-of, access rules, draws refused, and standings after each
 result compared with a full rebuild.
+
+## Free-for-all
+
+Every match is a **lobby** of 2 to 16 participants, ranked by placement:
+1 for the winner. Each place is worth points from the stage's scale, and
+the standings sum them over the rounds. Settings, in `stage.params`:
+`rounds` (3 by default), `lobbySize` (16 at most), `points` (the 1st, 2nd...
+place, `[10, 7, 5, 4, 3, 2, 1]` by default, never growing; a place past the
+list is worth 0) and `cuts`.
+
+### Rounds and lobbies
+
+Rounds are made one at a time, like Swiss rounds: round 1 when the stage
+starts, then `POST /tournaments/:id/bracket/rounds` once every lobby of
+the round is decided. Participants are ranked (by seed for round 1, by the
+standings after) and dealt by snake into as few lobbies as the size
+allows, so their sizes differ by one at most and every lobby gets strong
+and weak participants alike: 7 participants in lobbies of 4 give 1, 4, 5
+and 2, 3, 6, 7. Lobbies are labelled "Lobby 1", "Lobby 2"... across the
+stage, and are fixed once made.
+
+A **cut** (`{ afterRound, keep }`) keeps only the `keep` best of a round
+for the next one. Cuts come after different rounds, before the last, and
+keep fewer participants than play the round. The number of lobbies in all
+is known when the stage starts, so the tournament is finished once the
+last round is played.
+
+### Results
+
+The admin enters the place of each participant (`POST
+/matches/:id/placements`), each place once. The lobby is decided, won by
+the 1st place; nobody "loses" it. A correction is a new version with a
+reason, and moves the standings; a result naming other teams than the
+lobby holds is stale, as in a bracket. For predictions, a lobby counts as
+round 1 and only its winner is predicted, without a score.
+
+### Standings
+
+Participants cut from a round rank after everybody who plays it. Then by
+points and, between participants on the same points:
+
+1. **Best placement**: the best place reached in a lobby;
+2. **Wins**: the number of 1st places;
+3. **Seed**.
+
+`stage_standing.best_placement` keeps the best place, `wins` the 1st
+places, and `tiebreak` says which rule put a row ahead of the next one
+("Devant Bravo grâce à sa meilleure place dans un lobby").
+
+### Tests
+
+`ffa.spec.ts` checks the points scale (places past it worth 0), round
+sizes after cuts, lobbies by snake, a lobby's outcome and stale results,
+points summed over rounds, the best placement, wins and seed tiebreaks,
+cut participants ranked last, and wrong placements.
+`test/ffa.e2e-spec.ts` covers generation and refused settings, placements
+scored and refused next to their slot, a correction compared with a full
+rebuild, a prediction on a lobby's winner, the next round from the
+standings, and a cut.
 
 ## Stage chaining
 

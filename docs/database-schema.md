@@ -188,7 +188,9 @@ erDiagram
     int rounds_won
     int rounds_lost
     int points
-    enum tiebreak "head_to_head, round_difference, rounds_won, seed"
+    int buchholz
+    int best_placement
+    enum tiebreak "buchholz, head_to_head, round_difference, rounds_won, best_placement, wins, seed"
   }
   match_slot {
     uuid id PK
@@ -305,7 +307,7 @@ These rules live in the migration, not only in the API code:
 | Rule | How |
 | --- | --- |
 | A registration enters a team or a player, never both or neither | `CHECK` constraint `registration_one_participant` |
-| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat` |
+| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`. |
 | Only a `choice` statistic has options, and a statistic has a name | `CHECK` constraints `game_stat_options_match_type` and `game_stat_name_not_blank` |
 | A round statistic value is about one team or one player at most, and holds exactly one value | `CHECK` constraints `round_stat_one_subject` and `round_stat_one_value` |
 | A statistic or a player that results use is never deleted | Foreign keys from `round_stat` with `ON DELETE RESTRICT` (the API hides the statistic instead) |
@@ -336,17 +338,19 @@ The API shows a `status` of `draft`, `running` or `finished`, but only `lifecycl
 
 1. Seeds go to `registration.seed`: the order set with `PUT /tournaments/:id/seeding` (manual), or a random draw (auto).
 2. One `stage` (its `format`, and `params.grandFinalReset` for double elimination), one `match` per bracket match with its `bracket` (`winners`, `losers` or `grand_final`) and `best_of`, and two `match_slot` rows per match saying where each participant comes from: a seed, a bye, or the winner or loser of an earlier match.
-3. For a round robin, one `pool` per group ("A", "B"...), its members in `pool_member` (seed inside the group, `assigned_by`), and each match points to its pool. A Swiss stage has one pool with every team; `POST /tournaments/:id/bracket/rounds` adds the matches of each next round once the current one is decided.
+3. For a round robin, one `pool` per group ("A", "B"...), its members in `pool_member` (seed inside the group, `assigned_by`), and each match points to its pool. A Swiss stage has one pool with every team; `POST /tournaments/:id/bracket/rounds` adds the matches of each next round once the current one is decided. An FFA stage (ticket #78) has one pool too, and its matches are lobbies of 2 to 16 slots: it takes `rounds` (3 by default, 20 at most), `lobbySize` (16 by default), `placementPoints` (points of the 1st, 2nd... place, never growing, `[10, 7, 5, 4, 3, 2, 1]` by default) and `cuts` (`{ "afterRound": 1, "keep": 8 }`), kept in `stage.params` with the number of lobbies planned in all (`lobbies`). Round 1 is made at once; `POST /tournaments/:id/bracket/rounds` makes the lobbies of the next round from the standings, after the cut.
 4. The engine (`apps/api/src/engine`) computes layer 1 of the cascade, and the derived `slot_assignment` and `match_outcome` rows are written with `app.recompute` on. A team facing a bye is already through to the next round.
 5. With `finalStage` (ticket #79, round robin or Swiss only), a second `stage` (position 2, "Phase finale") is planned at once: a single or double elimination bracket (`format`, `bestOf`, `grandFinalReset`) for the teams that go through. Its first-round slots are `stage_rank` feeders: `feeder_stage_id`, `feeder_pool_id` (the group) and `feeder_rank` ("first of group A"). With `seeding: "auto"`, the first `perGroup` (2 by default) of every group go through, the first of every group as the best seeds; with `seeding: "manual"`, `placements` lists `{ "group": "A", "rank": 1 }` in seed order. The first stage's `advance_count` is the number of teams that go through, and the final's matches are numbered after the first stage's.
 
 The best seeds meet as late as possible (1 plays 8, 4 plays 5...), and byes go to the top seeds when the number of teams is not a power of two. How double elimination places the losers and plays the grand final is in [tournament-formats.md](./tournament-formats.md).
 
-`GET /tournaments/:id/bracket` returns the rounds in play order, each with its `bracket` and `round`: the winners bracket, then the losers bracket, then the grand final. For a round robin, `stage.points` gives the points scale and `groups` lists each group with its `standings` (rank, team, played, wins, draws, losses, rounds won and lost, points, and the `tiebreak` that puts a team ahead of the next one on the same points) and its `rests` (who sits out each round); each match has its `group`. A Swiss stage has `stage.swissRounds` (rounds in all), one group whose standings add `buchholz`, and its `rests` are the byes. Other formats have `groups: []`. Each match has its `bestOf`, `winnerTo` and `loserTo` (the match its winner and its loser play next, `{ id, label }` or null), and each slot its `from` (`{ kind: "winner" | "loser", match }`, or `{ kind: "rank", stage, group, rank }` in a final stage, `group` being null after a Swiss stage; null for a seed or a bye).
+`GET /tournaments/:id/bracket` returns the rounds in play order, each with its `bracket` and `round`: the winners bracket, then the losers bracket, then the grand final. For a round robin, `stage.points` gives the points scale and `groups` lists each group with its `standings` (rank, team, played, wins, draws, losses, rounds won and lost, points, and the `tiebreak` that puts a team ahead of the next one on the same points) and its `rests` (who sits out each round); each match has its `group`. A Swiss stage has `stage.swissRounds` (rounds in all), one group whose standings add `buchholz`, and its `rests` are the byes. An FFA stage has `stage.ffa` (`rounds`, `lobbySize`, `points`, `cuts`), one group whose standings add `bestPlacement`, `rests` listing the teams a cut left out of each round, and each slot of a played lobby its `placement` and `points`. Other formats have `groups: []`. Each match has its `bestOf`, `winnerTo` and `loserTo` (the match its winner and its loser play next, `{ id, label }` or null), and each slot its `from` (`{ kind: "winner" | "loser", match }`, or `{ kind: "rank", stage, group, rank }` in a final stage, `group` being null after a Swiss stage; null for a seed or a bye).
 
 It returns one stage: `?stage=2` asks for the second, and without it the stage being played (the first one not complete, or the last one). `stage.position` says which, and `stages` lists every stage with its `position`, `name`, `format` and `state`: `waiting` until the stage before it is complete, then `running`, then `complete` once every match is decided (every round paired too, for a Swiss stage). Each group gives the `qualifying` ranks that go on to the next stage. A result, a schedule change or a best-of change returns the stage of the match it changed.
 
 ## Match results
+
+An FFA lobby takes `POST /matches/:id/placements` instead (ticket #78), admin only: `{ "placements": [2, 1, 3] }`, the place of each slot in slot order, each place from 1 to the number of slots once. A wrong place is reported next to its slot (`placements.1`). The placements are stored as one round (`round_score.placement`), with the entrants, as a new result version with a `reason` for a correction; the same transaction recomputes the standings and the predictions. `POST /matches/:id/result` refuses a lobby, and the placements route refuses a duel (409).
 
 `POST /matches/:id/result` (ticket #24), admin only, takes `{ "scores": [3, 1], "winnerSlot": 1 }`, scores in slot order. In one transaction:
 

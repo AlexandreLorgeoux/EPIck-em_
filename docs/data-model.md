@@ -80,7 +80,7 @@ Five rules drive every choice below.
 | *QuestionResolution* | derived | Correct answer of a question, or why it is cancelled. |
 | *AnswerScore* | derived | Points earned by one answer. |
 | *LeaderboardEntry* | derived | Rank and points of a user in a leaderboard. |
-| *MatchPlacement* | derived | Placement and points of each participant in a match. |
+| *MatchPlacement* | derived | Placement and points of each participant in a match. Not stored for now: an FFA lobby's places are read from its result (`RoundScore.placement`) and its points from the stage's scale. |
 | *BracketPickScore* | derived | Points earned by one bracket pick. |
 | *PredictionDistribution* | derived | Share of the public that chose each option. |
 | *UserBadge* | derived | Badges and titles earned by a user. |
