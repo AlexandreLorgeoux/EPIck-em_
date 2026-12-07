@@ -60,6 +60,11 @@ const fieldRules: {
       `«${label}» n'est pas une adresse valide : vérifie qu'elle a la forme nom@exemple.fr.`,
   },
   {
+    pattern: /^currentPassword is wrong/,
+    explain: (_, label) =>
+      `«${label}» ne correspond pas à ton mot de passe actuel : vérifie-le, majuscules comprises.`,
+  },
+  {
     pattern: /^\w+ must be a string/,
     explain: (_, label) => `«${label}» est obligatoire : remplis ce champ.`,
   },
@@ -228,6 +233,11 @@ const fieldRules: {
     pattern: /^\w+ must be a valid UUID/,
     explain: (_, label) =>
       `«${label}» n'est pas valide : choisis une option de la liste.`,
+  },
+  // Last: the more precise "... is required to ..." rules come first
+  {
+    pattern: /^\w+ is required$/,
+    explain: (_, label) => `«${label}» est obligatoire : remplis ce champ.`,
   },
 ];
 

@@ -267,6 +267,46 @@ describe('Leaderboard and live events (e2e)', () => {
         .expect(404);
     });
 
+    it('ranks everyone across the public tournaments, drafts left out', async () => {
+      const winter = await running('Winter Cup');
+      const spring = await running('Spring Cup');
+      const hidden = await running('Hidden Cup');
+      const both = await user('Both');
+      await predict(both.cookie, winter.match1.id, winter.teamIds[0]);
+      await predict(both.cookie, spring.match1.id, spring.teamIds[0]);
+      const one = await user('One');
+      await predict(one.cookie, winter.match1.id, winter.teamIds[0]);
+      await predict(one.cookie, hidden.match1.id, hidden.teamIds[0]);
+      for (const t of [winter, spring, hidden]) {
+        await enter(t.match1.id, [3, 1], 1);
+      }
+      // Back to a draft: its points no longer count anywhere public
+      await prisma.tournament.update({
+        where: { id: hidden.id },
+        data: { lifecycle: 'draft' },
+      });
+
+      const res = await as(one.cookie).get('/leaderboard').expect(200);
+      const entries = res.body.entries as Entry[];
+      expect(entries.map((e) => e.user.displayName)).toEqual(['Both', 'One']);
+      expect(entries[0].points).toBe(2 * entries[1].points);
+      expect(res.body.total).toBe(2);
+      expect(res.body.me).toMatchObject({
+        rank: 2,
+        user: { displayName: 'One' },
+      });
+
+      // Public, without "me"; paged like a tournament leaderboard
+      const anonymous = await request(server())
+        .get('/leaderboard?pageSize=1&page=2')
+        .expect(200);
+      expect(anonymous.body.me).toBeNull();
+      expect(
+        (anonymous.body.entries as Entry[]).map((e) => e.user.displayName),
+      ).toEqual(['One']);
+      await request(server()).get('/leaderboard?page=0').expect(400);
+    });
+
     it('explains a wrong page', async () => {
       const { id } = await running();
       const res = await request(server())

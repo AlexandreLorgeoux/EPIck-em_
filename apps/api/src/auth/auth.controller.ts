@@ -4,7 +4,9 @@ import {
   Get,
   Headers,
   HttpCode,
+  Patch,
   Post,
+  Put,
   Req,
   Res,
   UseGuards,
@@ -21,8 +23,10 @@ import {
 import type { AuthUser } from './auth-user.js';
 import { AuthService, SignedIn } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { Public } from './roles.decorator.js';
 
 // httpOnly: scripts cannot read the tokens. SameSite=Lax: other sites cannot
@@ -93,6 +97,22 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
+  }
+
+  // The signed-in user's own account: display name, then password
+  @Patch('me')
+  updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.auth.updateProfile(user.id, dto);
+  }
+
+  @Put('me/password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+  ) {
+    await this.auth.changePassword(user.id, dto, refreshCookie(req));
   }
 
   private setCookies(res: Response, signedIn: SignedIn) {

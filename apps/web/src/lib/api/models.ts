@@ -306,3 +306,6 @@ export interface Leaderboard {
   // The signed-in user's own row, wherever it is
   me: LeaderboardEntry | null;
 }
+
+// GET /leaderboard: every public tournament together, without live events
+export type OverallLeaderboard = Omit<Leaderboard, "version">;

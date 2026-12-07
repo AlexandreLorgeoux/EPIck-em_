@@ -77,4 +77,12 @@ describe("decideAccess", () => {
     });
     expect(decideAccess("/account", "", null, rules).kind).toBe("login");
   });
+
+  it("keeps the user's own space for signed-in users", () => {
+    expect(decideAccess("/me/profile", "", plainUser)).toEqual({
+      kind: "allow",
+    });
+    expect(decideAccess("/me/tournaments", "", null).kind).toBe("login");
+    expect(decideAccess("/leaderboards", "", null)).toEqual({ kind: "allow" });
+  });
 });

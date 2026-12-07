@@ -407,6 +407,8 @@ Signing in sets two httpOnly cookies. The **access token** is a signed JWT valid
 - `POST /auth/refresh` replaces the refresh token: the old one stops working at once.
 - `POST /auth/logout` and a role change set `revoked_at`, so the session cannot be refreshed any more.
 - Passwords are stored as argon2id hashes in `user.password_hash`, never in clear.
+- `PATCH /auth/me` changes the signed-in user's `displayName` (trimmed, 2 to 32 characters).
+- `PUT /auth/me/password` takes `currentPassword` and `newPassword` (8 to 128 characters) and answers 204. A wrong current password is a 400 on `currentPassword`, so a session left open cannot take the account over. Every other session of the user is revoked; the one that made the change stays.
 
 ## Predictions and scoring
 
@@ -449,6 +451,7 @@ Leaderboard and live updates, ticket #52 (public, with the same visibility as th
 | Endpoint | Does |
 | --- | --- |
 | `GET /tournaments/:id/leaderboard?page=1&pageSize=20` | Everyone who predicted, with `rank`, `user` (id and display name only), `points`, `correctPicks` and `predictions`. Ranked by points, then correct picks, then the earliest first prediction; the user id ends any tie, so the order is stable. `total` for paging, `me` for the signed-in user's own row, and the `version`. |
+| `GET /leaderboard?page=1&pageSize=20` | The overall ranking (#87): the same entries, ranking and `me`, summed over every tournament that is not a draft. No `version`: it has no live events. |
 | `PUT /tournaments/:id/bracket/best-of` | Admin only. Sets the best-of (`1`, `3` or `5`) of every match of a round: `{ "bracket": "losers", "round": 2, "bestOf": 3 }`. Refused once a match of the round has a result (409); an unknown round gives a 404. Each change is logged (`best_of_changed`) and sends a `bracket` event. |
 | `PUT /matches/:id/schedule` | Admin only. Sets the start of a match (`scheduledAt`, ISO 8601 with a time zone, stored in UTC) or clears it (`null`). Predictions lock at that time. A bye or a played match is refused (409); a time already passed can no longer change, nor be cleared (409), so locked predictions never reopen; a new time must be in the future (400). Each change is logged (`schedule_changed`) and sends a `bracket` event. |
 | `GET /tournaments/:id/events` | Server-sent events. `sync` first, then `match-result` (with `matchId`), `bracket` and `leaderboard` right after each result or correction is committed, and `leaderboard` after a scoring change. A comment every 25 s keeps the connection open. While the server stops, open streams end and new ones get a 503: the client opens another later, and the version in `sync` tells it whether to read again. |

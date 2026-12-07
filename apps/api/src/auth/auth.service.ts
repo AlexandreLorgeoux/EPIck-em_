@@ -3,10 +3,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { fieldException } from '../common/validation-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { REFRESH_TOKEN_TTL_DAYS } from './auth.config.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
 
@@ -140,6 +143,53 @@ export class AuthService {
     });
     if (!user) throw new UnauthorizedException('This account no longer exists');
     return user;
+  }
+
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    await this.me(userId);
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { displayName: dto.displayName },
+      select: publicUser,
+    });
+  }
+
+  /**
+   * Needs the current password, so a session left open cannot take the
+   * account over. Every other session is signed out; the one that made the
+   * change (its refresh token) stays.
+   */
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    refreshToken: string | undefined,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('This account no longer exists');
+    const valid = user.passwordHash
+      ? await this.passwords.verify(user.passwordHash, dto.currentPassword)
+      : false;
+    if (!valid) {
+      throw fieldException('currentPassword', 'currentPassword is wrong');
+    }
+    const keep = refreshToken
+      ? this.tokens.hashRefreshToken(refreshToken)
+      : undefined;
+    const passwordHash = await this.passwords.hash(dto.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      }),
+      this.prisma.session.updateMany({
+        where: {
+          userId,
+          revokedAt: null,
+          ...(keep ? { tokenHash: { not: keep } } : {}),
+        },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
   }
 
   private async startSession(

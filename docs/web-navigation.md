@@ -55,3 +55,10 @@ The current page is the entry with the longest `href` the path is equal to or be
 - `MatchCard` (`components/match`) is the one card for a match in a list: where it is played, its state (LIVE badge, relative start time, Terminé), one row per team with its score, the winner marked in words. The bracket tab keeps its own tree and table views.
 - "Mes pronostics": `/me/predictions` (signed-in only, rule in `lib/routes.ts`) lists every prediction by tournament, newest first, with points, rank and a status filter; open ones link to where they can still change. The same view, for one tournament, is its "Mes pronostics" tab (`/tournaments/<slug>/predictions`), shown to signed-in users. Pending predictions update live.
 - Loading states are skeletons the size of the content (`components/skeleton.tsx`), with a status sentence for screen readers.
+
+## Pages of the sidebar (#87)
+
+- Classements (`/leaderboards`, public): the overall ranking from `GET /leaderboard`. A signed-in user's place is written above the table ("Tu es 12e sur 40 avec 18 points."), and their row, marked "(toi)" with `aria-current`, comes first in the table when it is on another page: nobody scrolls to find it.
+- Mon espace (`/me/...`) needs an account: `accessRules` sends a visitor to the login page and back.
+  - Mes tournois (`/me/tournaments`): every tournament the user predicted in, read from `GET /me/predictions`, with their place (`me` of the tournament leaderboard), points and number of predictions. A ranking that fails to load does not hide the tournament.
+  - Mon profil (`/me/profile`): name and email, a form for the display name and one for the password, which needs the current one. API errors show next to the field in French (`lib/forms/explain.ts`). After a new name, the session is refreshed so the sidebar shows it at once.

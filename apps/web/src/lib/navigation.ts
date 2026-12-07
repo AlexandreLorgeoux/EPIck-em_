@@ -33,13 +33,7 @@ export const navigation: readonly NavSection[] = [
     entries: [
       { label: "Accueil", href: routes.home, icon: "home" },
       { label: "Tournois", href: routes.tournaments, icon: "trophy" },
-      // #87
-      {
-        label: "Classements",
-        href: "/leaderboards",
-        icon: "podium",
-        hidden: true,
-      },
+      { label: "Classements", href: routes.leaderboards, icon: "podium" },
       {
         label: "Dashboard en direct",
         href: "/live",
@@ -58,14 +52,8 @@ export const navigation: readonly NavSection[] = [
         href: routes.myPredictions,
         icon: "target",
       },
-      // #87
-      {
-        label: "Mes tournois",
-        href: "/me/tournaments",
-        icon: "flag",
-        hidden: true,
-      },
-      { label: "Mon profil", href: "/me/profile", icon: "user", hidden: true },
+      { label: "Mes tournois", href: routes.me.tournaments, icon: "flag" },
+      { label: "Mon profil", href: routes.me.profile, icon: "user" },
     ],
   },
   {

@@ -201,6 +201,101 @@ describe('Authentication and roles (e2e)', () => {
     });
   });
 
+  describe('own account', () => {
+    const cookiesOf = (res: request.Response) =>
+      Object.values(setCookies(res)).map((c) => c.split(';')[0]);
+
+    it('changes the display name, trimmed, and refuses a bad one per field', async () => {
+      const signedIn = await register(account()).expect(201);
+      const cookie = cookiesOf(signedIn);
+
+      const res = await request(server())
+        .patch('/auth/me')
+        .set('Cookie', cookie)
+        .send({ displayName: '  Ninon  ' })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        displayName: 'Ninon',
+        email: 'zywoo@example.test',
+      });
+      expect(res.body).not.toHaveProperty('passwordHash');
+
+      const bad = await request(server())
+        .patch('/auth/me')
+        .set('Cookie', cookie)
+        .send({ displayName: 'N' })
+        .expect(400);
+      expect(bad.body.errors).toEqual({
+        displayName: ['displayName must be between 2 and 32 characters'],
+      });
+    });
+
+    it('needs to be signed in', async () => {
+      await request(server())
+        .patch('/auth/me')
+        .send({ displayName: 'Ninon' })
+        .expect(401);
+      await request(server())
+        .put('/auth/me/password')
+        .send({ currentPassword: PASSWORD, newPassword: 'new long phrase' })
+        .expect(401);
+    });
+
+    it('refuses a new password without the right current one', async () => {
+      const cookie = cookiesOf(await register(account()).expect(201));
+      const res = await request(server())
+        .put('/auth/me/password')
+        .set('Cookie', cookie)
+        .send({ currentPassword: 'not it', newPassword: 'new long phrase' })
+        .expect(400);
+      expect(res.body.errors).toEqual({
+        currentPassword: ['currentPassword is wrong'],
+      });
+      const short = await request(server())
+        .put('/auth/me/password')
+        .set('Cookie', cookie)
+        .send({ currentPassword: PASSWORD, newPassword: 'short' })
+        .expect(400);
+      expect(Object.keys(short.body.errors)).toEqual(['newPassword']);
+    });
+
+    it('changes the password, keeps this session and signs out the others', async () => {
+      const here = cookiesOf(await register(account()).expect(201));
+      const elsewhere = cookiesOf(
+        await request(server())
+          .post('/auth/login')
+          .send({ email: 'zywoo@example.test', password: PASSWORD })
+          .expect(200),
+      );
+
+      await request(server())
+        .put('/auth/me/password')
+        .set('Cookie', here)
+        .send({ currentPassword: PASSWORD, newPassword: 'new long phrase' })
+        .expect(204);
+
+      const refreshOf = (cookies: string[]) =>
+        cookies.find((c) => c.startsWith(`${REFRESH_COOKIE}=`))!;
+      await request(server())
+        .post('/auth/refresh')
+        .set('Cookie', refreshOf(here))
+        .expect(200);
+      await request(server())
+        .post('/auth/refresh')
+        .set('Cookie', refreshOf(elsewhere))
+        .expect(401);
+      // Only the new password signs in now
+      await request(server())
+        .post('/auth/login')
+        .send({ email: 'zywoo@example.test', password: PASSWORD })
+        .expect(401);
+      await request(server())
+        .post('/auth/login')
+        .send({ email: 'zywoo@example.test', password: 'new long phrase' })
+        .expect(200);
+    });
+  });
+
   describe('roles', () => {
     let admin: Awaited<ReturnType<typeof signedInAs>>;
 
