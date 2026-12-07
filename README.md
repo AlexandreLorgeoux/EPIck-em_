@@ -23,6 +23,23 @@ place.
 Copier `.env.example` en `.env` et renseigner les valeurs (voir les
 commentaires du fichier). Ne jamais committer de fichier `.env`.
 
+## Démo
+
+`npm run db:seed -w apps/api` (ou `docker compose --profile demo run --rm seed`
+avec Docker) remplace les données de démo : un tournoi par format (élimination
+directe, poules puis double élimination avec un match en direct, système
+suisse, FFA), à moitié joués, avec des pronostics. Tout est fictif. Le relancer
+repart de zéro sans rien dupliquer. Détails :
+[docs/database-schema.md](./docs/database-schema.md#demo-data).
+
+| Compte | Rôle | Mot de passe en local | En production |
+| --- | --- | --- | --- |
+| `admin@demo.oracup.test` | admin : saisie des résultats | `oracup-admin-demo` | `DEMO_ADMIN_PASSWORD` |
+| `spectateur@demo.oracup.test` | spectateur, avec des pronostics | `oracup-spectateur-demo` | `DEMO_USER_PASSWORD` |
+
+En production (`NODE_ENV=production`), les mots de passe viennent uniquement
+des variables d'environnement : sans elles, le compte n'est pas créé.
+
 ## Contribuer
 
 Installation pas à pas, stratégie de branches, convention de commits et
