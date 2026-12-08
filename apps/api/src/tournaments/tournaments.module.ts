@@ -1,0 +1,55 @@
+import { Module } from '@nestjs/common';
+import { BracketRecomputeService } from './bracket-recompute.service.js';
+import { BracketController } from './bracket.controller.js';
+import { BracketService } from './bracket.service.js';
+import { RoundBestOfService } from './round-best-of.service.js';
+import { SwissRoundsService } from './swiss-rounds.service.js';
+import { LeaderboardController } from './leaderboard.controller.js';
+import { OverallLeaderboardController } from './overall-leaderboard.controller.js';
+import { LeaderboardService } from './leaderboard.service.js';
+import {
+  MatchPlacementsController,
+  MatchResultsController,
+} from './match-results.controller.js';
+import { MatchPlacementsService } from './match-placements.service.js';
+import { FfaRoundsService } from './ffa-rounds.service.js';
+import { MatchResultsService } from './match-results.service.js';
+import { MatchScheduleController } from './match-schedule.controller.js';
+import { MatchScheduleService } from './match-schedule.service.js';
+import { ScoringController } from './scoring.controller.js';
+import { ScoringService } from './scoring.service.js';
+import { TournamentEventsService } from './tournament-events.service.js';
+import { TournamentTeamsController } from './tournament-teams.controller.js';
+import { TournamentTeamsService } from './tournament-teams.service.js';
+import { TournamentsController } from './tournaments.controller.js';
+import { TournamentsService } from './tournaments.service.js';
+
+@Module({
+  controllers: [
+    TournamentsController,
+    TournamentTeamsController,
+    BracketController,
+    MatchResultsController,
+    MatchPlacementsController,
+    MatchScheduleController,
+    ScoringController,
+    LeaderboardController,
+    OverallLeaderboardController,
+  ],
+  providers: [
+    TournamentsService,
+    TournamentTeamsService,
+    BracketService,
+    BracketRecomputeService,
+    MatchResultsService,
+    MatchPlacementsService,
+    MatchScheduleService,
+    RoundBestOfService,
+    SwissRoundsService,
+    FfaRoundsService,
+    ScoringService,
+    LeaderboardService,
+    TournamentEventsService,
+  ],
+})
+export class TournamentsModule {}

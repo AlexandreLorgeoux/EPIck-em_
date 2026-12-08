@@ -54,10 +54,32 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Demo data (ticket #88), on demand only:
+  # docker compose --profile demo run --rm seed
+  seed:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: run
+    command: ["node", "apps/api/dist/seed/main.js"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+    environment:
+      # Server components call the API directly, inside the Docker network
+      API_URL: http://api:4000
+      # Verifies session tokens before protected pages render (src/proxy.ts)
+      AUTH_SECRET: ${AUTH_SECRET}
     ports:
       - "3000:3000"
     depends_on:

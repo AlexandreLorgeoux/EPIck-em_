@@ -1,0 +1,64 @@
+# Web navigation
+
+Every page of the web app sits in one frame (`apps/web/src/components/shell`): a skip link, the sidebar and `<main id="contenu">`. Pages start with their own `h1`.
+
+## Add a page to the sidebar
+
+The sidebar reads a single config, `apps/web/src/lib/navigation.ts`. To add a page, add an entry to the right section:
+
+```ts
+{ label: "Mes pronostics", href: routes.myPredictions, icon: "target" },
+```
+
+- `label`: French, short; it is also the tooltip of the collapsed rail.
+- `href`: from `lib/routes.ts`, never a path written by hand.
+- `icon`: a name from `components/shell/nav-icon.tsx`. A new icon follows the design system set (24px grid, 2px rounded stroke).
+- `hidden: true` keeps an entry out of the sidebar until its page exists. The sidebar never shows a dead link: remove the flag in the ticket that builds the page.
+
+Who sees an entry is set per section with `audience`:
+
+| Audience | Who | Sections today |
+|---|---|---|
+| `everyone` | anyone, signed in or not | Explorer |
+| `signed-in` | any signed-in role | Mon espace |
+| `admin` | admins only | Administration |
+
+A section with no visible entry is left out with its heading. The audience only hides links: the API checks every request, and `src/proxy.ts` (rules in `lib/routes.ts`) refuses the page itself.
+
+The current page is the entry with the longest `href` the path is equal to or below (`/admin/teams/42` is "Équipes"). `/` and `/admin` only match themselves.
+
+## No flicker
+
+- The session is read on the server (`lib/auth/server-user.ts`), so the first HTML already holds the right menu and account. The proxy renews an expired access token on every page first. Until the request-time part arrives, the static shell shows the public menu and keeps the room of the account block.
+- The collapsed rail is stored in `localStorage` and restored by a script in `<head>` before the first paint (`components/shell/sidebar-collapse.ts`).
+
+## Behaviour and accessibility
+
+- From 1024px wide: a sticky sidebar, collapsible to an icon rail. In the rail, the words become tooltips shown on hover and on keyboard focus, and stay the links' accessible names.
+- Below 1024px (phones, and a laptop at 200% zoom): a top bar with a "Menu" button opening a drawer (`<dialog>`): focus moves inside and Tab stays there, Escape or a click beside it closes, focus returns to the button, and the page behind does not scroll.
+- One `<nav aria-label="Principale">`, sections under `h2` headings, current page marked with `aria-current="page"` and a thick bar (not only a color).
+- Tests: `components/shell/*.test.tsx` (roles, current page, collapse, drawer, axe) and `lib/navigation.test.ts`.
+
+## Signing in and moving between the site and the administration
+
+- After signing in with no `?next=`, an admin lands on `/admin` and everyone else on the home page (`landingFor` in `lib/auth/return-path.ts`). A `?next=` on the site always wins.
+- A signed-in user who opens `/login` or `/register` is sent by the proxy straight to that page, before anything renders.
+- Public pages and admin pages share the same frame and session: no second sign-in. Every admin page starts with the "Espace administration" bar (`app/admin/layout.tsx`), with a link back to the public site.
+- Shortcuts between the two views of the same thing: `AdminShortcut` ("Gérer ce tournoi") shows on a public page for admins only; the admin tournament page links to its public page once the tournament has started (drafts are not public).
+- Signing out keeps the user on a public page, rendered again for a visitor, and leaves a page that needs an account for the home page. A toast confirms it.
+
+## Public pages
+
+- Home (`app/(site)/page.tsx`): matches live, the next ones by start time, the running tournaments with their live count, then the finished ones with their winner. Built from the cached public reads (`lib/api/public-feed.ts`).
+- A tournament has one page per tab, so a link opens the right one: Aperçu (`/tournaments/<slug>`), Arbre (`/bracket`), Classement (`/leaderboard`). The layout holds the header and the tabs; the header shows the one action that matters now (`mainAction` in `lib/matches.ts`): Pronostiquer, Voir le direct, Voir les résultats or Voir l'arbre.
+- Aperçu: live, next and last matches, kept up to date by the live events, in place, with changes said politely to screen readers.
+- `MatchCard` (`components/match`) is the one card for a match in a list: where it is played, its state (LIVE badge, relative start time, Terminé), one row per team with its score, the winner marked in words. The bracket tab keeps its own tree and table views.
+- "Mes pronostics": `/me/predictions` (signed-in only, rule in `lib/routes.ts`) lists every prediction by tournament, newest first, with points, rank and a status filter; open ones link to where they can still change. The same view, for one tournament, is its "Mes pronostics" tab (`/tournaments/<slug>/predictions`), shown to signed-in users. Pending predictions update live.
+- Loading states are skeletons the size of the content (`components/skeleton.tsx`), with a status sentence for screen readers.
+
+## Pages of the sidebar (#87)
+
+- Classements (`/leaderboards`, public): the overall ranking from `GET /leaderboard`. A signed-in user's place is written above the table ("Tu es 12e sur 40 avec 18 points."), and their row, marked "(toi)" with `aria-current`, comes first in the table when it is on another page: nobody scrolls to find it.
+- Mon espace (`/me/...`) needs an account: `accessRules` sends a visitor to the login page and back.
+  - Mes tournois (`/me/tournaments`): every tournament the user predicted in, read from `GET /me/predictions`, with their place (`me` of the tournament leaderboard), points and number of predictions. A ranking that fails to load does not hide the tournament.
+  - Mon profil (`/me/profile`): name and email, a form for the display name and one for the password, which needs the current one. API errors show next to the field in French (`lib/forms/explain.ts`). After a new name, the session is refreshed so the sidebar shows it at once.

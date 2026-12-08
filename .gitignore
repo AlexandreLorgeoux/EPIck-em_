@@ -69,3 +69,7 @@ Thumbs.db
 *.pem
 *.sqlite
 tmp/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
