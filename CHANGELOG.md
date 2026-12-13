@@ -16,6 +16,17 @@ each sprint.
 - `AGENTS.md` with the project context for AI assistants, and the AI
   declaration in the README.
 
+### Changed
+
+- Web palette: neutral surfaces and text are warm paper and stone tones, and
+  the brand green is kept for actions and states, so the interface no longer
+  reads as all green; a unit test checks the contrast pairs of the charter.
+
+### Fixed
+
+- The sidebar stays in place while the page scrolls, and scrolls on its own
+  only when its content overflows.
+
 ## [0.3.0] - 2026-11-30
 
 First tagged version: sprints 1 to 3.
