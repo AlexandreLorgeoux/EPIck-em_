@@ -105,7 +105,9 @@ erDiagram
     uuid id PK
     text email UK
     text display_name
-    enum role "admin, player, user"
+    enum role "admin, player, user: the profile in use"
+    bool player_profile "enabled once a player is linked"
+    bool admin_profile "enabled with the account password"
     bool is_synthetic
     text password_hash "argon2id, null if no sign-in"
   }
@@ -414,9 +416,11 @@ A tournament still names its game by text (`POST /tournaments` with `game`): an 
 Signing in sets two httpOnly cookies. The **access token** is a signed JWT valid 15 minutes, checked without a database read. The **refresh token** is random, valid 7 days, and only its SHA-256 hash is stored in `session`, so a database leak does not expose usable tokens.
 
 - `POST /auth/refresh` replaces the refresh token: the old one stops working at once.
-- `POST /auth/logout` and a role change set `revoked_at`, so the session cannot be refreshed any more.
+- `POST /auth/logout` sets `revoked_at`, so the session cannot be refreshed any more.
 - Passwords are stored as argon2id hashes in `user.password_hash`, never in clear.
 - `PATCH /auth/me` changes the signed-in user's `displayName` (trimmed, 2 to 32 characters).
+- `PATCH /auth/me/profile` with `{ profile: "spectator" | "player" | "admin", password? }` moves the account between its profiles and answers the user; the access cookie is reissued for the new profile. The spectator profile is always available; the player profile only once a player is linked to the account (403 otherwise); the admin profile the first time with the account password (400 on `password`), then without it. Switching profiles never disables one.
+- `GET /users` stays a read-only list for administrators: no one changes another account's profiles.
 - `PUT /auth/me/password` takes `currentPassword` and `newPassword` (8 to 128 characters) and answers 204. A wrong current password is a 400 on `currentPassword`, so a session left open cannot take the account over. Every other session of the user is revoked; the one that made the change stays.
 
 ## Predictions and scoring

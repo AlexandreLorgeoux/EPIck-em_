@@ -15,6 +15,10 @@ each sprint.
   rejects commit messages that break the convention.
 - `AGENTS.md` with the project context for AI assistants, and the AI
   declaration in the README.
+- One account, three profiles: spectator from sign-up, player once a player is
+  linked, admin enabled with the account password; the account menu and the
+  profile page move between them, and admin-only actions are refused on the
+  other profiles (#112).
 
 ## [0.3.0] - 2026-11-30
 

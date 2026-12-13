@@ -78,7 +78,7 @@ async function context(app: INestApplicationContext) {
   const organizer = await synthetic(ORGANIZER_EMAIL, 'Organisatrice démo');
   await prisma.user.update({
     where: { id: organizer.id },
-    data: { role: 'admin' },
+    data: { role: 'admin', adminProfile: true },
   });
   const users = [];
   for (const [i, pseudo] of PSEUDOS.entries()) {

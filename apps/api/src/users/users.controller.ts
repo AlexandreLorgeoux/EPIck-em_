@@ -1,11 +1,9 @@
-import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import type { AuthUser } from '../auth/auth-user.js';
-import { CurrentUser } from '../auth/current-user.decorator.js';
+import { Controller, Get } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator.js';
-import { uuidParam } from '../common/uuid-param.pipe.js';
-import { UpdateRoleDto } from './dto/update-role.dto.js';
 import { UsersService } from './users.service.js';
 
+// Read-only: an account manages its own profiles, no admin changes another
+// account's role (ticket #112)
 @Controller('users')
 @Roles('admin')
 export class UsersController {
@@ -14,14 +12,5 @@ export class UsersController {
   @Get()
   findAll() {
     return this.users.findAll();
-  }
-
-  @Patch(':id/role')
-  updateRole(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', uuidParam()) id: string,
-    @Body() dto: UpdateRoleDto,
-  ) {
-    return this.users.updateRole(actor.id, id, dto);
   }
 }

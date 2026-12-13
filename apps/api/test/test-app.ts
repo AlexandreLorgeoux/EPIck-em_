@@ -27,6 +27,9 @@ export async function signedInAs(app: INestApplication, role: UserRole) {
       email: `${role}-${crypto.randomUUID()}@example.test`,
       displayName: role,
       role,
+      // A role in use always comes with its enabled profile
+      playerProfile: role === 'player',
+      adminProfile: role === 'admin',
     },
   });
   const token = await app.get(TokenService).signAccessToken(user);

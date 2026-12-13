@@ -51,6 +51,8 @@ describe('Authentication and roles (e2e)', () => {
         email: 'zywoo@example.test',
         displayName: 'Zywoo',
         role: 'user',
+        playerProfile: false,
+        adminProfile: false,
         createdAt: expect.any(String),
       });
       const cookies = setCookies(res);
@@ -296,39 +298,14 @@ describe('Authentication and roles (e2e)', () => {
     });
   });
 
-  describe('roles', () => {
+  describe('profiles', () => {
     let admin: Awaited<ReturnType<typeof signedInAs>>;
 
     beforeEach(async () => {
       admin = await signedInAs(app, 'admin');
     });
 
-    const routes: [method: 'get' | 'patch', url: string][] = [
-      ['get', '/users'],
-      ['patch', `/users/${UNKNOWN_ID}/role`],
-    ];
-
-    it.each(routes)(
-      '%s %s rejects anonymous visitors with 401',
-      async (method, url) => {
-        await request(server())[method](url).expect(401);
-      },
-    );
-
-    it.each(routes)(
-      '%s %s rejects plain users and players with 403',
-      async (method, url) => {
-        for (const role of ['user', 'player'] as const) {
-          const { cookie } = await signedInAs(app, role);
-          await request(server())
-            [method](url)
-            .set('Cookie', cookie)
-            .expect(403);
-        }
-      },
-    );
-
-    it('lists users without their password hash', async () => {
+    it('lists users for an admin, without their password hash', async () => {
       await register(account()).expect(201);
       const res = await request(server())
         .get('/users')
@@ -339,53 +316,105 @@ describe('Authentication and roles (e2e)', () => {
         expect(user).not.toHaveProperty('passwordHash');
     });
 
-    it('lets an admin make someone a player, which signs them out', async () => {
-      const agent = request.agent(server());
-      const { body: user } = await register(account(), agent).expect(201);
-
-      const res = await request(server())
-        .patch(`/users/${user.id}/role`)
+    it('lets no one change another account role', async () => {
+      await request(server()).get('/users').expect(401);
+      for (const role of ['user', 'player'] as const) {
+        const { cookie } = await signedInAs(app, role);
+        await request(server()).get('/users').set('Cookie', cookie).expect(403);
+      }
+      const { body: someone } = await register(account()).expect(201);
+      await request(server())
+        .patch(`/users/${someone.id}/role`)
         .set('Cookie', admin.cookie)
-        .send({ role: 'player' })
-        .expect(200);
-      expect(res.body.role).toBe('player');
-
-      // The old session carried the user role: it must sign in again
-      await agent.post('/auth/refresh').expect(401);
-      const login = request.agent(server());
-      await login
-        .post('/auth/login')
-        .send({ email: user.email, password: PASSWORD })
-        .expect(200);
-      const me = await login.get('/auth/me').expect(200);
-      expect(me.body.role).toBe('player');
+        .send({ role: 'admin' })
+        .expect(404);
     });
 
-    it('does not let an admin change their own role', async () => {
-      const res = await request(server())
-        .patch(`/users/${admin.user.id}/role`)
+    it('refuses the player profile until a player is linked, then enables it', async () => {
+      const agent = request.agent(server());
+      const { body: someone } = await register(account(), agent).expect(201);
+
+      const refused = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'player' })
+        .expect(403);
+      expect(refused.body.message).toContain(
+        'Your player profile is not enabled yet',
+      );
+
+      await request(server())
+        .post('/players')
         .set('Cookie', admin.cookie)
-        .send({ role: 'user' })
-        .expect(400);
-      expect(res.body.message).toBe(
-        'You cannot change your own role: ask another admin',
+        .send({ handle: 'Zywoo', userId: someone.id })
+        .expect(201);
+
+      const res = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'player' })
+        .expect(200);
+      expect(res.body).toMatchObject({ role: 'player', playerProfile: true });
+      expect(setCookies(res)[ACCESS_COOKIE]).toBeDefined();
+      expect((await agent.get('/auth/me').expect(200)).body.role).toBe(
+        'player',
       );
     });
 
-    it('explains an unknown role and an unknown user', async () => {
-      const bad = await request(server())
-        .patch(`/users/${UNKNOWN_ID}/role`)
-        .set('Cookie', admin.cookie)
-        .send({ role: 'superadmin' })
+    it('enables the admin profile once with the password, and keeps it', async () => {
+      const agent = request.agent(server());
+      await register(account(), agent).expect(201);
+
+      const missing = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'admin' })
         .expect(400);
-      expect(bad.body.message).toEqual([
-        'role must be one of: admin, player, user',
+      expect(missing.body.errors.password).toEqual([
+        'password is required to enable the admin profile',
       ]);
-      await request(server())
-        .patch(`/users/${UNKNOWN_ID}/role`)
-        .set('Cookie', admin.cookie)
-        .send({ role: 'player' })
-        .expect(404);
+
+      const wrong = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'admin', password: 'not my password' })
+        .expect(400);
+      expect(wrong.body.errors.password).toEqual(['password is wrong']);
+
+      const res = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'admin', password: PASSWORD })
+        .expect(200);
+      expect(res.body).toMatchObject({ role: 'admin', adminProfile: true });
+      await agent.get('/users').expect(200);
+
+      // Back to the spectator space: the admin profile stays enabled, but
+      // its actions are refused with the spectator token
+      const spectator = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'spectator' })
+        .expect(200);
+      expect(spectator.body).toMatchObject({
+        role: 'user',
+        adminProfile: true,
+      });
+      await agent.get('/users').expect(403);
+
+      // Returning to the admin profile needs no password again
+      const back = await agent
+        .patch('/auth/me/profile')
+        .send({ profile: 'admin' })
+        .expect(200);
+      expect(back.body.role).toBe('admin');
+      await agent.get('/users').expect(200);
+    });
+
+    it('explains an unknown profile', async () => {
+      const { cookie } = await signedInAs(app, 'user');
+      const res = await request(server())
+        .patch('/auth/me/profile')
+        .set('Cookie', cookie)
+        .send({ profile: 'superadmin' })
+        .expect(400);
+      expect(res.body.message).toEqual([
+        'profile must be one of: spectator, player, admin',
+      ]);
     });
   });
 });

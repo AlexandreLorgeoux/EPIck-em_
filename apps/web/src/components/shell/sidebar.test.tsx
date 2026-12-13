@@ -10,7 +10,14 @@ import {
   expect,
   it,
 } from "@jest/globals";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { User } from "@/lib/api/models";
 import { AuthProvider } from "@/lib/auth/auth-provider";
@@ -25,6 +32,16 @@ const spectator: User = {
   id: "u2",
   displayName: "Ninon",
   role: "user",
+  playerProfile: false,
+  adminProfile: false,
+};
+
+// A signed-in account that already has both other profiles
+const player: User = {
+  ...spectator,
+  role: "player",
+  playerProfile: true,
+  adminProfile: true,
 };
 
 // jsdom does not implement showModal and close
@@ -247,6 +264,57 @@ describe("Sidebar", () => {
       const { ui, drawer } = await openDrawer();
       await ui.click(within(drawer).getByRole("link", { name: "Tournois" }));
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
+  describe("profiles", () => {
+    it("offers the profiles this account can reach, other than the one in use", async () => {
+      await renderAt("/", player);
+      const group = sidebar().getByRole("list", { name: "Changer d'espace" });
+      expect(
+        within(group)
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual(["Passer en Spectateur", "Passer en Administrateur"]);
+    });
+
+    it("points a spectator without the admin profile to enable it", async () => {
+      await renderAt("/", spectator);
+      expect(
+        sidebar().queryByRole("list", { name: "Changer d'espace" }),
+      ).toBeNull();
+      expect(
+        sidebar()
+          .getByRole("link", { name: "Activer l'espace administrateur" })
+          .getAttribute("href"),
+      ).toBe("/me/profile#profils");
+    });
+
+    it("moves to the spectator space and leaves the administration", async () => {
+      window.history.replaceState({}, "", "/admin");
+      const { api } = await renderAt("/admin", admin);
+      api.set("PATCH /auth/me/profile", [200, spectator]);
+      api.set("POST /auth/refresh", [200, spectator]);
+
+      await userEvent
+        .setup()
+        .click(sidebar().getByRole("button", { name: "Passer en Spectateur" }));
+
+      await waitFor(() =>
+        expect(toastMessages("polite")).toContain(
+          "Tu es maintenant dans l'espace Spectateur.",
+        ),
+      );
+      expect(
+        api.calls.find((call) => call.route === "PATCH /auth/me/profile")?.body,
+      ).toEqual({ profile: "spectator" });
+      // An admin page needs the admin profile: back to the home page
+      expect(mockRouter.replace).toHaveBeenCalledWith("/");
+    });
+
+    it("passes the axe checks with the switcher", async () => {
+      const { container } = await renderAt("/", player);
+      await expectNoAxeViolations(container);
     });
   });
 
