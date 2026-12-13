@@ -52,7 +52,11 @@
     background: var(--surface);
     color: var(--ink);
     font: 400 16px/24px var(--font-body);
-    /* Room for the toast stack (ToastProvider), so it never hides content */
+  }
+  /* Room for the toast stack (ToastProvider), so it never hides content.
+     On the content, not the body: the sticky sidebar spans this area, so
+     the space stays inside the page instead of scrolling the rail up. */
+  #contenu {
     padding-bottom: var(--toast-space, 0px);
   }
   a {
