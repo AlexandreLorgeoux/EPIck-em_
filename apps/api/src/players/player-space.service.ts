@@ -54,8 +54,8 @@ export class PlayerSpaceService {
     };
   }
 
-  // A spectator becomes a player. An admin keeps the admin role: the player
-  // profile is added to it, never swapped for it.
+  // A spectator becomes a player. An admin keeps the admin profile in use: the
+  // player profile is added to it, never swapped for it.
   async become(userId: string, dto: BecomePlayerDto) {
     await this.prisma.$transaction(async (tx) => {
       // One at a time, so two requests cannot both take the same handle
@@ -72,6 +72,12 @@ export class PlayerSpaceService {
       }
 
       await tx.player.create({ data: { handle: dto.handle, userId } });
+      // The linked player enables the profile for good. A spectator moves to
+      // it; an admin stays on the admin profile in use.
+      await tx.user.update({
+        where: { id: userId },
+        data: { playerProfile: true },
+      });
       await tx.user.updateMany({
         where: { id: userId, role: 'user' },
         data: { role: 'player' },

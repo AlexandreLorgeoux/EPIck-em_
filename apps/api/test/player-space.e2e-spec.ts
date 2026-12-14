@@ -57,6 +57,7 @@ describe('Player space API (e2e)', () => {
         where: { id: user.id },
       });
       expect(account.role).toBe('player');
+      expect(account.playerProfile).toBe(true);
       // The space now answers for the new player
       const space = await as(cookie).get('/me/player').expect(200);
       expect(space.body.player.id).toBe(player.id);
@@ -121,6 +122,8 @@ describe('Player space API (e2e)', () => {
       where: { id: user.id },
     });
     expect(account.role).toBe('admin');
+    // The profile is enabled, ready for the admin to switch to it
+    expect(account.playerProfile).toBe(true);
   });
 
   describe('what concerns the player', () => {
