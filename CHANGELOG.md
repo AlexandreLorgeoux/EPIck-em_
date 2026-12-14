@@ -15,6 +15,8 @@ each sprint.
   rejects commit messages that break the convention.
 - `AGENTS.md` with the project context for AI assistants, and the AI
   declaration in the README.
+- Player space: a signed-in user creates a player profile (`POST /me/player`)
+  and sees their teams and tournament registrations on "Mon espace joueur".
 
 ## [0.3.0] - 2026-11-30
 
