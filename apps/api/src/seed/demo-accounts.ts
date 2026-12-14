@@ -16,12 +16,14 @@ const ACCOUNTS = [
     email: DEMO_ADMIN_EMAIL,
     displayName: 'Admin démo',
     role: 'admin',
+    adminProfile: true,
     variable: 'DEMO_ADMIN_PASSWORD',
   },
   {
     email: DEMO_USER_EMAIL,
     displayName: 'Spectatrice démo',
     role: 'user',
+    adminProfile: false,
     variable: 'DEMO_USER_PASSWORD',
   },
 ] as const;
@@ -46,7 +48,7 @@ export async function demoAccounts(
 ): Promise<DemoAccount[]> {
   const production = env.NODE_ENV === 'production';
   const accounts: DemoAccount[] = [];
-  for (const { email, displayName, role, variable } of ACCOUNTS) {
+  for (const { email, displayName, role, adminProfile, variable } of ACCOUNTS) {
     const password =
       env[variable] || (production ? undefined : LOCAL_PASSWORDS[variable]);
     if (!password) {
@@ -63,8 +65,21 @@ export async function demoAccounts(
     const passwordHash = await passwords.hash(password);
     const user = await prisma.user.upsert({
       where: { email },
-      update: { displayName, role, passwordHash, isSynthetic: true },
-      create: { email, displayName, role, passwordHash, isSynthetic: true },
+      update: {
+        displayName,
+        role,
+        adminProfile,
+        passwordHash,
+        isSynthetic: true,
+      },
+      create: {
+        email,
+        displayName,
+        role,
+        adminProfile,
+        passwordHash,
+        isSynthetic: true,
+      },
     });
     accounts.push({ email, id: user.id });
   }

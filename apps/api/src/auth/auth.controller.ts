@@ -26,6 +26,7 @@ import { CurrentUser } from './current-user.decorator.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { SwitchProfileDto } from './dto/switch-profile.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { Public } from './roles.decorator.js';
 
@@ -105,6 +106,19 @@ export class AuthController {
     return this.auth.updateProfile(user.id, dto);
   }
 
+  // Moves the account between its profiles: the access token carries the
+  // profile in use, so it is reissued when the profile changes
+  @Patch('me/profile')
+  async switchProfile(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SwitchProfileDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const signedIn = await this.auth.switchProfile(user.id, dto);
+    this.setAccessCookie(res, signedIn.accessToken);
+    return signedIn.user;
+  }
+
   @Put('me/password')
   @HttpCode(204)
   async changePassword(
@@ -115,12 +129,16 @@ export class AuthController {
     await this.auth.changePassword(user.id, dto, refreshCookie(req));
   }
 
-  private setCookies(res: Response, signedIn: SignedIn) {
+  private setAccessCookie(res: Response, accessToken: string) {
     res.cookie(
       ACCESS_COOKIE,
-      signedIn.accessToken,
+      accessToken,
       cookieOptions(ACCESS_TOKEN_TTL_SECONDS * 1000),
     );
+  }
+
+  private setCookies(res: Response, signedIn: SignedIn) {
+    this.setAccessCookie(res, signedIn.accessToken);
     res.cookie(
       REFRESH_COOKIE,
       signedIn.refreshToken,

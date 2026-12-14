@@ -3,39 +3,39 @@
 /* Oracup — generated from tokens.json */
 :root,
 [data-theme="light"] {
-  --surface: #f3f6f4; /* Fond de page. Porte `ink`, `ink-soft`, `brand` (liens) et `loss` à 4,5:1 minimum dans les deux thèmes. Le dashboard en direct utilise toujours le thème sombre. */
+  --surface: #f4f3ef; /* Fond de page. Porte `ink`, `ink-soft`, `brand` (liens) et `loss` à 4,5:1 minimum dans les deux thèmes. Le dashboard en direct utilise toujours le thème sombre. */
   --surface-raised: #ffffff; /* Cartes, champs de saisie, feuilles et barre d'onglets. Porte `ink`, `ink-soft`, `brand`, `loss` et `signal` (thème sombre seulement) à 4,5:1 minimum. */
-  --surface-strong: #e4ebe8; /* Zones en creux, survol, choix sélectionné, éléments verrouillés, piste des jauges. Porte `ink`, `ink-soft`, `brand` et `loss` à 4,5:1 minimum. */
-  --ink: #11201f; /* Texte courant sur `surface`, `surface-raised` et `surface-strong`. Trait du logo sur fond clair ou sombre. */
-  --ink-soft: #3f5350; /* Texte secondaire (aides, métadonnées, onglets inactifs) sur `surface`, `surface-raised` et `surface-strong`. Jamais en dessous de 14px. */
-  --line: #c9d6d2; /* Séparateurs et contour de carte, purement décoratifs. Ne délimite jamais seul un champ, un bouton ou un choix : utiliser `border-ui`. */
-  --border-ui: #6b817d; /* Contour des champs, boutons secondaires, choix non sélectionnés et traits d'arbre. 3:1 minimum sur `surface`, `surface-raised` et `surface-strong`. */
-  --brand: #0c5c57; /* Couleur de marque : fond des actions principales (texte `on-brand`), liens, état Juste, choix sélectionné, onglet actif. Elle s'éclaircit en thème sombre. */
-  --brand-hover: #094744; /* Survol et appui des actions principales. Texte `on-brand` dessus. */
+  --surface-strong: #e7e4da; /* Zones en creux, survol, choix sélectionné, éléments verrouillés, piste des jauges. Porte `ink`, `ink-soft`, `brand` et `loss` à 4,5:1 minimum. */
+  --ink: #1b1f1e; /* Texte courant sur `surface`, `surface-raised` et `surface-strong`. Trait du logo sur fond clair ou sombre. */
+  --ink-soft: #414a44; /* Texte secondaire (aides, métadonnées, onglets inactifs) sur `surface`, `surface-raised` et `surface-strong`. Jamais en dessous de 14px. */
+  --line: #cfcabd; /* Séparateurs et contour de carte, purement décoratifs. Ne délimite jamais seul un champ, un bouton ou un choix : utiliser `border-ui`. */
+  --border-ui: #5d6d62; /* Contour des champs, boutons secondaires, choix non sélectionnés et traits d'arbre. 3:1 minimum sur `surface`, `surface-raised` et `surface-strong`. */
+  --brand: #0b5e35; /* Couleur de marque : fond des actions principales (texte `on-brand`), liens, état Juste, choix sélectionné, onglet actif. Elle s'éclaircit en thème sombre. */
+  --brand-hover: #084a2a; /* Survol et appui des actions principales. Texte `on-brand` dessus. */
   --on-brand: #ffffff; /* Texte et icônes posés sur `brand` et `brand-hover`. Blanc en thème clair, sombre en thème sombre : jamais de blanc littéral. */
   --signal: #ffc83d; /* Jaune d'attention réservé au direct et à la pastille du pronostic. Toujours un fond avec `on-signal` dessus. Seul sur fond clair il n'atteint que 1,5:1 : ne jamais l'utiliser en texte ni en trait clair. */
-  --on-signal: #11201f; /* Texte et icônes posés sur `signal` (10,9:1 en clair, 11,8:1 en sombre). */
-  --loss: #b3263e; /* Erreurs de saisie, état Faux, actions destructives. Toujours accompagné d'une icône et d'un mot, jamais seul. En thème sombre il s'éclaircit. */
+  --on-signal: #1b1f1e; /* Texte et icônes posés sur `signal` (10,8:1 en clair, 12,1:1 en sombre). */
+  --loss: #a81e37; /* Erreurs de saisie, état Faux, actions destructives. Toujours accompagné d'une icône et d'un mot, jamais seul. En thème sombre il s'éclaircit. */
   --on-loss: #ffffff; /* Texte posé sur un fond `loss`. */
   --focus: var(
     --ink
   ); /* Anneau de focus : trait plein de 3px décalé de 2px (`stroke-focus`). 3:1 minimum sur toutes les surfaces, dans les deux thèmes. */
 }
 [data-theme="dark"] {
-  --surface: #0c1716;
-  --surface-raised: #142423;
-  --surface-strong: #1c3231;
-  --ink: #eef5f2;
-  --ink-soft: #a9bdb8;
-  --line: #2e4745;
-  --border-ui: #7c9893;
-  --brand: #5ed3c6;
-  --brand-hover: #8fe3d9;
-  --on-brand: #0c1716;
+  --surface: #111312;
+  --surface-raised: #1b1e1c;
+  --surface-strong: #272c29;
+  --ink: #f2f3ef;
+  --ink-soft: #bcc2bb;
+  --line: #373d38;
+  --border-ui: #8f9a90;
+  --brand: #67cf8a;
+  --brand-hover: #93e2ac;
+  --on-brand: #101a12;
   --signal: #ffc83d;
-  --on-signal: #0c1716;
-  --loss: #ff8da0;
-  --on-loss: #0c1716;
+  --on-signal: #111312;
+  --loss: #ff97a6;
+  --on-loss: #16100f;
   --focus: #ffc83d;
 }
 
@@ -43,20 +43,20 @@
    (CHARTE.md, Couleur). data-theme="light" or "dark" still forces one. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --surface: #0c1716;
-    --surface-raised: #142423;
-    --surface-strong: #1c3231;
-    --ink: #eef5f2;
-    --ink-soft: #a9bdb8;
-    --line: #2e4745;
-    --border-ui: #7c9893;
-    --brand: #5ed3c6;
-    --brand-hover: #8fe3d9;
-    --on-brand: #0c1716;
+    --surface: #111312;
+    --surface-raised: #1b1e1c;
+    --surface-strong: #272c29;
+    --ink: #f2f3ef;
+    --ink-soft: #bcc2bb;
+    --line: #373d38;
+    --border-ui: #8f9a90;
+    --brand: #67cf8a;
+    --brand-hover: #93e2ac;
+    --on-brand: #101a12;
     --signal: #ffc83d;
-    --on-signal: #0c1716;
-    --loss: #ff8da0;
-    --on-loss: #0c1716;
+    --on-signal: #111312;
+    --loss: #ff97a6;
+    --on-loss: #16100f;
     --focus: #ffc83d;
   }
 }

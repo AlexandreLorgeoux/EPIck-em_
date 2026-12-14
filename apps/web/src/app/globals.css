@@ -52,7 +52,11 @@
     background: var(--surface);
     color: var(--ink);
     font: 400 16px/24px var(--font-body);
-    /* Room for the toast stack (ToastProvider), so it never hides content */
+  }
+  /* Room for the toast stack (ToastProvider), so it never hides content.
+     On the content, not the body: the sticky sidebar spans this area, so
+     the space stays inside the page instead of scrolling the rail up. */
+  #contenu {
     padding-bottom: var(--toast-space, 0px);
   }
   a {
@@ -208,12 +212,18 @@
   .oc-topbar {
     display: none;
   }
+  /* Sticky inside the grid: align-self:start is what makes the rail stick
+     in every browser (a stretched grid item taller than the viewport
+     scrolls away with the page, which was the reported bug). It keeps its
+     own height and scrolls alone only when its content overflows. */
   .oc-sidebar {
     display: block;
     position: sticky;
     top: 0;
+    align-self: start;
     height: 100dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--surface-raised);
     border-right: var(--stroke-hairline) solid var(--line);
   }

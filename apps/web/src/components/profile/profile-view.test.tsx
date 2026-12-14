@@ -5,16 +5,32 @@ import "@/test/mock-navigation";
 import { afterEach, describe, expect, it } from "@jest/globals";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { User } from "@/lib/api/models";
 import { AuthProvider } from "@/lib/auth/auth-provider";
 import { expectNoAxeViolations } from "@/test/axe";
 import { fakeApi, user } from "@/test/fake-api";
 import { toastMessages, withToasts } from "@/test/toasts";
 import { ProfileView } from "./profile-view";
 
-function setup() {
+// A new account: the spectator profile only
+const spectator: User = {
+  ...user,
+  id: "u2",
+  role: "user",
+  playerProfile: false,
+  adminProfile: false,
+};
+
+// An account that linked a player, still on the spectator profile
+const player: User = {
+  ...spectator,
+  playerProfile: true,
+};
+
+function setup(me: User = user) {
   const fake = fakeApi({
-    "GET /auth/me": [200, user],
-    "POST /auth/refresh": [200, user],
+    "GET /auth/me": [200, me],
+    "POST /auth/refresh": [200, me],
   });
   const view = render(
     withToasts(
@@ -113,6 +129,64 @@ describe("ProfileView", () => {
         screen.getByLabelText("Mot de passe actuel"),
       ),
     );
+  });
+
+  it("lists the three profiles and enables the admin one with the password", async () => {
+    const { fake, ui } = setup(spectator);
+    expect(
+      await screen.findByRole("heading", { name: "Mes profils" }),
+    ).toBeTruthy();
+    // The player profile waits for a linked player
+    expect(screen.getByText(/s'active quand tu rejoins/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Passer en Joueur" }),
+    ).toBeNull();
+
+    const asAdmin = {
+      ...spectator,
+      role: "admin" as const,
+      adminProfile: true,
+    };
+    fake.set("PATCH /auth/me/profile", [200, asAdmin]);
+    fake.set("POST /auth/refresh", [200, asAdmin]);
+
+    await ui.type(screen.getByLabelText("Mot de passe"), "une longue phrase");
+    await ui.click(
+      screen.getByRole("button", { name: "Activer le profil administrateur" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toContain(
+        "Ton profil administrateur est activé.",
+      ),
+    );
+    expect(
+      fake.calls.find((call) => call.route === "PATCH /auth/me/profile")?.body,
+    ).toEqual({ profile: "admin", password: "une longue phrase" });
+    expect(fake.count("POST /auth/refresh")).toBe(1);
+  });
+
+  it("moves to another profile and reloads the session", async () => {
+    const { fake, ui } = setup({ ...player, role: "player" });
+    fake.set("PATCH /auth/me/profile", [200, player]);
+
+    await ui.click(
+      await screen.findByRole("button", { name: "Passer en Spectateur" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toContain(
+        "Tu es maintenant dans l'espace Spectateur.",
+      ),
+    );
+    expect(
+      fake.calls.find((call) => call.route === "PATCH /auth/me/profile")?.body,
+    ).toEqual({ profile: "spectator" });
+    expect(fake.count("POST /auth/refresh")).toBe(1);
+  });
+
+  it("passes the axe checks for a new account", async () => {
+    const { container } = setup(spectator);
+    await screen.findByRole("heading", { name: "Mes profils" });
+    await act(() => expectNoAxeViolations(container));
   });
 
   it("changes my password and empties the form", async () => {

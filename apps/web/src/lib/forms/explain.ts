@@ -70,6 +70,16 @@ const fieldRules: {
       `«${label}» ne correspond pas à ton mot de passe actuel : vérifie-le, majuscules comprises.`,
   },
   {
+    pattern: /^password is wrong/,
+    explain: (_, label) =>
+      `«${label}» ne correspond pas à ton mot de passe : vérifie-le, majuscules comprises.`,
+  },
+  {
+    pattern: /^password is required to enable the admin profile/,
+    explain: (_, label) =>
+      `«${label}» est obligatoire pour activer le profil administrateur.`,
+  },
+  {
     pattern: /^\w+ must be a string/,
     explain: (_, label) => `«${label}» est obligatoire : remplis ce champ.`,
   },
@@ -331,6 +341,11 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^You already have a player profile$/,
     () =>
       "Tu as déjà un profil de joueur : recharge la page pour retrouver ton espace joueur.",
+  ],
+  [
+    /^Your player profile is not enabled yet/,
+    () =>
+      "Ton profil joueur n'est pas encore activé : rejoins ou crée une équipe d'abord.",
   ],
   [
     /^You already predicted (.+): change that prediction instead$/,

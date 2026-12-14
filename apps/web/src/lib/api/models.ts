@@ -7,7 +7,10 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
+  // The profile in use; the spectator profile is always available
   role: Role;
+  playerProfile: boolean;
+  adminProfile: boolean;
   createdAt: string;
 }
 

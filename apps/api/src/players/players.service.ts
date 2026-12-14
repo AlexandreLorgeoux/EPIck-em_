@@ -52,6 +52,7 @@ export class PlayersService {
       data: dto,
       include: withCurrentTeam,
     });
+    await this.enablePlayerProfile(dto.userId);
     return toResponse(player);
   }
 
@@ -77,6 +78,7 @@ export class PlayersService {
       data: dto,
       include: withCurrentTeam,
     });
+    await this.enablePlayerProfile(dto.userId);
     return toResponse(player);
   }
 
@@ -116,6 +118,16 @@ export class PlayersService {
     });
     if (!player) throw new NotFoundException(`No player with id ${id}`);
     return player;
+  }
+
+  // A linked player is what enables the account's player profile: it is
+  // never lost when the account moves to another profile
+  private async enablePlayerProfile(userId: string | null | undefined) {
+    if (!userId) return;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { playerProfile: true },
+    });
   }
 
   private async assertUserExists(userId: string) {

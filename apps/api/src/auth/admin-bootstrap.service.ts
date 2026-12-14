@@ -26,9 +26,11 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
     }
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
-      if (existing.role !== 'admin') {
+      // Never promote an existing account from the bootstrap: whoever owns
+      // that email must enable the admin profile from their own session
+      if (!existing.adminProfile) {
         this.logger.warn(
-          `${email} exists but is not an admin: change its role from another admin account`,
+          `${email} exists without the admin profile: sign in with it and enable the admin profile`,
         );
       }
       return;
@@ -38,6 +40,7 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
         email,
         displayName: process.env.ADMIN_DISPLAY_NAME?.trim() || 'Admin',
         role: 'admin',
+        adminProfile: true,
         passwordHash: await this.passwords.hash(password),
       },
     });

@@ -17,6 +17,21 @@ each sprint.
   declaration in the README.
 - Player space: a signed-in user creates a player profile (`POST /me/player`)
   and sees their teams and tournament registrations on "Mon espace joueur".
+- One account, three profiles: spectator from sign-up, player once a player is
+  linked, admin enabled with the account password; the account menu and the
+  profile page move between them, and admin-only actions are refused on the
+  other profiles (#112).
+
+### Changed
+
+- Web palette: neutral surfaces and text are warm paper and stone tones, and
+  the brand green is kept for actions and states, so the interface no longer
+  reads as all green; a unit test checks the contrast pairs of the charter.
+
+### Fixed
+
+- The sidebar stays in place while the page scrolls, and scrolls on its own
+  only when its content overflows.
 
 ## [0.3.0] - 2026-11-30
 

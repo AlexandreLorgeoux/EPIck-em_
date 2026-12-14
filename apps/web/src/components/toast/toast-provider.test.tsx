@@ -74,6 +74,16 @@ describe("ToastProvider", () => {
     expect(toastMessages("polite")).toEqual([]);
   });
 
+  // The empty region must not reserve page space: its two live zones are
+  // always rendered, and a gap between them would make it 8px tall
+  it("reserves no room while no toast is shown", () => {
+    setup();
+    const region = screen.getByRole("region", { name: "Notifications" });
+    expect(region.className).not.toContain("gap-2");
+    act(() => toast.success("Équipe créée."));
+    expect(region.className).toContain("gap-2");
+  });
+
   it("keeps a success while the pointer is on it", async () => {
     const { ui } = setup();
     act(() => toast.info("Tu es déconnecté."));
