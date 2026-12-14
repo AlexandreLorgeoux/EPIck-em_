@@ -34,7 +34,7 @@ export class TeamRosterService {
       const player = await this.playerOf(tx, userId);
       await this.assertNoTeam(tx, player.id);
       const team = await tx.team.create({
-        data: { ...dto, captainPlayerId: player.id },
+        data: { name: dto.name, tag: dto.tag, captainPlayerId: player.id },
       });
       await tx.teamMember.create({
         data: { teamId: team.id, playerId: player.id, joinedOn: today() },
