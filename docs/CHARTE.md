@@ -17,6 +17,7 @@ Oracup organise des tournois, importe ceux de la communauté et fait pronostique
 ## Couleur
 
 - Fond de page `surface`, cartes et champs `surface-raised`, zones en creux ou sélectionnées `surface-strong`. Texte courant `ink`, texte secondaire `ink-soft`.
+- Les surfaces et les textes sont des neutres chauds (papier, pierre, charbon) : le vert de marque ne teinte ni les fonds, ni les contours, ni les textes secondaires, pour garder la hiérarchie lisible. `brand` se réserve aux actions et aux états, jamais en aplat de page.
 - `brand` est la seule couleur d'action : boutons principaux (texte `on-brand`), liens, état Juste, choix sélectionné, onglet actif.
 - `signal` (jaune) sert uniquement au direct et à la pastille du pronostic, toujours en fond avec `on-signal` dessus. Ne l'emploie jamais en texte ni en trait sur fond clair (1,5:1).
 - `loss` marque les erreurs, l'état Faux et les actions destructives, toujours avec une icône et un mot.
@@ -90,20 +91,20 @@ Les jetons sont nommés pour leur rôle. Chaque couleur a une valeur par thème 
 
 | Jeton | Clair | Sombre | Usage |
 | --- | --- | --- | --- |
-| `surface` | `#f3f6f4` | `#0c1716` | Fond de page. Porte `ink`, `ink-soft`, `brand` (liens) et `loss` à 4,5:1 minimum dans les deux thèmes. Le dashboard en direct utilise toujours le thème sombre. |
-| `surface-raised` | `#ffffff` | `#142423` | Cartes, champs de saisie, feuilles et barre d'onglets. Porte `ink`, `ink-soft`, `brand`, `loss` et `signal` (thème sombre seulement) à 4,5:1 minimum. |
-| `surface-strong` | `#e4ebe8` | `#1c3231` | Zones en creux, survol, choix sélectionné, éléments verrouillés, piste des jauges. Porte `ink`, `ink-soft`, `brand` et `loss` à 4,5:1 minimum. |
-| `ink` | `#11201f` | `#eef5f2` | Texte courant sur `surface`, `surface-raised` et `surface-strong`. Trait du logo sur fond clair ou sombre. |
-| `ink-soft` | `#3f5350` | `#a9bdb8` | Texte secondaire (aides, métadonnées, onglets inactifs) sur `surface`, `surface-raised` et `surface-strong`. Jamais en dessous de 14px. |
-| `line` | `#c9d6d2` | `#2e4745` | Séparateurs et contour de carte, purement décoratifs. Ne délimite jamais seul un champ, un bouton ou un choix : utiliser `border-ui`. |
-| `border-ui` | `#6b817d` | `#7c9893` | Contour des champs, boutons secondaires, choix non sélectionnés et traits d'arbre. 3:1 minimum sur `surface`, `surface-raised` et `surface-strong`. |
-| `brand` | `#0c5c57` | `#5ed3c6` | Couleur de marque : fond des actions principales (texte `on-brand`), liens, état Juste, choix sélectionné, onglet actif. Elle s'éclaircit en thème sombre. |
-| `brand-hover` | `#094744` | `#8fe3d9` | Survol et appui des actions principales. Texte `on-brand` dessus. |
-| `on-brand` | `#ffffff` | `#0c1716` | Texte et icônes posés sur `brand` et `brand-hover`. Blanc en thème clair, sombre en thème sombre : jamais de blanc littéral. |
+| `surface` | `#f4f3ef` | `#111312` | Fond de page. Porte `ink`, `ink-soft`, `brand` (liens) et `loss` à 4,5:1 minimum dans les deux thèmes. Le dashboard en direct utilise toujours le thème sombre. |
+| `surface-raised` | `#ffffff` | `#1b1e1c` | Cartes, champs de saisie, feuilles et barre d'onglets. Porte `ink`, `ink-soft`, `brand`, `loss` et `signal` (thème sombre seulement) à 4,5:1 minimum. |
+| `surface-strong` | `#e7e4da` | `#272c29` | Zones en creux, survol, choix sélectionné, éléments verrouillés, piste des jauges. Porte `ink`, `ink-soft`, `brand` et `loss` à 4,5:1 minimum. |
+| `ink` | `#1b1f1e` | `#f2f3ef` | Texte courant sur `surface`, `surface-raised` et `surface-strong`. Trait du logo sur fond clair ou sombre. |
+| `ink-soft` | `#414a44` | `#bcc2bb` | Texte secondaire (aides, métadonnées, onglets inactifs) sur `surface`, `surface-raised` et `surface-strong`. Jamais en dessous de 14px. |
+| `line` | `#cfcabd` | `#373d38` | Séparateurs et contour de carte, purement décoratifs. Ne délimite jamais seul un champ, un bouton ou un choix : utiliser `border-ui`. |
+| `border-ui` | `#5d6d62` | `#8f9a90` | Contour des champs, boutons secondaires, choix non sélectionnés et traits d'arbre. 3:1 minimum sur `surface`, `surface-raised` et `surface-strong`. |
+| `brand` | `#0b5e35` | `#67cf8a` | Couleur de marque : fond des actions principales (texte `on-brand`), liens, état Juste, choix sélectionné, onglet actif. Elle s'éclaircit en thème sombre. |
+| `brand-hover` | `#084a2a` | `#93e2ac` | Survol et appui des actions principales. Texte `on-brand` dessus. |
+| `on-brand` | `#ffffff` | `#101a12` | Texte et icônes posés sur `brand` et `brand-hover`. Blanc en thème clair, sombre en thème sombre : jamais de blanc littéral. |
 | `signal` | `#ffc83d` | `#ffc83d` | Jaune d'attention réservé au direct et à la pastille du pronostic. Toujours un fond avec `on-signal` dessus. Seul sur fond clair il n'atteint que 1,5:1 : ne jamais l'utiliser en texte ni en trait clair. |
-| `on-signal` | `#11201f` | `#0c1716` | Texte et icônes posés sur `signal` (10,9:1 en clair, 11,8:1 en sombre). |
-| `loss` | `#b3263e` | `#ff8da0` | Erreurs de saisie, état Faux, actions destructives. Toujours accompagné d'une icône et d'un mot, jamais seul. En thème sombre il s'éclaircit. |
-| `on-loss` | `#ffffff` | `#0c1716` | Texte posé sur un fond `loss`. |
+| `on-signal` | `#1b1f1e` | `#111312` | Texte et icônes posés sur `signal` (10,8:1 en clair, 12,1:1 en sombre). |
+| `loss` | `#a81e37` | `#ff97a6` | Erreurs de saisie, état Faux, actions destructives. Toujours accompagné d'une icône et d'un mot, jamais seul. En thème sombre il s'éclaircit. |
+| `on-loss` | `#ffffff` | `#16100f` | Texte posé sur un fond `loss`. |
 | `focus` | `{ink}` | `#ffc83d` | Anneau de focus : trait plein de 3px décalé de 2px (`stroke-focus`). 3:1 minimum sur toutes les surfaces, dans les deux thèmes. |
 
 ## Annexe B : typographie
@@ -155,17 +156,17 @@ Ratios calculés avec la formule WCAG 2.x, le pire cas sur `surface`, `surface-r
 
 | Paire | Clair | Sombre | Seuil |
 | --- | --- | --- | --- |
-| `ink` sur les surfaces | 13.88 | 12.24 | 4,5 |
-| `ink-soft` sur les surfaces | 6.76 | 6.88 | 4,5 |
-| `brand` sur les surfaces | 6.46 | 7.49 | 4,5 |
-| `loss` sur les surfaces | 5.32 | 6.17 | 4,5 |
-| `border-ui` sur les surfaces | 3.43 | 4.37 | 3 |
-| `focus` sur les surfaces | 13.88 | 8.76 | 3 |
-| `on-brand` sur `brand` | 7.82 | 10.10 | 4,5 |
-| `on-brand` sur `brand-hover` | 10.52 | 12.31 | 4,5 |
-| `on-signal` sur `signal` | 10.86 | 11.81 | 4,5 |
-| `on-loss` sur `loss` | 6.43 | 8.32 | 4,5 |
-| `signal` seul sur `surface-raised` (interdit en texte) | 1.55 | 10.40 | à ne pas utiliser en clair |
+| `ink` sur les surfaces | 13.09 | 12.74 | 4,5 |
+| `ink-soft` sur les surfaces | 7.22 | 7.83 | 4,5 |
+| `brand` sur les surfaces | 6.19 | 7.35 | 4,5 |
+| `loss` sur les surfaces | 5.68 | 6.92 | 4,5 |
+| `border-ui` sur les surfaces | 4.31 | 4.86 | 3 |
+| `focus` sur les surfaces | 13.09 | 9.19 | 3 |
+| `on-brand` sur `brand` | 7.87 | 9.22 | 4,5 |
+| `on-brand` sur `brand-hover` | 10.38 | 11.64 | 4,5 |
+| `on-signal` sur `signal` | 10.77 | 12.06 | 4,5 |
+| `on-loss` sur `loss` | 7.23 | 9.17 | 4,5 |
+| `signal` seul sur `surface-raised` (interdit en texte) | 1.55 | 10.87 | à ne pas utiliser en clair |
 
 ## Annexe E : composants
 

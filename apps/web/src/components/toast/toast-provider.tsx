@@ -123,7 +123,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <section
         ref={region}
         aria-label="Notifications"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-20 flex max-h-[45vh] flex-col gap-2 overflow-y-auto sm:left-auto sm:w-96"
+        className={`pointer-events-none fixed inset-x-4 bottom-4 z-20 flex max-h-[45vh] flex-col overflow-y-auto sm:left-auto sm:w-96 ${toasts.length ? "gap-2" : ""}`}
       >
         {/* Always in the page, so a screen reader hears what is added:
             errors at once, the rest when it is free */}
