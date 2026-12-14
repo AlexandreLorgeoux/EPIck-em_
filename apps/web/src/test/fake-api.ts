@@ -39,6 +39,8 @@ export const user = {
   email: "zywoo@example.test",
   displayName: "Zywoo",
   role: "admin" as const,
+  playerProfile: true,
+  adminProfile: true,
   createdAt: "2026-11-12T10:00:00.000Z",
 };
 

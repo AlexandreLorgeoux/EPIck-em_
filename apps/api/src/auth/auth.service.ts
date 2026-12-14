@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -9,6 +10,7 @@ import { REFRESH_TOKEN_TTL_DAYS } from './auth.config.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { SwitchProfileDto } from './dto/switch-profile.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { PasswordService } from './password.service.js';
 import { TokenService } from './token.service.js';
@@ -19,6 +21,8 @@ export const publicUser = {
   email: true,
   displayName: true,
   role: true,
+  playerProfile: true,
+  adminProfile: true,
   createdAt: true,
 } as const;
 
@@ -27,6 +31,8 @@ type PublicUser = {
   email: string;
   displayName: string;
   role: 'admin' | 'player' | 'user';
+  playerProfile: boolean;
+  adminProfile: boolean;
   createdAt: Date;
 };
 
@@ -47,7 +53,8 @@ export class AuthService {
     private readonly tokens: TokenService,
   ) {}
 
-  // Self-registration always creates a plain user: roles are granted by an admin
+  // Self-registration starts on the spectator profile: the player and admin
+  // profiles are enabled from the account, never chosen at sign-up
   async register(dto: RegisterDto, userAgent?: string): Promise<SignedIn> {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -79,9 +86,17 @@ export class AuthService {
     if (!user || !valid) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    const { id, email, displayName, role, createdAt } = user;
+    const {
+      id,
+      email,
+      displayName,
+      role,
+      playerProfile,
+      adminProfile,
+      createdAt,
+    } = user;
     return this.startSession(
-      { id, email, displayName, role, createdAt },
+      { id, email, displayName, role, playerProfile, adminProfile, createdAt },
       userAgent,
     );
   }
@@ -128,14 +143,6 @@ export class AuthService {
     });
   }
 
-  // Signs the user out everywhere, for example after a role change
-  async revokeAllSessions(userId: string) {
-    await this.prisma.session.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-  }
-
   async me(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -152,6 +159,49 @@ export class AuthService {
       data: { displayName: dto.displayName },
       select: publicUser,
     });
+  }
+
+  /**
+   * Moves the account to one of its profiles. The spectator profile is
+   * always available; the player profile exists once a player is linked;
+   * the admin profile is enabled here, once, with the account password, and
+   * is not lost when the account returns to another profile.
+   */
+  async switchProfile(userId: string, dto: SwitchProfileDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('This account no longer exists');
+
+    if (dto.profile === 'player' && !user.playerProfile) {
+      throw new ForbiddenException(
+        'Your player profile is not enabled yet: create or join a team first',
+      );
+    }
+
+    if (dto.profile === 'admin' && !user.adminProfile) {
+      if (!dto.password) {
+        throw fieldException(
+          'password',
+          'password is required to enable the admin profile',
+        );
+      }
+      const valid = user.passwordHash
+        ? await this.passwords.verify(user.passwordHash, dto.password)
+        : false;
+      if (!valid) throw fieldException('password', 'password is wrong');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        role: dto.profile === 'spectator' ? 'user' : dto.profile,
+        ...(dto.profile === 'admin' ? { adminProfile: true } : {}),
+      },
+      select: publicUser,
+    });
+    return {
+      user: updated,
+      accessToken: await this.tokens.signAccessToken(updated),
+    };
   }
 
   /**

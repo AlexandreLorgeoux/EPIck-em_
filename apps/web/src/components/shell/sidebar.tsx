@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -12,12 +12,16 @@ import {
 } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { useToast } from "@/components/toast/toast-provider";
+import { api } from "@/lib/api/client";
+import { isApiError } from "@/lib/api/errors";
 import type { Role, User } from "@/lib/api/models";
+import { ruleFor } from "@/lib/auth/access";
 import { useAuth } from "@/lib/auth/auth-provider";
-import { loginPath, registerPath } from "@/lib/auth/return-path";
+import { landingFor, loginPath, registerPath } from "@/lib/auth/return-path";
+import { explainMessage } from "@/lib/forms/explain";
 import { currentHref, navigationFor, type NavSection } from "@/lib/navigation";
 import { routes } from "@/lib/routes";
-import { NavIcon } from "./nav-icon";
+import { NavIcon, type NavIconName } from "./nav-icon";
 import { setSidebarCollapsed, useSidebarCollapsed } from "./sidebar-collapse";
 
 // Who is signed in, as far as the page knows: undefined while it does not
@@ -244,6 +248,19 @@ function TopbarAccount({
 
 const initial = (user: User) => user.displayName.trim().charAt(0).toUpperCase();
 
+// The profiles this account can move to, other than the one in use. The
+// spectator profile always exists; the other two once enabled.
+const otherProfiles = (user: User): Role[] =>
+  (["user", "player", "admin"] as const).filter(
+    (profile) =>
+      profile !== user.role &&
+      (profile !== "player" || user.playerProfile) &&
+      (profile !== "admin" || user.adminProfile),
+  );
+
+const profileIcon = (profile: Role): NavIconName =>
+  profile === "user" ? "user" : profile === "player" ? "team" : "dashboard";
+
 // Bottom of the sidebar: who is signed in and how to leave, or how to come
 // in. While the session is unknown, an empty block of the same size.
 function Account({
@@ -255,8 +272,37 @@ function Account({
   pathname: string | null;
   onNavigate?: () => void;
 }) {
-  const { logout } = useAuth();
+  const { logout, refresh } = useAuth();
+  const router = useRouter();
   const toast = useToast();
+  const [pending, setPending] = useState<Role | null>(null);
+
+  async function switchTo(profile: Role) {
+    if (pending) return;
+    setPending(profile);
+    try {
+      // The API names the base profile "spectator"; the session calls it
+      // the "user" role
+      const name = profile === "user" ? "spectator" : profile;
+      await api.patch<User>("/auth/me/profile", { profile: name });
+      await refresh();
+      toast.success(`Tu es maintenant dans l'espace ${roleLabels[profile]}.`);
+      // A page the new profile cannot open sends it to its own space
+      const rule = ruleFor(pathname ?? window.location.pathname);
+      if (rule && rule.allow !== "signed-in" && !rule.allow.includes(profile)) {
+        router.replace(landingFor(profile));
+      }
+      onNavigate?.();
+    } catch (caught) {
+      toast.error(
+        isApiError(caught)
+          ? explainMessage(caught.message)
+          : "Le changement d'espace a échoué. Réessaie dans un instant.",
+      );
+    } finally {
+      setPending(null);
+    }
+  }
 
   if (known === undefined) {
     return (
@@ -291,6 +337,8 @@ function Account({
     );
   }
 
+  const targets = otherProfiles(known);
+
   return (
     <div className="oc-account">
       <p className="oc-account__who">
@@ -304,6 +352,39 @@ function Account({
           </span>
         </span>
       </p>
+      {targets.length > 0 && (
+        <ul aria-label="Changer d'espace" className="flex flex-col gap-1">
+          {targets.map((profile) => (
+            <li key={profile}>
+              <button
+                type="button"
+                className="oc-nav__link"
+                disabled={pending !== null}
+                onClick={() => switchTo(profile)}
+              >
+                <NavIcon name={profileIcon(profile)} />
+                <span className="oc-nav__label">
+                  {pending === profile
+                    ? "Changement…"
+                    : `Passer en ${roleLabels[profile]}`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!known.adminProfile && (
+        <Link
+          href={`${routes.me.profile}#profils`}
+          className="oc-nav__link"
+          onClick={onNavigate}
+        >
+          <NavIcon name="dashboard" />
+          <span className="oc-nav__label">
+            Activer l&apos;espace administrateur
+          </span>
+        </Link>
+      )}
       <button
         type="button"
         className="oc-nav__link"
