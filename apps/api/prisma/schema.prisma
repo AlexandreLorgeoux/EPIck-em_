@@ -40,6 +40,16 @@ enum UserRole {
   @@map("user_role")
 }
 
+enum JoinRequestStatus {
+  pending
+  accepted
+  refused
+  // The player took the request back before the captain answered
+  cancelled
+
+  @@map("join_request_status")
+}
+
 enum TournamentLifecycle {
   draft
   published
@@ -494,10 +504,12 @@ model Team {
   sourceId        String? @map("source_id") @db.Uuid
   externalRef     String? @map("external_ref")
 
-  captain       Player?        @relation("TeamCaptain", fields: [captainPlayerId], references: [id])
-  source        Source?        @relation(fields: [sourceId], references: [id])
+  captain       Player?           @relation("TeamCaptain", fields: [captainPlayerId], references: [id])
+  source        Source?           @relation(fields: [sourceId], references: [id])
   members       TeamMember[]
   registrations Registration[]
+  invites       TeamInvite[]
+  joinRequests  TeamJoinRequest[]
 
   @@map("team")
 }
@@ -510,14 +522,16 @@ model Player {
   sourceId    String? @map("source_id") @db.Uuid
   externalRef String? @map("external_ref")
 
-  user          User?          @relation(fields: [userId], references: [id])
-  source        Source?        @relation(fields: [sourceId], references: [id])
-  captainOf     Team[]         @relation("TeamCaptain")
+  user          User?             @relation(fields: [userId], references: [id])
+  source        Source?           @relation(fields: [sourceId], references: [id])
+  captainOf     Team[]            @relation("TeamCaptain")
   memberships   TeamMember[]
+  joinRequests  TeamJoinRequest[]
+  invitesMade   TeamInvite[]
   registrations Registration[]
   // Round statistics recorded for this player, and those naming them (MVP)
-  roundStats    RoundStat[]    @relation("RoundStatSubject")
-  pickedInStats RoundStat[]    @relation("RoundStatValue")
+  roundStats    RoundStat[]       @relation("RoundStatSubject")
+  pickedInStats RoundStat[]       @relation("RoundStatValue")
 
   @@index([userId])
   @@map("player")
@@ -537,6 +551,43 @@ model TeamMember {
   @@id([teamId, playerId, joinedOn])
   @@index([playerId])
   @@map("team_member")
+}
+
+// A link a captain shares to fill the roster. It opens for several players
+// until it expires or the captain revokes it.
+model TeamInvite {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  teamId            String    @map("team_id") @db.Uuid
+  // The secret in the link
+  token             String    @unique
+  createdByPlayerId String    @map("created_by_player_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  team      Team   @relation(fields: [teamId], references: [id])
+  createdBy Player @relation(fields: [createdByPlayerId], references: [id])
+
+  @@index([teamId])
+  @@map("team_invite")
+}
+
+// A player asking to join a team, until its captain answers. Answered
+// requests stay, so the player sees the answer.
+model TeamJoinRequest {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  teamId    String            @map("team_id") @db.Uuid
+  playerId  String            @map("player_id") @db.Uuid
+  status    JoinRequestStatus @default(pending)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt DateTime?         @map("decided_at") @db.Timestamptz(6)
+
+  team   Team   @relation(fields: [teamId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@index([teamId, status])
+  @@index([playerId])
+  @@map("team_join_request")
 }
 
 model Match {
