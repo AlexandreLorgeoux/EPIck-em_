@@ -17,6 +17,10 @@ each sprint.
   declaration in the README.
 - Player space: a signed-in user creates a player profile (`POST /me/player`)
   and sees their teams and tournament registrations on "Mon espace joueur".
+- Team management: a player creates a team and becomes its captain, who makes
+  and revokes invitation links, answers join requests, marks starters and
+  substitutes, hands over the captain role and removes members; a member can
+  leave, and past members are kept with `left_on` (#106).
 - One account, three profiles: spectator from sign-up, player once a player is
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the

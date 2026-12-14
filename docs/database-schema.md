@@ -423,6 +423,27 @@ Signing in sets two httpOnly cookies. The **access token** is a signed JWT valid
 - `GET /users` stays a read-only list for administrators: no one changes another account's profiles.
 - `PUT /auth/me/password` takes `currentPassword` and `newPassword` (8 to 128 characters) and answers 204. A wrong current password is a 400 on `currentPassword`, so a session left open cannot take the account over. Every other session of the user is revoked; the one that made the change stays.
 
+## Team roster
+
+A player creates a team and its captain manages the roster (ticket #106). Everything is under `/me` and open to any signed-in user; the server reads the player profile from the database, then checks that the user is a member (to read) or the captain (to change). A user without a player profile gets 403, a player who is not the captain gets 403, an unknown team 404.
+
+| Route | What it does |
+|---|---|
+| `POST /me/teams` | `{ "name", "tag"? }` creates the team, with the player as captain and first member. 409 when the player already belongs to a team. |
+| `GET /me/teams/:id` | The team for one of its members: members (`isSubstitute`, `role`), `captainPlayerId`, `isCaptain`. The captain also gets the pending `requests` and the open `invites` (with their `token`); the others get empty lists. |
+| `PATCH /me/teams/:id/members/:playerId` | Captain: `{ "isSubstitute"?, "role"? }` marks a starter or a substitute. |
+| `DELETE /me/teams/:id/members/:playerId` | Captain: removes a member. The captain cannot be removed (409). |
+| `POST /me/teams/:id/leave` | A member leaves (204). A captain with other members must hand over first (409); the last member can leave. |
+| `POST /me/teams/:id/captain` | Captain: `{ "playerId" }` hands over to a current member. |
+| `POST /me/teams/:id/invites` | Captain: `{ "expiresInDays"? }` (1 to 30, 7 by default) makes a link. `DELETE /me/teams/:id/invites/:inviteId` revokes it. |
+| `GET /team-invites/:token` | The team behind a link, for the confirmation page. 404 for an unknown link, 410 when it expired or was revoked. |
+| `POST /team-invites/:token/accept` | The player joins. 409 when they already belong to a team. |
+| `GET /me/team-search?search=` | Teams by name or tag (2 characters at least, 20 at most). |
+| `POST /me/join-requests` | `{ "teamId" }` asks to join (204). 409 for a second pending request or a player already in a team. `DELETE /me/join-requests/:id` takes a pending one back. |
+| `PATCH /me/teams/:id/requests/:requestId` | Captain: `{ "decision": "accepted" \| "refused" }`. Accepting adds the player to the roster. |
+
+`GET /me/player` also lists the player's `requests` (pending, accepted, refused) with the captain's answer. A member who leaves or is removed keeps their `team_member` row with `left_on`, so past registrations show the right roster. Roster changes run one at a time (an advisory lock), since each rule reads before it writes. The admin routes under `/teams` still work, and deleting a team also removes its links and requests.
+
 ## Player space
 
 A spectator becomes a player from their own account (ticket #105). Both routes are open to any signed-in user, and the server reads the player profile from the database, not from the role in the token.
