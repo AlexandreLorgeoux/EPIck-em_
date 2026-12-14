@@ -11,6 +11,9 @@ import type { PlayerSpace, RegistrationStatus } from "@/lib/api/models";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { useApiForm } from "@/lib/forms/use-api-form";
 import { routes } from "@/lib/routes";
+import { CreateTeamForm } from "./create-team-form";
+import { JoinRequests } from "./join-requests";
+import { TeamSearch } from "./team-search";
 
 const handleLabels = { handle: "Pseudo de joueur" };
 
@@ -86,7 +89,12 @@ export function PlayerSpaceView() {
     }
     if (!space) return <p role="status">Chargement de ton espace joueur…</p>;
     if (!space.player) return <BecomePlayer onDone={setSpace} />;
-    return <Space space={space} />;
+    return (
+      <Space
+        space={space}
+        onChange={() => read(new AbortController().signal)}
+      />
+    );
   }
 }
 
@@ -148,7 +156,13 @@ function BecomePlayer({ onDone }: { onDone: (space: PlayerSpace) => void }) {
   );
 }
 
-function Space({ space }: { space: PlayerSpace }) {
+function Space({
+  space,
+  onChange,
+}: {
+  space: PlayerSpace;
+  onChange: () => void;
+}) {
   return (
     <>
       <p>
@@ -177,6 +191,13 @@ function Space({ space }: { space: PlayerSpace }) {
                       : "Titulaire"}
                   {team.role && ` · ${team.role}`}
                 </p>
+                <Link
+                  href={routes.me.team(team.id)}
+                  className="underline underline-offset-4"
+                >
+                  {team.isCaptain ? "Gérer l'équipe" : "Voir l'équipe"}
+                  <span className="sr-only"> {team.name}</span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -184,6 +205,16 @@ function Space({ space }: { space: PlayerSpace }) {
           <p>Tu ne fais partie d&apos;aucune équipe pour l&apos;instant.</p>
         )}
       </section>
+
+      {/* A player belongs to one team at a time */}
+      {!space.teams.length && (
+        <>
+          <CreateTeamForm />
+          <TeamSearch onRequested={onChange} />
+        </>
+      )}
+
+      <JoinRequests requests={space.requests} onChange={onChange} />
 
       <section
         aria-labelledby="registrations-heading"

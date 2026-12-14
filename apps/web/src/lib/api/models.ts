@@ -39,6 +39,8 @@ export type RegistrationStatus =
 
 // What concerns the signed-in user as a player (GET /me/player); `player`
 // is null for a spectator
+export type JoinRequestStatus = "pending" | "accepted" | "refused";
+
 export interface PlayerSpace {
   player: { id: string; handle: string } | null;
   teams: {
@@ -49,6 +51,14 @@ export interface PlayerSpace {
     isSubstitute: boolean;
     role: string | null;
   }[];
+  // The player's requests to join a team, with the captain's answer
+  requests: {
+    id: string;
+    status: JoinRequestStatus;
+    team: { id: string; name: string };
+    createdAt: string;
+    decidedAt: string | null;
+  }[];
   registrations: {
     id: string;
     status: RegistrationStatus;
@@ -56,6 +66,52 @@ export interface PlayerSpace {
     // Null when the player entered alone
     team: { id: string; name: string } | null;
   }[];
+}
+
+// A team seen by one of its members (GET /me/teams/:id); the captain also
+// gets the pending requests and the open invitation links
+export interface TeamRoster {
+  id: string;
+  name: string;
+  tag: string | null;
+  captainPlayerId: string | null;
+  isCaptain: boolean;
+  members: {
+    id: string;
+    handle: string;
+    isSubstitute: boolean;
+    role: string | null;
+    joinedOn: string;
+  }[];
+  requests: {
+    id: string;
+    createdAt: string;
+    player: { id: string; handle: string };
+  }[];
+  invites: {
+    id: string;
+    token: string;
+    createdAt: string;
+    expiresAt: string;
+  }[];
+}
+
+export interface TeamSearchResult {
+  id: string;
+  name: string;
+  tag: string | null;
+  captain: string | null;
+  members: number;
+  isMember: boolean;
+  // A request of mine is waiting for the captain
+  requested: boolean;
+}
+
+export interface InvitePreview {
+  team: { id: string; name: string; tag: string | null };
+  captain: string | null;
+  members: number;
+  expiresAt: string;
 }
 
 export interface TeamMember {

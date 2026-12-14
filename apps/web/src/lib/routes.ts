@@ -28,7 +28,10 @@ export const routes = {
     profile: "/me/profile",
     tournaments: "/me/tournaments",
     player: "/me/player",
+    team: (id: string) => `/me/teams/${id}`,
   },
+  // The page an invitation link opens (#106)
+  join: (token: string) => `/join/${encodeURIComponent(token)}`,
 
   // Admin area (tickets #25 to #27)
   admin: {
@@ -65,4 +68,6 @@ export const accessRules: readonly AccessRule[] = [
   { prefix: routes.admin.home, allow: ["admin"] },
   // The user's own pages
   { prefix: routes.me.home, allow: "signed-in" },
+  // An invitation link needs an account, then brings the player back
+  { prefix: "/join", allow: "signed-in" },
 ];
