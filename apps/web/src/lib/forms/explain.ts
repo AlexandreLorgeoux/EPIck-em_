@@ -60,6 +60,11 @@ const fieldRules: {
       `«${label}» n'est pas une adresse valide : vérifie qu'elle a la forme nom@exemple.fr.`,
   },
   {
+    pattern: /^handle is already taken/,
+    explain: (_, label) =>
+      `«${label}» est déjà pris par un autre joueur : choisis-en un autre, par exemple en ajoutant un chiffre.`,
+  },
+  {
     pattern: /^currentPassword is wrong/,
     explain: (_, label) =>
       `«${label}» ne correspond pas à ton mot de passe actuel : vérifie-le, majuscules comprises.`,
@@ -321,6 +326,11 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^(.+) cannot be played yet: both teams are not known$/,
     ([, match]) =>
       `${match} ne peut pas encore être joué : ses deux équipes ne sont pas connues.`,
+  ],
+  [
+    /^You already have a player profile$/,
+    () =>
+      "Tu as déjà un profil de joueur : recharge la page pour retrouver ton espace joueur.",
   ],
   [
     /^You already predicted (.+): change that prediction instead$/,

@@ -53,6 +53,7 @@ export const navigation: readonly NavSection[] = [
         icon: "target",
       },
       { label: "Mes tournois", href: routes.me.tournaments, icon: "flag" },
+      { label: "Mon espace joueur", href: routes.me.player, icon: "team" },
       { label: "Mon profil", href: routes.me.profile, icon: "user" },
     ],
   },

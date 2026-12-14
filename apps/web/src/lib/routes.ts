@@ -27,6 +27,7 @@ export const routes = {
     home: "/me",
     profile: "/me/profile",
     tournaments: "/me/tournaments",
+    player: "/me/player",
   },
 
   // Admin area (tickets #25 to #27)
