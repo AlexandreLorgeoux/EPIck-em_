@@ -39,7 +39,12 @@ export class TournamentRegistrationService {
 
   // What the public page needs: the rules, and whether it is still open
   async summary(tournamentId: string, user?: AuthUser) {
+    // Same visibility as the tournament itself
     await this.tournaments.findOne(tournamentId, user);
+    return this.rules(tournamentId);
+  }
+
+  private async rules(tournamentId: string) {
     const tournament = await this.load(this.prisma, tournamentId);
     const [counts, reason] = await Promise.all([
       this.prisma.registration.groupBy({
@@ -106,7 +111,8 @@ export class TournamentRegistrationService {
       // More places: the first waiting entries move up
       await promoteWaitlist(tx, tournamentId, capacity);
     });
-    return this.summary(tournamentId);
+    // The admin who just saved sees it, drafts included
+    return this.rules(tournamentId);
   }
 
   // The signed-in user's side of the page: which team they may register,
