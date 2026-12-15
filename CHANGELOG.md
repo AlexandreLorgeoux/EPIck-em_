@@ -26,6 +26,9 @@ each sprint.
   waiting list that moves up on a withdrawal, an approval step with an audit
   entry for each answer, invitations for invite-only tournaments, and a close
   when the bracket is generated or the start date has passed (#107).
+- Import of teams and players from a CSV or JSON file: the owner previews the
+  file, with every problem on its line, then confirms; one problem blocks the
+  whole file, and the import goes to the audit log (#116).
 - One account, three profiles: spectator from sign-up, player once a player is
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the
