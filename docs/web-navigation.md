@@ -57,6 +57,13 @@ The current page is the entry with the longest `href` the path is equal to or be
 - "Mes pronostics": `/me/predictions` (signed-in only, rule in `lib/routes.ts`) lists every prediction by tournament, newest first, with points, rank and a status filter; open ones link to where they can still change. The same view, for one tournament, is its "Mes pronostics" tab (`/tournaments/<slug>/predictions`), shown to signed-in users. Pending predictions update live.
 - Loading states are skeletons the size of the content (`components/skeleton.tsx`), with a status sentence for screen readers.
 
+## Registration (#107)
+
+- Inscription (`/tournaments/<slug>/registration`, a tab of every public tournament, one more than Aperçu, Arbre and Classement): the rules in words (places taken, direct or validated, team size), whether registration is open or why it closed, then what the signed-in player can do. A captain registers their team (disabled, with the reason, while the roster does not fit; a roster error from the API shows next to the team); a solo player registers alone; each entry shows its status in words and can be withdrawn after a confirmation. A visitor is asked to sign in, a spectator to create a player profile. `?invitation=<token>` carries the invitation of an invite-only tournament.
+- Admin tournament page: "Publier le tournoi" for a draft; then "Inscriptions" (`app/admin/tournaments/[id]/registration-admin.tsx`): the settings form (places, access, validation, team size), the entries with "Accepter" and "Refuser" for the pending ones (refusing asks first), and the invitations of an invite-only tournament (from the list of teams or players, or a single-use link to copy).
+- The tournament list groups tournaments open for registration under "Inscriptions ouvertes"; the header's main action is "S'inscrire" while there is no bracket.
+- "Mon espace joueur" shows each entry's status (including "Refusée par l'organisateur"), the invitations that wait for the player or their team, and links to manage the entry.
+
 ## Pages of the sidebar (#87)
 
 - Classements (`/leaderboards`, public): the overall ranking from `GET /leaderboard`. A signed-in user's place is written above the table ("Tu es 12e sur 40 avec 18 points."), and their row, marked "(toi)" with `aria-current`, comes first in the table when it is on another page: nobody scrolls to find it.

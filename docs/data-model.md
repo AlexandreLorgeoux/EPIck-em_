@@ -684,6 +684,21 @@ Written when the stage starts, by the administrator or by automatic seeding, the
 | options | jsonb | For `choice`: the allowed values. |
 | required | bool | Whether the field must be filled. |
 
+#### TournamentInvite
+
+How an organizer lets a team or a player into an `invite_only` tournament (ticket #107). Made for one team, or one player, or for nobody in particular (a link anyone can use). It is spent by the registration it allows, never reused.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| id | uuid | Primary key. |
+| tournament_id | uuid | Tournament. |
+| token | text | Unique secret in the link, `/tournaments/<slug>/registration?invitation=<token>`. |
+| team_id | uuid | Team invited, null for a player or a link. At most one of `team_id` and `player_id` is set (`CHECK`). |
+| player_id | uuid | Player invited. |
+| created_at | timestamptz | Creation. |
+| used_at | timestamptz | When a registration spent it, null while open. |
+| revoked_at | timestamptz | When the organizer revoked it, null while open. |
+
 #### TeamInvite
 
 An invitation link a captain shares to fill the roster. It works for several players until it expires or the captain revokes it; each player confirms on the page it opens, so opening the link joins nobody.
@@ -771,7 +786,8 @@ This is the **source of the data** the ticket asks for: every `MatchResult`, `Re
 | team_id | uuid | Team entered, null for solo games. |
 | player_id | uuid | Player entered, null for team games. Exactly one of `team_id` and `player_id` is set. |
 | seed | int | Seed given by the organizer or imported. Null if unseeded. |
-| status | enum | `pending` (awaiting approval), `registered`, `waitlisted`, `checked_in`, `withdrawn`, `disqualified`. |
+| status | enum | `pending` (awaiting approval), `registered`, `waitlisted`, `checked_in`, `withdrawn`, `refused` (the organizer turned it down), `disqualified`. Only `registered` and `checked_in` hold a place and enter the bracket. |
+| created_at | timestamptz | When it was asked. The waiting list is first come, first served by this date; coming back after a withdrawal starts a new request, at the end of the line. |
 | checked_in_at | timestamptz | Time of check-in, null before. |
 | custom_fields | jsonb | Answers to the tournament's `CustomFieldDefinition` rows, by key. |
 | source_id | uuid | Where it came from. |
