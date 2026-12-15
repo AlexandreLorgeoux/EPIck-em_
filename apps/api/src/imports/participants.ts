@@ -602,7 +602,7 @@ export function validateEntries(
           entry,
           'wrong_kind',
           'This is a solo tournament: list players alone, without a team',
-          { field: 'team' },
+          { field: 'team', params: { tournament: 'solo' } },
         ),
       );
       continue;
@@ -613,7 +613,7 @@ export function validateEntries(
           entry,
           'wrong_kind',
           'This is a team tournament: every player needs a team',
-          { field: 'team' },
+          { field: 'team', params: { tournament: 'team' } },
         ),
       );
       continue;
