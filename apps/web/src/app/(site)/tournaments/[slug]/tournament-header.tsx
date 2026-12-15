@@ -11,6 +11,7 @@ const actions: Record<
   MainAction,
   { label: string; href: (slug: string) => string }
 > = {
+  register: { label: "S'inscrire", href: routes.tournamentRegistration },
   predict: { label: "Pronostiquer", href: routes.tournamentBracket },
   live: {
     label: "Voir le direct",

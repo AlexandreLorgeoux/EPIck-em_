@@ -59,6 +59,8 @@ describe("mainAction", () => {
       "bracket",
     );
     expect(mainAction("running", null)).toBe("bracket");
+    // Open for registration, with no bracket yet
+    expect(mainAction("published", null)).toBe("register");
   });
 });
 

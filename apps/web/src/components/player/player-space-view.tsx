@@ -7,25 +7,16 @@ import { ErrorMessage } from "@/components/messages";
 import { buttonClass, primaryButtonClass } from "@/components/styles";
 import { apiErrorMessage } from "@/components/toast/api-error-message";
 import { api } from "@/lib/api/client";
-import type { PlayerSpace, RegistrationStatus } from "@/lib/api/models";
+import type { PlayerSpace } from "@/lib/api/models";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { useApiForm } from "@/lib/forms/use-api-form";
+import { registrationStatusText } from "@/lib/registration";
 import { routes } from "@/lib/routes";
 import { CreateTeamForm } from "./create-team-form";
 import { JoinRequests } from "./join-requests";
 import { TeamSearch } from "./team-search";
 
 const handleLabels = { handle: "Pseudo de joueur" };
-
-// The status is always said in words: no information by color alone
-const statusText: Record<RegistrationStatus, string> = {
-  pending: "En attente de validation",
-  registered: "Inscrit",
-  waitlisted: "Sur liste d'attente",
-  checked_in: "Présence confirmée",
-  withdrawn: "Retiré",
-  disqualified: "Disqualifié",
-};
 
 // Everything that concerns the user as a player, in one place. A spectator
 // sees how to become one instead of an error.
@@ -216,6 +207,43 @@ function Space({
 
       <JoinRequests requests={space.requests} onChange={onChange} />
 
+      {!!space.invitations.length && (
+        <section
+          aria-labelledby="invitations-heading"
+          className="flex flex-col gap-3"
+        >
+          <h2 id="invitations-heading" className="title">
+            Invitations à des tournois
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {space.invitations.map((invitation) => (
+              <li key={invitation.id} className="oc-card gap-1">
+                <h3 className="title break-words [overflow-wrap:anywhere]">
+                  {invitation.tournament.name}
+                </h3>
+                <p className="text-ink-soft">
+                  {invitation.team
+                    ? `Invitation pour ${invitation.team.name}`
+                    : "Invitation pour toi"}
+                </p>
+                <Link
+                  href={routes.tournamentRegistration(
+                    invitation.tournament.slug,
+                  )}
+                  className="underline underline-offset-4"
+                >
+                  S&apos;inscrire
+                  <span className="sr-only">
+                    {" "}
+                    à {invitation.tournament.name}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section
         aria-labelledby="registrations-heading"
         className="flex flex-col gap-3"
@@ -235,10 +263,19 @@ function Space({
                     {entry.tournament.name}
                   </Link>
                 </h3>
-                <p className="font-bold">{statusText[entry.status]}</p>
+                <p className="font-bold">
+                  {registrationStatusText[entry.status]}
+                </p>
                 <p className="text-ink-soft">
                   {entry.team ? `Avec ${entry.team.name}` : "En solo"}
                 </p>
+                <Link
+                  href={routes.tournamentRegistration(entry.tournament.slug)}
+                  className="underline underline-offset-4"
+                >
+                  Gérer l&apos;inscription
+                  <span className="sr-only"> à {entry.tournament.name}</span>
+                </Link>
               </li>
             ))}
           </ul>

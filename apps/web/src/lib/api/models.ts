@@ -30,6 +30,7 @@ export interface Player {
 }
 
 export type RegistrationStatus =
+  | "refused"
   | "pending"
   | "registered"
   | "waitlisted"
@@ -41,6 +42,70 @@ export type RegistrationStatus =
 // is null for a spectator
 export type JoinRequestStatus = "pending" | "accepted" | "refused";
 
+export type ClosedReason = "not_published" | "started" | "archived";
+
+// The rules of a tournament's registration (GET /tournaments/:id/registration)
+export interface RegistrationSummary {
+  open: boolean;
+  closedReason: ClosedReason | null;
+  participantKind: "team" | "player";
+  // Null: no limit
+  capacity: number | null;
+  visibility: "public" | "invite_only";
+  registrationMode: "open" | "approval";
+  teamMinStarters: number;
+  teamMaxStarters: number;
+  teamMaxSubstitutes: number;
+  registered: number;
+  waitlisted: number;
+  pending: number;
+}
+
+interface EntryRef {
+  id: string;
+  status: RegistrationStatus;
+}
+
+// What the signed-in user can register, and where it stands
+export interface MyRegistration {
+  participantKind: "team" | "player";
+  player: { id: string; handle: string } | null;
+  // Teams the player leads
+  teams: {
+    id: string;
+    name: string;
+    tag: string | null;
+    starters: number;
+    substitutes: number;
+    registration?: EntryRef;
+    invited: boolean;
+  }[];
+  // In a solo tournament
+  solo: { registration?: EntryRef; invited: boolean } | null;
+}
+
+export interface AdminRegistration {
+  id: string;
+  status: RegistrationStatus;
+  createdAt: string;
+  team: {
+    id: string;
+    name: string;
+    tag: string | null;
+    members: number;
+  } | null;
+  player: { id: string; handle: string } | null;
+}
+
+export interface TournamentInvite {
+  id: string;
+  token: string;
+  createdAt: string;
+  state: "open" | "used" | "revoked";
+  team: { id: string; name: string; tag: string | null } | null;
+  player: { id: string; handle: string } | null;
+}
+
 export interface PlayerSpace {
   player: { id: string; handle: string } | null;
   teams: {
@@ -50,6 +115,12 @@ export interface PlayerSpace {
     isCaptain: boolean;
     isSubstitute: boolean;
     role: string | null;
+  }[];
+  // Tournaments that invited the player, or a team they lead
+  invitations: {
+    id: string;
+    tournament: { id: string; name: string; slug: string };
+    team: { id: string; name: string } | null;
   }[];
   // The player's requests to join a team, with the captain's answer
   requests: {
@@ -197,7 +268,8 @@ export interface ResultSheet {
   } | null;
 }
 
-export type TournamentStatus = "draft" | "running" | "finished";
+// "published": public and open for registration, with no bracket yet
+export type TournamentStatus = "draft" | "published" | "running" | "finished";
 
 export interface Tournament {
   id: string;

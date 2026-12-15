@@ -25,6 +25,7 @@ async function Tournaments() {
   // the answer is still cached between visitors
   await connection();
   const all = await getPublicTournaments();
+  const open = all.filter((t) => t.status === "published");
   const running = all.filter((t) => t.status === "running");
   const finished = all.filter((t) => t.status === "finished");
   if (!all.length) {
@@ -32,6 +33,14 @@ async function Tournaments() {
   }
   return (
     <>
+      {open.length > 0 && (
+        <section aria-labelledby="open-heading" className="flex flex-col gap-4">
+          <h2 id="open-heading" className="title">
+            Inscriptions ouvertes
+          </h2>
+          <TournamentCards list={open} />
+        </section>
+      )}
       <section
         aria-labelledby="running-heading"
         className="flex flex-col gap-4"
