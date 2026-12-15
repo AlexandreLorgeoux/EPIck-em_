@@ -423,6 +423,17 @@ Signing in sets two httpOnly cookies. The **access token** is a signed JWT valid
 - `GET /users` stays a read-only list for administrators: no one changes another account's profiles.
 - `PUT /auth/me/password` takes `currentPassword` and `newPassword` (8 to 128 characters) and answers 204. A wrong current password is a 400 on `currentPassword`, so a session left open cannot take the account over. Every other session of the user is revoked; the one that made the change stays.
 
+## Player space
+
+A spectator becomes a player from their own account (ticket #105). Both routes are open to any signed-in user, and the server reads the player profile from the database, not from the role in the token.
+
+| Route | What it does |
+|---|---|
+| `GET /me/player` | `{ player, teams, registrations }`. A spectator gets `player: null` and empty lists (200, not an error). `teams` are the current memberships with `isCaptain` and `isSubstitute`; `registrations` are the entries of the player and of their current teams, each with its `status`, its tournament and the `team` (null when the player entered alone). |
+| `POST /me/player` | `{ "handle" }` (trimmed, 2 to 32 characters) creates the profile linked to the account and answers like `GET`. A `user` becomes a `player`; an admin keeps `admin`. A handle already used by any player, whatever its case, is a 400 on `handle`; a second profile on the same account is a 409. |
+
+The check and the insert run under one advisory lock, so two requests cannot take the same handle. The role is in the access token: the web app renews the session right after (`POST /auth/refresh`), and the old token is valid 15 minutes at most. Team requests and invitations come with ticket #106.
+
 ## Predictions and scoring
 
 Ticket #56 stores what sprint 3 needs; the endpoints come with #49 to #52.

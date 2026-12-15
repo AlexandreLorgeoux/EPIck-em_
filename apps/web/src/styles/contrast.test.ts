@@ -65,17 +65,25 @@ const pairs: [string, string, number][] = [
 
 describe("colour tokens", () => {
   it("defines the same tokens in both themes", () => {
-    expect(Object.keys(themes.dark).sort()).toEqual(Object.keys(themes.light).sort());
+    expect(Object.keys(themes.dark).sort()).toEqual(
+      Object.keys(themes.light).sort(),
+    );
   });
 
-  it.each(Object.entries(themes))("keeps the charter ratios in %s", (name, theme) => {
-    const failures = pairs
-      .map(([fg, bg, min]) => {
-        const ratio = contrast(color(theme, fg), color(theme, bg));
-        return { pair: `${fg} on ${bg}`, ratio: ratio.toFixed(2), min };
-      })
-      .filter(({ ratio, min }) => Number(ratio) < min)
-      .map(({ pair, ratio, min }) => `${name}: ${pair} is ${ratio}, needs ${min}`);
-    expect(failures).toEqual([]);
-  });
+  it.each(Object.entries(themes))(
+    "keeps the charter ratios in %s",
+    (name, theme) => {
+      const failures = pairs
+        .map(([fg, bg, min]) => {
+          const ratio = contrast(color(theme, fg), color(theme, bg));
+          return { pair: `${fg} on ${bg}`, ratio: ratio.toFixed(2), min };
+        })
+        .filter(({ ratio, min }) => Number(ratio) < min)
+        .map(
+          ({ pair, ratio, min }) =>
+            `${name}: ${pair} is ${ratio}, needs ${min}`,
+        );
+      expect(failures).toEqual([]);
+    },
+  );
 });

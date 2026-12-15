@@ -29,6 +29,35 @@ export interface Player {
   team: PlayerTeam | null;
 }
 
+export type RegistrationStatus =
+  | "pending"
+  | "registered"
+  | "waitlisted"
+  | "checked_in"
+  | "withdrawn"
+  | "disqualified";
+
+// What concerns the signed-in user as a player (GET /me/player); `player`
+// is null for a spectator
+export interface PlayerSpace {
+  player: { id: string; handle: string } | null;
+  teams: {
+    id: string;
+    name: string;
+    tag: string | null;
+    isCaptain: boolean;
+    isSubstitute: boolean;
+    role: string | null;
+  }[];
+  registrations: {
+    id: string;
+    status: RegistrationStatus;
+    tournament: { id: string; name: string; slug: string };
+    // Null when the player entered alone
+    team: { id: string; name: string } | null;
+  }[];
+}
+
 export interface TeamMember {
   id: string;
   handle: string;
