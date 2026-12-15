@@ -39,7 +39,7 @@ import {
 } from '../engine/ffa.js';
 import { SWISS_POINTS } from '../engine/swiss.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { ACTIVE_REGISTRATION } from './tournament-teams.service.js';
+import { ACTIVE_REGISTRATION } from './registration-queue.js';
 
 type Tx = Prisma.TransactionClient;
 

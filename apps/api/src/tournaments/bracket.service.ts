@@ -51,7 +51,7 @@ import {
   GenerateBracketDto,
   type FinalStageDto,
 } from './dto/generate-bracket.dto.js';
-import { ACTIVE_REGISTRATION } from './tournament-teams.service.js';
+import { ACTIVE_REGISTRATION } from './registration-queue.js';
 import { TournamentsService } from './tournaments.service.js';
 
 // Fisher-Yates with a cryptographic random source: every order is equally

@@ -7,8 +7,14 @@ describe('tournamentStatus', () => {
     expect(tournamentStatus('draft', { total: 3, decided: 3 })).toBe('draft');
   });
 
-  it('is running once started, with no match yet or matches left to play', () => {
-    expect(tournamentStatus('published')).toBe('running');
+  it('is published, open for registration, while it has no match', () => {
+    expect(tournamentStatus('published')).toBe('published');
+    expect(tournamentStatus('published', { total: 0, decided: 0 })).toBe(
+      'published',
+    );
+  });
+
+  it('is running once its bracket exists, with matches left to play', () => {
     expect(tournamentStatus('published', { total: 7, decided: 6 })).toBe(
       'running',
     );
