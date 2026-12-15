@@ -4,7 +4,11 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Tournament, TournamentTeam } from "@/lib/api/models";
+import type {
+  RegistrationSummary,
+  Tournament,
+  TournamentTeam,
+} from "@/lib/api/models";
 import { expectNoAxeViolations } from "@/test/axe";
 import { fakeApi } from "@/test/fake-api";
 import { TournamentSetup } from "./tournament-setup";
@@ -21,6 +25,21 @@ const draft: Tournament = {
   timezone: "Europe/Paris",
   status: "draft",
   owner: { id: "u1", displayName: "admin" },
+};
+
+const rules: RegistrationSummary = {
+  open: true,
+  closedReason: null,
+  participantKind: "team",
+  capacity: null,
+  visibility: "public",
+  registrationMode: "open",
+  teamMinStarters: 1,
+  teamMaxStarters: 1,
+  teamMaxSubstitutes: 0,
+  registered: 0,
+  waitlisted: 0,
+  pending: 0,
 };
 
 const entry = (name: string, seed: number | null = null): TournamentTeam => ({
@@ -45,6 +64,10 @@ function setup(inTournament: TournamentTeam[], tournament = draft) {
     "GET /tournaments/t1": [200, tournament],
     "GET /tournaments/t1/teams": [200, inTournament],
     "GET /teams": [200, teamsOf("Alpha", "Bravo", "Charlie", "Delta")],
+    // The registration section has its own tests (registration-admin.test)
+    "GET /tournaments/t1/registration": [200, rules],
+    "GET /tournaments/t1/registrations": [200, []],
+    "GET /tournaments/t1/invites": [200, []],
   });
   const started = jest.fn<(slug: string) => Promise<void>>(async () => {});
   const view = render(
@@ -513,12 +536,35 @@ describe("TournamentSetup", () => {
 
   it("says a draft has no public page yet", async () => {
     setup([]);
-    await screen.findByText(
-      "La page publique s'ouvre au lancement du tournoi.",
-    );
+    await screen.findByText(/Le tournoi est privé/);
     expect(
       screen.queryByRole("link", { name: "Voir la page publique" }),
     ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Publier le tournoi" }),
+    ).toBeTruthy();
+  });
+
+  it("publishes the draft, which opens its page and its registration", async () => {
+    const { fake, started, ui } = setup([]);
+    fake.set("POST /tournaments/t1/publish", [
+      200,
+      { ...draft, status: "published" },
+    ]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Publier le tournoi" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("polite")).toContain(
+        "Le tournoi est publié : ses inscriptions sont ouvertes.",
+      ),
+    );
+    expect(started).toHaveBeenCalledWith("winter-cup");
+    expect(
+      screen.getByRole("link", { name: "Voir la page publique" }),
+    ).toBeTruthy();
+    // Still set up: its teams can change until the bracket exists
+    expect(screen.queryByText(/Le tournoi a démarré/)).toBeNull();
   });
 
   it("passes the axe checks, manual seeding and confirmation shown", async () => {

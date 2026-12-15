@@ -273,7 +273,7 @@ erDiagram
     uuid tournament_id FK
     uuid match_id FK
     uuid actor_user_id FK
-    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed"
+    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed, round_generated, registration_accepted, registration_refused"
     jsonb old_value
     jsonb new_value
     text reason
@@ -332,7 +332,7 @@ await prisma.$transaction(async (tx) => {
 
 ## Tournament status
 
-The API shows a `status` of `draft`, `running` or `finished`, but only `lifecycle` is stored: `draft` is a draft, `published` is running until every match has a decided `match_outcome` (or `skipped`, for a grand final reset that is not needed), then finished, and `archived` is finished. Only a draft can be edited or deleted (ticket #21).
+The API shows a `status` of `draft`, `published`, `running` or `finished`, but only `lifecycle` is stored: `draft` is a draft, `published` is open for registration while it has no match, running once its bracket exists and until every match has a decided `match_outcome` (or `skipped`, for a grand final reset that is not needed), then finished, and `archived` is finished. `POST /tournaments/:id/publish` (admin) turns a draft into a public, published tournament; generating the bracket is what starts it (ticket #107). Only a tournament that has not started (a draft, or published with no bracket) can be edited, deleted or set up (tickets #21 and #107).
 
 ## Bracket generation
 
@@ -422,6 +422,31 @@ Signing in sets two httpOnly cookies. The **access token** is a signed JWT valid
 - `PATCH /auth/me/profile` with `{ profile: "spectator" | "player" | "admin", password? }` moves the account between its profiles and answers the user; the access cookie is reissued for the new profile. The spectator profile is always available; the player profile only once a player is linked to the account (403 otherwise); the admin profile the first time with the account password (400 on `password`), then without it. Switching profiles never disables one.
 - `GET /users` stays a read-only list for administrators: no one changes another account's profiles.
 - `PUT /auth/me/password` takes `currentPassword` and `newPassword` (8 to 128 characters) and answers 204. A wrong current password is a 400 on `currentPassword`, so a session left open cannot take the account over. Every other session of the user is revoked; the one that made the change stays.
+
+## Tournament registration
+
+A team or a solo player asks to join a tournament, and the admin decides how many places there are and who may enter (ticket #107). The participant kind comes from the game: `team` or `player`.
+
+| Route | What it does |
+|---|---|
+| `GET /tournaments/:id/registration` | Public. The rules (`capacity`, `visibility`, `registrationMode`, roster limits), the counts, `open`, and `closedReason` (`not_published`, `started`, `archived`). |
+| `PUT /tournaments/:id/registration` | Admin, before the start: `capacity` (null for no limit), `visibility` (`public`, `invite_only`), `registrationMode` (`open`, `approval`), `teamMinStarters`, `teamMaxStarters`, `teamMaxSubstitutes`. Fewer places than taken is a 400 on `capacity`; more places move the waiting list up. |
+| `GET /tournaments/:id/registration/me` | The signed-in user: the teams they lead with their starters and substitutes and where each stands, or their solo entry. |
+| `POST /tournaments/:id/registrations` | `{ "teamId"?, "inviteToken"? }`. The captain registers a team (a player registers alone in a solo tournament, without `teamId`). The roster must fit: starters between `teamMinStarters` and `teamMaxStarters`, substitutes up to `teamMaxSubstitutes`, else a 400 on `teamId`. Not the captain 403, closed 409, a draft 404. |
+| `DELETE /tournaments/:id/registrations/:registrationId` | The captain (or the solo player) withdraws, while registration is open. The first waiting entry takes the place. |
+| `GET /tournaments/:id/registrations` | Admin: every entry with its status and participant. |
+| `PATCH /tournaments/:id/registrations/:registrationId` | Admin: `{ "decision": "accepted" \| "refused", "reason"? }` on a pending entry, once. |
+| `GET/POST /tournaments/:id/invites`, `DELETE .../invites/:inviteId` | Admin: list, make (`{ teamId }`, `{ playerId }` or `{}` for a link) and revoke invitations. A spent one cannot be revoked. |
+
+**Statuses.** A request becomes `pending` when the mode is `approval`; otherwise `registered` while there is room and `waitlisted` when the places are full. The admin accepting a pending entry makes it `registered`, or `waitlisted` when full; refusing makes it `refused`, and a refused entry cannot register again. A withdrawal sets `withdrawn` and moves the first waitlisted entry (by `created_at`) up; so does a removal by the admin or more places. A team the admin adds by hand also counts in the places. Pending, waitlisted and refused entries never enter the bracket.
+
+**Invite-only.** A team or player registers only with an open invitation: made for them, or a link they bring (`inviteToken`), which is spent by the registration.
+
+**Closing.** Registration is open from the publication until the first stage starts: when the bracket is generated, or when `starts_at` has passed on the server clock, never the client's. After that, requests, withdrawals and answers are refused (409).
+
+**Audit.** Each answer adds a `score_audit_log` entry, `registration_accepted` or `registration_refused`, with the admin, the old and new status, the participant and the reason. Registration changes run under the tournament's advisory lock, the same one as results and the bracket.
+
+`GET /me/player` also lists the `invitations` that wait for the player or a team they lead.
 
 ## Team roster
 

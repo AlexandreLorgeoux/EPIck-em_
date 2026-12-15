@@ -106,6 +106,7 @@ export class TeamsService {
       );
     }
     await this.prisma.$transaction([
+      this.prisma.tournamentInvite.deleteMany({ where: { teamId: id } }),
       this.prisma.teamInvite.deleteMany({ where: { teamId: id } }),
       this.prisma.teamJoinRequest.deleteMany({ where: { teamId: id } }),
       this.prisma.teamMember.deleteMany({ where: { teamId: id } }),

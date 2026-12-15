@@ -130,6 +130,21 @@ export class TournamentsService {
     return toResponse(row);
   }
 
+  // Makes a draft public and opens its registration. The bracket comes
+  // later: the tournament only starts once it is generated.
+  async publish(id: string) {
+    const current = await this.getDraft(id, 'published');
+    if (current.lifecycle === 'published') {
+      throw new ConflictException('This tournament is already published');
+    }
+    const row = await this.prisma.tournament.update({
+      where: { id },
+      data: { lifecycle: 'published' },
+      include: withRelations,
+    });
+    return toResponse(row);
+  }
+
   async remove(id: string) {
     await this.getDraft(id, 'deleted');
     // A draft has no results or predictions yet, only its setup to remove
@@ -140,14 +155,16 @@ export class TournamentsService {
         where: { match: { stage: { tournamentId: id } } },
       }),
       this.prisma.match.deleteMany({ where: { stage: { tournamentId: id } } }),
+      this.prisma.tournamentInvite.deleteMany({ where: { tournamentId: id } }),
       this.prisma.registration.deleteMany({ where: { tournamentId: id } }),
       this.prisma.stage.deleteMany({ where: { tournamentId: id } }),
       this.prisma.tournament.delete({ where: { id } }),
     ]);
   }
 
-  // The tournament, if it is still a draft. Editing, deleting, changing the
-  // teams and generating the bracket are only allowed then.
+  // The tournament, if it has not started: a draft, or published and open
+  // for registration. Editing, deleting, changing the teams and generating
+  // the bracket are only allowed then.
   async getDraft(id: string, action: string) {
     const row = await this.prisma.tournament.findUnique({ where: { id } });
     if (!row) throw new NotFoundException(`No tournament ${id}`);
@@ -156,7 +173,7 @@ export class TournamentsService {
       row.lifecycle,
       progress.get(id),
     );
-    if (status !== 'draft') {
+    if (status !== 'draft' && status !== 'published') {
       throw new ConflictException(
         `This tournament is ${status}: only a draft tournament can be ${action}`,
       );

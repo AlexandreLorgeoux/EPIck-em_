@@ -241,7 +241,7 @@ describe('Tournament API (e2e)', () => {
         .get('/tournaments?status=paused')
         .expect(400);
       expect(res.body.errors).toEqual({
-        status: ['status must be one of: draft, running, finished'],
+        status: ['status must be one of: draft, published, running, finished'],
       });
     });
 

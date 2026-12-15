@@ -42,6 +42,7 @@ describe('Player space API (e2e)', () => {
         player: null,
         teams: [],
         requests: [],
+        invitations: [],
         registrations: [],
       });
     });

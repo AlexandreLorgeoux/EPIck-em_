@@ -45,6 +45,13 @@ export class TournamentsController {
   }
 
   @Roles('admin')
+  @Post(':id/publish')
+  @HttpCode(200)
+  publish(@Param('id', uuidParam()) id: string) {
+    return this.tournaments.publish(id);
+  }
+
+  @Roles('admin')
   @Patch(':id')
   update(
     @Param('id', uuidParam()) id: string,

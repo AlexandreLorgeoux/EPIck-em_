@@ -1,5 +1,5 @@
 import { roundTitle } from "@/components/bracket/bracket-text";
-import type { Bracket, BracketMatch } from "@/lib/api/models";
+import type { Bracket, BracketMatch, TournamentStatus } from "@/lib/api/models";
 
 // Where a match stands for someone following the tournament:
 // live: started, no result yet; upcoming: both teams known, not started;
@@ -53,13 +53,16 @@ export function matchFeed(bracket: Bracket, { upcoming = 4, played = 4 } = {}) {
 }
 
 // The action that matters most on a tournament now
-export type MainAction = "predict" | "live" | "results" | "bracket";
+export type MainAction =
+  "register" | "predict" | "live" | "results" | "bracket";
 
 export function mainAction(
-  status: "draft" | "running" | "finished",
+  status: TournamentStatus,
   bracket: Bracket | null,
 ): MainAction {
   if (status === "finished") return "results";
+  // No bracket yet: the thing to do is to register
+  if (status === "published") return "register";
   if (!bracket) return "bracket";
   const phases = bracket.rounds
     .flatMap((r) => r.matches)

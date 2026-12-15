@@ -6,6 +6,11 @@ const badges: Record<
   { label: string; icon: IconName; variant: string }
 > = {
   draft: { label: "Brouillon", icon: "lock", variant: "oc-badge--locked" },
+  published: {
+    label: "Inscriptions ouvertes",
+    icon: "clock",
+    variant: "oc-badge--soon",
+  },
   running: { label: "En cours", icon: "live", variant: "oc-badge--soon" },
   finished: { label: "Terminé", icon: "check", variant: "oc-badge--win" },
 };

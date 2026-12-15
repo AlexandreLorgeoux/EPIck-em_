@@ -120,6 +120,8 @@ enum RegistrationStatus {
   checked_in
   withdrawn
   disqualified
+  // The admin turned down a pending registration
+  refused
 
   @@map("registration_status")
 }
@@ -203,6 +205,9 @@ enum ScoreAuditAction {
   best_of_changed
   // The next round of a Swiss stage was paired
   round_generated
+  // The admin answered a pending registration
+  registration_accepted
+  registration_refused
 
   @@map("score_audit_action")
 }
@@ -373,13 +378,14 @@ model Tournament {
   sourceId           String?              @map("source_id") @db.Uuid
   externalRef        String?              @map("external_ref")
 
-  game           Game            @relation(fields: [gameId], references: [id])
-  owner          User            @relation(fields: [ownerUserId], references: [id])
-  duplicatedFrom Tournament?     @relation("TournamentDuplicate", fields: [duplicatedFromId], references: [id])
-  duplicates     Tournament[]    @relation("TournamentDuplicate")
-  source         Source?         @relation(fields: [sourceId], references: [id])
+  game           Game               @relation(fields: [gameId], references: [id])
+  owner          User               @relation(fields: [ownerUserId], references: [id])
+  duplicatedFrom Tournament?        @relation("TournamentDuplicate", fields: [duplicatedFromId], references: [id])
+  duplicates     Tournament[]       @relation("TournamentDuplicate")
+  source         Source?            @relation(fields: [sourceId], references: [id])
   stages         Stage[]
   registrations  Registration[]
+  invites        TournamentInvite[]
   scoringConfig  ScoringConfig?
   auditEntries   ScoreAuditLog[]
 
@@ -504,12 +510,13 @@ model Team {
   sourceId        String? @map("source_id") @db.Uuid
   externalRef     String? @map("external_ref")
 
-  captain       Player?           @relation("TeamCaptain", fields: [captainPlayerId], references: [id])
-  source        Source?           @relation(fields: [sourceId], references: [id])
-  members       TeamMember[]
-  registrations Registration[]
-  invites       TeamInvite[]
-  joinRequests  TeamJoinRequest[]
+  captain           Player?            @relation("TeamCaptain", fields: [captainPlayerId], references: [id])
+  source            Source?            @relation(fields: [sourceId], references: [id])
+  members           TeamMember[]
+  registrations     Registration[]
+  invites           TeamInvite[]
+  joinRequests      TeamJoinRequest[]
+  tournamentInvites TournamentInvite[]
 
   @@map("team")
 }
@@ -522,16 +529,17 @@ model Player {
   sourceId    String? @map("source_id") @db.Uuid
   externalRef String? @map("external_ref")
 
-  user          User?             @relation(fields: [userId], references: [id])
-  source        Source?           @relation(fields: [sourceId], references: [id])
-  captainOf     Team[]            @relation("TeamCaptain")
-  memberships   TeamMember[]
-  joinRequests  TeamJoinRequest[]
-  invitesMade   TeamInvite[]
-  registrations Registration[]
+  user              User?              @relation(fields: [userId], references: [id])
+  source            Source?            @relation(fields: [sourceId], references: [id])
+  captainOf         Team[]             @relation("TeamCaptain")
+  memberships       TeamMember[]
+  joinRequests      TeamJoinRequest[]
+  invitesMade       TeamInvite[]
+  tournamentInvites TournamentInvite[]
+  registrations     Registration[]
   // Round statistics recorded for this player, and those naming them (MVP)
-  roundStats    RoundStat[]       @relation("RoundStatSubject")
-  pickedInStats RoundStat[]       @relation("RoundStatValue")
+  roundStats        RoundStat[]        @relation("RoundStatSubject")
+  pickedInStats     RoundStat[]        @relation("RoundStatValue")
 
   @@index([userId])
   @@map("player")
@@ -673,6 +681,8 @@ model Registration {
   playerId     String?            @map("player_id") @db.Uuid
   seed         Int?
   status       RegistrationStatus @default(registered)
+  // The waiting list is first come, first served by this date
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   checkedInAt  DateTime?          @map("checked_in_at") @db.Timestamptz(6)
   customFields Json               @default("{}") @map("custom_fields")
   sourceId     String?            @map("source_id") @db.Uuid
@@ -879,4 +889,27 @@ model ScoreAuditLog {
   @@index([tournamentId, createdAt])
   @@index([matchId])
   @@map("score_audit_log")
+}
+
+// How an admin lets a team or a player into an invite-only tournament. With
+// a team or a player it is for them alone (the "from a list" case); with
+// neither it is a link anyone can use once. It is spent by a registration.
+model TournamentInvite {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  tournamentId String    @map("tournament_id") @db.Uuid
+  // The secret in the link
+  token        String    @unique
+  // At most one of team_id and player_id is set (CHECK in the migration)
+  teamId       String?   @map("team_id") @db.Uuid
+  playerId     String?   @map("player_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  usedAt       DateTime? @map("used_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id])
+  team       Team?      @relation(fields: [teamId], references: [id])
+  player     Player?    @relation(fields: [playerId], references: [id])
+
+  @@index([tournamentId])
+  @@map("tournament_invite")
 }

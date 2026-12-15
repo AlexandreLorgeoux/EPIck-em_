@@ -22,6 +22,7 @@ import { PlayerSpaceView } from "./player-space-view";
 const loner: PlayerSpace = {
   player: { id: "p1", handle: "Nova" },
   teams: [],
+  invitations: [],
   requests: [
     {
       id: "q1",
@@ -214,5 +215,51 @@ describe("PlayerSpaceView, teams and requests", () => {
     expect(
       screen.queryByRole("heading", { name: "Rejoindre une équipe" }),
     ).toBeNull();
+  });
+});
+
+describe("PlayerSpaceView, tournament entries", () => {
+  it("lists the invitations to a tournament, for the player or for their team", async () => {
+    setup({
+      ...loner,
+      invitations: [
+        {
+          id: "i1",
+          tournament: { id: "c1", name: "Winter Cup", slug: "winter-cup" },
+          team: { id: "t1", name: "Comets" },
+        },
+        {
+          id: "i2",
+          tournament: { id: "c2", name: "Spring Cup", slug: "spring-cup" },
+          team: null,
+        },
+      ],
+    });
+    expect(await screen.findByText("Invitation pour Comets")).toBeTruthy();
+    expect(screen.getByText("Invitation pour toi")).toBeTruthy();
+    const link = screen.getByRole("link", { name: "S'inscrire à Winter Cup" });
+    expect(link.getAttribute("href")).toBe(
+      "/tournaments/winter-cup/registration",
+    );
+  });
+
+  it("says a refused entry in words and links to manage it", async () => {
+    setup({
+      ...loner,
+      registrations: [
+        {
+          id: "r1",
+          status: "refused",
+          tournament: { id: "c1", name: "Winter Cup", slug: "winter-cup" },
+          team: null,
+        },
+      ],
+    });
+    expect(await screen.findByText("Refusée par l'organisateur")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Gérer l'inscription à Winter Cup" })
+        .getAttribute("href"),
+    ).toBe("/tournaments/winter-cup/registration");
   });
 });

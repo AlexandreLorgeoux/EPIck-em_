@@ -21,6 +21,11 @@ each sprint.
   and revokes invitation links, answers join requests, marks starters and
   substitutes, hands over the captain role and removes members; a member can
   leave, and past members are kept with `left_on` (#106).
+- Tournament registration: the admin publishes a tournament and sets its places,
+  access, validation and team size; captains and solo players register, with a
+  waiting list that moves up on a withdrawal, an approval step with an audit
+  entry for each answer, invitations for invite-only tournaments, and a close
+  when the bracket is generated or the start date has passed (#107).
 - One account, three profiles: spectator from sign-up, player once a player is
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the

@@ -15,7 +15,13 @@ export class PlayerSpaceService {
       orderBy: { id: 'asc' },
     });
     if (!player) {
-      return { player: null, teams: [], requests: [], registrations: [] };
+      return {
+        player: null,
+        teams: [],
+        requests: [],
+        invitations: [],
+        registrations: [],
+      };
     }
 
     const memberships = await this.prisma.teamMember.findMany({
@@ -24,6 +30,21 @@ export class PlayerSpaceService {
       orderBy: { joinedOn: 'desc' },
     });
     const teamIds = memberships.map((m) => m.teamId);
+    // Tournaments that invited this player, or a team they lead, and wait
+    // for them to register
+    const invitations = await this.prisma.tournamentInvite.findMany({
+      where: {
+        usedAt: null,
+        revokedAt: null,
+        tournament: { lifecycle: 'published' },
+        OR: [{ playerId: player.id }, { team: { captainPlayerId: player.id } }],
+      },
+      include: {
+        tournament: { select: { id: true, name: true, slug: true } },
+        team: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
     // Answers stay, so the player sees them; a request taken back does not
     const requests = await this.prisma.teamJoinRequest.findMany({
       where: { playerId: player.id, status: { not: 'cancelled' } },
@@ -52,6 +73,12 @@ export class PlayerSpaceService {
         isSubstitute,
         role,
         joinedOn,
+      })),
+      invitations: invitations.map((i) => ({
+        id: i.id,
+        tournament: i.tournament,
+        // Null when the player is invited alone
+        team: i.team,
       })),
       requests: requests.map((r) => ({
         id: r.id,

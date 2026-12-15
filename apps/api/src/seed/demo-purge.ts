@@ -51,6 +51,9 @@ export async function purgeDemoTournaments(
       where: { stage: { tournamentId: { in: ids } } },
     });
     await tx.scoringConfig.deleteMany({ where: { tournamentId: { in: ids } } });
+    await tx.tournamentInvite.deleteMany({
+      where: { tournamentId: { in: ids } },
+    });
     await tx.registration.deleteMany({ where: { tournamentId: { in: ids } } });
     await tx.stage.deleteMany({ where: { tournamentId: { in: ids } } });
     await tx.tournament.deleteMany({ where: { id: { in: ids } } });

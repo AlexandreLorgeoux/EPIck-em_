@@ -65,6 +65,54 @@ const fieldRules: {
       `«${label}» est déjà pris par un autre joueur : choisis-en un autre, par exemple en ajoutant un chiffre.`,
   },
   {
+    pattern:
+      /^The roster needs (?:between (\d+) and (\d+)|(\d+)) starter\(s\): it has (\d+)$/,
+    explain: ([, min, max, exact, has]) =>
+      `L'équipe compte ${has} titulaire${Number(has) > 1 ? "s" : ""} : il en faut ${exact ?? `de ${min} à ${max}`}. Ajoute ou retire des joueurs, ou change leur statut de titulaire.`,
+  },
+  {
+    pattern: /^The roster allows at most (\d+) substitute\(s\): it has (\d+)$/,
+    explain: ([, max, has]) =>
+      `L'équipe compte ${has} remplaçant${Number(has) > 1 ? "s" : ""} : ${Number(max) ? `${max} au plus` : "ce tournoi n'en accepte pas"}. Passe des remplaçants titulaires ou retire-les.`,
+  },
+  {
+    pattern: /^teamId is required: choose a team$/,
+    explain: () => "Choisis l'équipe à inscrire.",
+  },
+  {
+    pattern: /^teamId is not used: this is a solo tournament$/,
+    explain: () => "Ce tournoi se joue en solo : inscris-toi sans équipe.",
+  },
+  {
+    pattern: /^playerId is not used: this is a team tournament$/,
+    explain: () =>
+      "Ce tournoi se joue par équipes : invite une équipe, pas un joueur seul.",
+  },
+  {
+    pattern: /^teamId and playerId cannot both be set/,
+    explain: () => "Invite une équipe ou un joueur, pas les deux à la fois.",
+  },
+  {
+    pattern: /^No (team|player) with id /,
+    explain: (_, label) =>
+      `«${label}» : cette entrée n'existe pas, choisis-en une dans la liste.`,
+  },
+  {
+    pattern: /^capacity cannot be below the (\d+) place\(s\) already taken$/,
+    explain: ([, taken], label) =>
+      `«${label}» ne peut pas être sous ${taken} : ${Number(taken) > 1 ? "ces places sont déjà prises" : "cette place est déjà prise"}. Choisis ${taken} ou plus, ou retire des inscrits.`,
+  },
+  {
+    pattern: /^\w+ must be between (\d+) and (\d+)$/,
+    explain: ([, min, max], label) =>
+      `«${label}» doit être un nombre entier de ${min} à ${max}.`,
+  },
+  {
+    pattern: /^teamMinStarters must be at most teamMaxStarters$/,
+    explain: (_, label) =>
+      `«${label}» ne peut pas dépasser le maximum de titulaires : baisse-le ou monte le maximum.`,
+  },
+  {
     pattern: /^currentPassword is wrong/,
     explain: (_, label) =>
       `«${label}» ne correspond pas à ton mot de passe actuel : vérifie-le, majuscules comprises.`,
@@ -336,6 +384,58 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^(.+) cannot be played yet: both teams are not known$/,
     ([, match]) =>
       `${match} ne peut pas encore être joué : ses deux équipes ne sont pas connues.`,
+  ],
+  [
+    /^Registration is closed/,
+    () =>
+      "Les inscriptions sont fermées : le tournoi a commencé ou est terminé.",
+  ],
+  [
+    /^This tournament is invite-only/,
+    () =>
+      "Ce tournoi est sur invitation : demande une invitation à l'organisateur, ou ouvre le lien qu'il t'a envoyé.",
+  ],
+  [
+    /^This invitation is not valid/,
+    () =>
+      "Cette invitation n'est pas valable : elle a déjà servi, a été révoquée ou est faite pour quelqu'un d'autre.",
+  ],
+  [
+    /^Only the captain registers the team$/,
+    () => "Seul le capitaine peut inscrire l'équipe.",
+  ],
+  [
+    /^Only the captain withdraws the team$/,
+    () => "Seul le capitaine peut retirer l'équipe du tournoi.",
+  ],
+  [
+    /^Only the player can withdraw their registration$/,
+    () => "Seul le joueur inscrit peut retirer son inscription.",
+  ],
+  [
+    /^(.+) was refused in this tournament: ask the organizer$/,
+    ([, who]) =>
+      `${who} a été refusé dans ce tournoi : demande des explications à l'organisateur.`,
+  ],
+  [
+    /^This registration is already withdrawn or was refused$/,
+    () => "Cette inscription est déjà retirée ou a été refusée.",
+  ],
+  [
+    /^This registration was already answered$/,
+    () => "Cette inscription a déjà reçu une réponse : recharge la page.",
+  ],
+  [
+    /^This participant is already invited$/,
+    () => "Ce participant a déjà une invitation en attente.",
+  ],
+  [
+    /^This invitation was already used$/,
+    () => "Cette invitation a déjà servi : elle ne peut plus être révoquée.",
+  ],
+  [
+    /^This tournament is already published$/,
+    () => "Ce tournoi est déjà publié.",
   ],
   [
     /^Create your player profile first/,

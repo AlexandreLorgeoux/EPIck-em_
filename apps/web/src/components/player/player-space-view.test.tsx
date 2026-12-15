@@ -16,6 +16,7 @@ const spectator: PlayerSpace = {
   player: null,
   teams: [],
   requests: [],
+  invitations: [],
   registrations: [],
 };
 const nova: PlayerSpace = {
@@ -31,6 +32,7 @@ const nova: PlayerSpace = {
     },
   ],
   requests: [],
+  invitations: [],
   registrations: [
     {
       id: "r1",

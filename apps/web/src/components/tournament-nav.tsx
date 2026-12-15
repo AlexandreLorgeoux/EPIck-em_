@@ -10,6 +10,7 @@ const tabsOf = (slug: string, signedIn: boolean) => [
   { label: "Aperçu", href: routes.tournament(slug) },
   { label: "Arbre", href: routes.tournamentBracket(slug) },
   { label: "Classement", href: routes.leaderboard(slug) },
+  { label: "Inscription", href: routes.tournamentRegistration(slug) },
   ...(signedIn
     ? [{ label: "Mes pronostics", href: routes.tournamentPredictions(slug) }]
     : []),

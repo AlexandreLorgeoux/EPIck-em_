@@ -40,6 +40,7 @@ import {
   type FinalStageChoice,
 } from "./final-stage-settings";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
+import { RegistrationAdmin } from "./registration-admin";
 import { ErrorMessage } from "@/components/messages";
 import { useToast } from "@/components/toast/toast-provider";
 import {
@@ -211,6 +212,16 @@ export function TournamentSetup({
             : "Arbre généré : le tournoi est en cours.";
     });
 
+  const publish = () =>
+    run(async () => {
+      const published = await api.post<Tournament>(
+        `/tournaments/${id}/publish`,
+      );
+      setTournament(published);
+      onStarted?.(published.slug).catch(() => {});
+      return "Le tournoi est publié : ses inscriptions sont ouvertes.";
+    });
+
   function cancel() {
     returnFocus.current = true;
     setConfirming(false);
@@ -228,6 +239,8 @@ export function TournamentSetup({
   }
 
   const draft = tournament.status === "draft";
+  // Until the bracket exists: a draft, or published and open for registration
+  const editable = draft || tournament.status === "published";
   const registered = new Set(teams.map((t) => t.id));
   const available = allTeams.filter((t) => !registered.has(t.id));
   const ordered = order
@@ -269,9 +282,20 @@ export function TournamentSetup({
           {tournament.game.name} · début {formatDate(tournament.startsAt)}
         </p>
         {draft ? (
-          <p className="text-ink-soft">
-            La page publique s&apos;ouvre au lancement du tournoi.
-          </p>
+          <div className="flex flex-col gap-2">
+            <p className="text-ink-soft">
+              Le tournoi est privé. En le publiant, tu ouvres sa page publique
+              et ses inscriptions.
+            </p>
+            <button
+              type="button"
+              className={`${primaryButtonClass} self-start`}
+              disabled={pending}
+              onClick={publish}
+            >
+              Publier le tournoi
+            </button>
+          </div>
         ) : (
           <Link
             href={routes.tournament(tournament.slug)}
@@ -287,7 +311,7 @@ export function TournamentSetup({
         {notice}
       </p>
 
-      {!draft && (
+      {!editable && (
         <div className="flex flex-col gap-3">
           <p>
             Le tournoi a démarré : les équipes et le seeding ne peuvent plus
@@ -302,12 +326,18 @@ export function TournamentSetup({
         </div>
       )}
 
+      <RegistrationAdmin
+        tournamentId={id}
+        slug={tournament.slug}
+        editable={editable}
+      />
+
       <section aria-labelledby="teams-heading" className="flex flex-col gap-4">
         <h2 id="teams-heading" className="title">
           Équipes ({teams.length})
         </h2>
 
-        {draft && (
+        {editable && (
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
@@ -349,7 +379,7 @@ export function TournamentSetup({
           </form>
         )}
 
-        {draft && teams.length > 0 && (
+        {editable && teams.length > 0 && (
           <fieldset className="flex flex-col gap-2">
             <legend className="oc-field__label">Seeding</legend>
             <label className="flex min-h-11 items-center gap-2">
@@ -379,21 +409,21 @@ export function TournamentSetup({
           <p>Aucune équipe inscrite.</p>
         ) : (
           <ol className="flex flex-col gap-2">
-            {(draft ? ordered : teams).map((team, index) => (
+            {(editable ? ordered : teams).map((team, index) => (
               <li
                 key={team.id}
                 className="oc-card flex flex-wrap items-center gap-3"
               >
                 <span className="grow">
-                  {(!draft || mode === "manual") && (
+                  {(!editable || mode === "manual") && (
                     <span className="tabular font-bold">
-                      {draft ? index + 1 : (team.seed ?? "—")}.{" "}
+                      {editable ? index + 1 : (team.seed ?? "—")}.{" "}
                     </span>
                   )}
                   {team.name}
                   {team.tag ? ` [${team.tag}]` : ""}
                 </span>
-                {draft && mode === "manual" && (
+                {editable && mode === "manual" && (
                   <>
                     <button
                       type="button"
@@ -415,7 +445,7 @@ export function TournamentSetup({
                     </button>
                   </>
                 )}
-                {draft && (
+                {editable && (
                   <button
                     type="button"
                     className={button}
@@ -431,7 +461,7 @@ export function TournamentSetup({
           </ol>
         )}
 
-        {draft && mode === "manual" && teams.length > 1 && (
+        {editable && mode === "manual" && teams.length > 1 && (
           <button
             type="button"
             className={`${button} self-start`}
@@ -450,7 +480,7 @@ export function TournamentSetup({
 
       {children}
 
-      {draft && (
+      {editable && (
         <section
           aria-labelledby="bracket-heading"
           className="flex flex-col gap-4"

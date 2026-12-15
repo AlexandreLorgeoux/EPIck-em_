@@ -42,10 +42,11 @@ describe("TournamentNav", () => {
       "Aperçu",
       "Arbre",
       "Classement",
+      "Inscription",
       "Mes pronostics",
     ]);
-    expect(links[3].getAttribute("aria-current")).toBe("page");
-    expect(links[3].getAttribute("href")).toBe(
+    expect(links[4].getAttribute("aria-current")).toBe("page");
+    expect(links[4].getAttribute("href")).toBe(
       "/tournaments/coupe/predictions",
     );
   });

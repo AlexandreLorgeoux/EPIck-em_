@@ -13,6 +13,8 @@ export const routes = {
     `/tournaments/${encodeURIComponent(slug)}/bracket`,
   tournamentPredictions: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/predictions`,
+  tournamentRegistration: (slug: string) =>
+    `/tournaments/${encodeURIComponent(slug)}/registration`,
   leaderboard: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/leaderboard`,
   // Ranking across every tournament (#87)

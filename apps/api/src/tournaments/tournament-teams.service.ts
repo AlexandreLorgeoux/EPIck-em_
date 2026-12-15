@@ -6,16 +6,17 @@ import {
 import type { AuthUser } from '../auth/auth-user.js';
 import { byText } from '../common/sort.js';
 import { fieldException } from '../common/validation-errors.js';
-import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { AddTeamDto } from './dto/add-team.dto.js';
 import { SetSeedingDto } from './dto/set-seeding.dto.js';
+import {
+  ACTIVE_REGISTRATION,
+  promoteWaitlist,
+  takenPlaces,
+} from './registration-queue.js';
+import { hasRoom } from './registration-rules.js';
 import { TournamentsService } from './tournaments.service.js';
-
-// Registrations that take part in the bracket
-export const ACTIVE_REGISTRATION: Prisma.RegistrationWhereInput = {
-  status: { in: ['registered', 'checked_in'] },
-};
 
 type Entry = {
   seed: number | null;
@@ -34,6 +35,7 @@ export class TournamentTeamsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tournaments: TournamentsService,
+    private readonly recompute: BracketRecomputeService,
   ) {}
 
   async list(tournamentId: string, user?: AuthUser) {
@@ -43,7 +45,7 @@ export class TournamentTeamsService {
   }
 
   async add(tournamentId: string, dto: AddTeamDto) {
-    await this.tournaments.getDraft(tournamentId, 'changed');
+    const tournament = await this.tournaments.getDraft(tournamentId, 'changed');
     const team = await this.prisma.team.findUnique({
       where: { id: dto.teamId },
     });
@@ -56,20 +58,37 @@ export class TournamentTeamsService {
     if (existing) {
       throw new ConflictException(`${team.name} is already in this tournament`);
     }
-    await this.prisma.registration.create({
-      data: { tournamentId, teamId: dto.teamId },
+    // The admin adds a team without asking it, but the places still count:
+    // a full tournament puts it on the waiting list
+    await this.prisma.$transaction(async (tx) => {
+      await this.recompute.lock(tx, tournamentId);
+      const taken = await takenPlaces(tx, tournamentId);
+      await tx.registration.create({
+        data: {
+          tournamentId,
+          teamId: dto.teamId,
+          status: hasRoom(tournament.capacity, taken)
+            ? 'registered'
+            : 'waitlisted',
+        },
+      });
     });
     return this.entries(tournamentId);
   }
 
   async remove(tournamentId: string, teamId: string) {
-    await this.tournaments.getDraft(tournamentId, 'changed');
-    const { count } = await this.prisma.registration.deleteMany({
-      where: { tournamentId, teamId },
+    const tournament = await this.tournaments.getDraft(tournamentId, 'changed');
+    await this.prisma.$transaction(async (tx) => {
+      await this.recompute.lock(tx, tournamentId);
+      const { count } = await tx.registration.deleteMany({
+        where: { tournamentId, teamId },
+      });
+      if (!count) {
+        throw new NotFoundException(`Team ${teamId} is not in this tournament`);
+      }
+      // The place is free: the first waiting entry takes it
+      await promoteWaitlist(tx, tournamentId, tournament.capacity);
     });
-    if (!count) {
-      throw new NotFoundException(`Team ${teamId} is not in this tournament`);
-    }
   }
 
   // Manual seeding: the list gives every team of the tournament, seed 1

@@ -106,6 +106,7 @@ export class PlayersService {
         where: { captainPlayerId: id },
         data: { captainPlayerId: null },
       }),
+      this.prisma.tournamentInvite.deleteMany({ where: { playerId: id } }),
       this.prisma.teamInvite.deleteMany({ where: { createdByPlayerId: id } }),
       this.prisma.teamJoinRequest.deleteMany({ where: { playerId: id } }),
       this.prisma.teamMember.deleteMany({ where: { playerId: id } }),
