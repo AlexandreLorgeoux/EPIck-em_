@@ -55,6 +55,7 @@ Five rules drive every choice below.
 | Station | setup | A station, table or field where matches are played. |
 | CustomFieldDefinition | setup | An extra registration field defined by the administrator. |
 | TeamInvite | setup | An invitation link to join a team. |
+| TeamJoinRequest | setup | A player asking to join a team, until its captain answers. |
 | QuestionTemplate | setup | A question model (most chosen, best on a statistic...). |
 | Badge | setup | A badge or title and its award rule. |
 | **SourceImport** | **raw** | One import run from a source. |
@@ -174,6 +175,8 @@ erDiagram
   Station |o--o{ Match : hosts
   Tournament ||--o{ CustomFieldDefinition : defines
   Team ||--o{ TeamInvite : issues
+  Team ||--o{ TeamJoinRequest : receives
+  Player ||--o{ TeamJoinRequest : asks
   Registration ||--o{ RegistrationMember : "lists roster"
   Player ||--o{ RegistrationMember : "plays as"
   MatchResult ||--o{ MatchResultEntrant : names
@@ -683,15 +686,30 @@ Written when the stage starts, by the administrator or by automatic seeding, the
 
 #### TeamInvite
 
+An invitation link a captain shares to fill the roster. It works for several players until it expires or the captain revokes it; each player confirms on the page it opens, so opening the link joins nobody.
+
 | Field | Type | Meaning |
 | --- | --- | --- |
 | id | uuid | Primary key. |
 | team_id | uuid | Team. |
 | token | text | Unique secret in the invitation link. |
-| created_by | uuid | The captain. |
-| expires_at | timestamptz | End of validity. |
-| accepted_by | uuid | User who used it, null while open. |
-| accepted_at | timestamptz | When. |
+| created_by_player_id | uuid | The captain who made it. |
+| created_at | timestamptz | Creation. |
+| expires_at | timestamptz | End of validity, 1 to 30 days after creation. |
+| revoked_at | timestamptz | When the captain revoked it, null while it can be used. |
+
+#### TeamJoinRequest
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| id | uuid | Primary key. |
+| team_id | uuid | Team asked. |
+| player_id | uuid | The player asking. |
+| status | enum | `pending`, `accepted`, `refused`, `cancelled` (taken back by the player). |
+| created_at | timestamptz | When the player asked. |
+| decided_at | timestamptz | When the captain answered or the player cancelled, null while pending. |
+
+Answered requests are kept, so the player sees the answer in their player space. A player has at most one pending request per team, and belongs to one team at a time: a request cannot be accepted once the player joined another team.
 
 #### QuestionTemplate
 

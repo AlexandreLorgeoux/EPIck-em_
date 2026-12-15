@@ -38,7 +38,12 @@ describe('Player space API (e2e)', () => {
     it('gets an empty space, not an error', async () => {
       const { cookie } = await signedInAs(app, 'user');
       const res = await as(cookie).get('/me/player').expect(200);
-      expect(res.body).toEqual({ player: null, teams: [], registrations: [] });
+      expect(res.body).toEqual({
+        player: null,
+        teams: [],
+        requests: [],
+        registrations: [],
+      });
     });
 
     it('becomes a player: profile created, role changed', async () => {

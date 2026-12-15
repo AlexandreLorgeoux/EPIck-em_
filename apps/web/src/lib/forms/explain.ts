@@ -338,6 +338,66 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
       `${match} ne peut pas encore être joué : ses deux équipes ne sont pas connues.`,
   ],
   [
+    /^Create your player profile first/,
+    () =>
+      "Crée d'abord ton profil de joueur : ouvre « Mon espace joueur » et choisis un pseudo.",
+  ],
+  [
+    /^You already belong to (.+): leave it first$/,
+    ([, team]) =>
+      `Tu fais déjà partie de ${team} : quitte cette équipe avant d'en rejoindre ou d'en créer une autre.`,
+  ],
+  [
+    /^You are already a member of this team$/,
+    () => "Tu fais déjà partie de cette équipe.",
+  ],
+  [
+    /^Only the captain manages this team$/,
+    () => "Seul le capitaine peut gérer cette équipe.",
+  ],
+  [
+    /^Only the members of a team can open it$/,
+    () => "Seuls les membres d'une équipe peuvent l'ouvrir.",
+  ],
+  [
+    /^You already asked to join this team/,
+    () =>
+      "Tu as déjà demandé à rejoindre cette équipe : attends la réponse du capitaine.",
+  ],
+  [
+    /^The captain already answered this request/,
+    () =>
+      "Le capitaine a déjà répondu à cette demande : elle ne peut plus être annulée.",
+  ],
+  [
+    /^This request was already answered$/,
+    () => "Cette demande a déjà reçu une réponse : recharge la page.",
+  ],
+  [
+    /^The captain cannot be removed/,
+    () =>
+      "Le capitaine ne peut pas être retiré : passe d'abord le rôle de capitaine à un autre membre, ou quitte l'équipe.",
+  ],
+  [
+    /^The captain must hand over the captain role before leaving/,
+    () =>
+      "Tu es capitaine : passe d'abord le rôle à un autre membre avant de quitter l'équipe.",
+  ],
+  [
+    /^This invitation link has expired or was revoked/,
+    () =>
+      "Ce lien d'invitation a expiré ou a été révoqué : demande un nouveau lien au capitaine.",
+  ],
+  [
+    /^This invitation link is unknown$/,
+    () =>
+      "Ce lien d'invitation est inconnu : vérifie que tu l'as copié en entier.",
+  ],
+  [
+    /^Player (.+) is not a current member of this team$/,
+    () => "Ce joueur ne fait plus partie de l'équipe : recharge la page.",
+  ],
+  [
     /^You already have a player profile$/,
     () =>
       "Tu as déjà un profil de joueur : recharge la page pour retrouver ton espace joueur.",

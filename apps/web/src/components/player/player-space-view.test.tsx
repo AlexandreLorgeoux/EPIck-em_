@@ -12,7 +12,12 @@ import { fakeApi, user } from "@/test/fake-api";
 import { toastMessages, withToasts } from "@/test/toasts";
 import { PlayerSpaceView } from "./player-space-view";
 
-const spectator: PlayerSpace = { player: null, teams: [], registrations: [] };
+const spectator: PlayerSpace = {
+  player: null,
+  teams: [],
+  requests: [],
+  registrations: [],
+};
 const nova: PlayerSpace = {
   player: { id: "p1", handle: "Nova" },
   teams: [
@@ -25,6 +30,7 @@ const nova: PlayerSpace = {
       role: null,
     },
   ],
+  requests: [],
   registrations: [
     {
       id: "r1",
@@ -150,7 +156,7 @@ describe("PlayerSpaceView", () => {
   });
 
   it("says when a player has no team and no registration yet", async () => {
-    setup({ ...nova, teams: [], registrations: [] });
+    setup({ ...nova, teams: [], requests: [], registrations: [] });
     expect(await screen.findByText(/aucune équipe/)).toBeTruthy();
     expect(screen.getByText(/inscrit à aucun tournoi/)).toBeTruthy();
   });
