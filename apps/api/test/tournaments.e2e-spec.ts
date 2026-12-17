@@ -7,7 +7,12 @@ import { createTestApp, resetDatabase, signedInAs } from './test-app.js';
 
 const UNKNOWN_ID = '0190a7c0-0000-7000-8000-000000000000';
 
-type Tournament = { id: string; slug: string; status: string };
+type Tournament = {
+  id: string;
+  slug: string;
+  status: string;
+  [field: string]: unknown;
+};
 
 describe('Tournament API (e2e)', () => {
   let app: INestApplication<App>;
@@ -205,6 +210,99 @@ describe('Tournament API (e2e)', () => {
         endsAt: ['endsAt must be after startsAt'],
       });
     });
+
+    it('sets the location, rules, participant type and team sizes', async () => {
+      const res = await admin()
+        .post('/tournaments')
+        .send({
+          name: 'Winter Cup',
+          game: 'Rocket League',
+          venueMode: 'onsite',
+          venue: ' Hall 3, Lyon ',
+          rulesText: 'Best of 3, finals best of 5.',
+          participantKind: 'team',
+          teamMinStarters: 3,
+          teamMaxStarters: 3,
+          teamMaxSubstitutes: 2,
+          timezone: 'america/new_york',
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        venueMode: 'onsite',
+        venue: 'Hall 3, Lyon',
+        rulesText: 'Best of 3, finals best of 5.',
+        participantKind: 'team',
+        teamMinStarters: 3,
+        teamMaxStarters: 3,
+        teamMaxSubstitutes: 2,
+        // As named by the time zone database
+        timezone: 'America/New_York',
+      });
+    });
+
+    it("is online, Europe/Paris and the game's participant type by default", async () => {
+      await prisma.game.create({
+        data: {
+          slug: 'chess',
+          name: 'Chess',
+          participantKind: 'player',
+          maxTeamSize: 1,
+        },
+      });
+      const t = await create({ game: 'Chess' });
+      expect(t).toMatchObject({
+        venueMode: 'online',
+        venue: null,
+        rulesText: null,
+        participantKind: 'player',
+        teamMinStarters: 1,
+        teamMaxStarters: 1,
+        teamMaxSubstitutes: 0,
+        timezone: 'Europe/Paris',
+      });
+    });
+
+    it('explains invalid details on each field', async () => {
+      const res = await admin()
+        .post('/tournaments')
+        .send({
+          name: 'Winter Cup',
+          game: 'Rocket League',
+          venueMode: 'moon',
+          participantKind: 'duo',
+          teamMinStarters: 0,
+          timezone: 'Mars/Olympus',
+        })
+        .expect(400);
+      expect(res.body.errors).toEqual({
+        venueMode: ['venueMode must be one of: online, onsite, mixed'],
+        participantKind: ['participantKind must be one of: team, player'],
+        teamMinStarters: ['teamMinStarters must be between 1 and 100'],
+        timezone: ['timezone must be a time zone such as Europe/Paris'],
+      });
+    });
+
+    it('needs a venue on site, and no more required starters than allowed', async () => {
+      const noVenue = await admin()
+        .post('/tournaments')
+        .send({ name: 'Winter Cup', game: 'Rocket League', venueMode: 'mixed' })
+        .expect(400);
+      expect(noVenue.body.errors).toEqual({
+        venue: ['venue is required for an onsite or mixed tournament'],
+      });
+      const sizes = await admin()
+        .post('/tournaments')
+        .send({
+          name: 'Winter Cup',
+          game: 'Rocket League',
+          teamMinStarters: 5,
+          teamMaxStarters: 3,
+        })
+        .expect(400);
+      expect(sizes.body.errors).toEqual({
+        teamMinStarters: ['teamMinStarters must be at most teamMaxStarters'],
+      });
+    });
   });
 
   describe('list and get', () => {
@@ -287,6 +385,73 @@ describe('Tournament API (e2e)', () => {
       expect(res.body.errors).toEqual({
         endsAt: ['endsAt must be after startsAt'],
       });
+    });
+
+    it('edits the location and rules, and online drops the venue', async () => {
+      const t = await create({ rulesText: 'Old rules' });
+      const mixed = await admin()
+        .patch(`/tournaments/${t.id}`)
+        .send({ venueMode: 'mixed', venue: 'Hall 3', rulesText: null })
+        .expect(200);
+      expect(mixed.body).toMatchObject({
+        venueMode: 'mixed',
+        venue: 'Hall 3',
+        rulesText: null,
+      });
+      const online = await admin()
+        .patch(`/tournaments/${t.id}`)
+        .send({ venueMode: 'online', timezone: 'Europe/London' })
+        .expect(200);
+      expect(online.body).toMatchObject({
+        venueMode: 'online',
+        venue: null,
+        timezone: 'Europe/London',
+      });
+      const noVenue = await admin()
+        .patch(`/tournaments/${t.id}`)
+        .send({ venueMode: 'onsite' })
+        .expect(400);
+      expect(noVenue.body.errors).toEqual({
+        venue: ['venue is required for an onsite or mixed tournament'],
+      });
+    });
+
+    it('keeps the participant type once someone is registered', async () => {
+      const t = await create();
+      await admin()
+        .patch(`/tournaments/${t.id}`)
+        .send({ participantKind: 'player' })
+        .expect(200);
+      const player = await prisma.player.create({ data: { handle: 'Nova' } });
+      await prisma.registration.create({
+        data: { tournamentId: t.id, playerId: player.id },
+      });
+
+      const res = await admin()
+        .patch(`/tournaments/${t.id}`)
+        .send({ participantKind: 'team' })
+        .expect(400);
+      expect(res.body.errors).toEqual({
+        participantKind: [
+          'participantKind cannot change once someone is registered',
+        ],
+      });
+      // The same type is not a change
+      await admin()
+        .patch(`/tournaments/${t.id}`)
+        .send({ participantKind: 'player', name: 'Solo Cup' })
+        .expect(200);
+    });
+
+    it('follows its game when created before the participant type', async () => {
+      const t = await create();
+      // As stored before the column existed
+      await prisma.tournament.update({
+        where: { id: t.id },
+        data: { participantKind: null },
+      });
+      const res = await admin().get(`/tournaments/${t.id}`).expect(200);
+      expect(res.body.participantKind).toBe('team');
     });
 
     it('deletes a draft with its registrations', async () => {

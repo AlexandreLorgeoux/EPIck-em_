@@ -18,6 +18,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { ImportParticipantsDto } from './dto/import-participants.dto.js';
+import { participantKindOf } from './participant-kind.js';
 import {
   COUNTED_STATUSES,
   WITHDRAWABLE_STATUSES,
@@ -257,6 +258,7 @@ export class ParticipantImportService {
       teamMinStarters: number;
       teamMaxStarters: number;
       teamMaxSubstitutes: number;
+      participantKind: 'team' | 'player' | null;
       game: { participantKind: 'team' | 'player' };
     },
     dto: ImportParticipantsDto,
@@ -272,7 +274,7 @@ export class ParticipantImportService {
         entries: [],
       };
     }
-    const kind = tournament.game.participantKind;
+    const kind = participantKindOf(tournament);
     issues.push(...validateEntries(parsed.entries, kind));
 
     const found = await lookups(db, tournament.id, parsed.entries);
