@@ -90,6 +90,11 @@ const CSV_COLUMNS = [
 const SCORE_MAX = 1_000_000;
 const REASON = [3, 500] as const;
 
+// A cell or a JSON value as text; anything that is neither text nor a
+// number reads as empty
+const asText = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
 const issue = (
   where: ResultWhere,
   code: ResultIssueCode,
@@ -158,9 +163,7 @@ function bracketOf(
   where: ResultWhere,
   issues: ResultIssue[],
 ): BracketName {
-  const text = String(value ?? '')
-    .trim()
-    .toLowerCase();
+  const text = asText(value).trim().toLowerCase();
   if (text === '') return 'winners';
   if ((BRACKETS as readonly string[]).includes(text))
     return text as BracketName;
@@ -182,9 +185,7 @@ function winnerOf(
   where: ResultWhere,
   issues: ResultIssue[],
 ): 1 | 2 | null | undefined {
-  const text = String(value ?? '')
-    .trim()
-    .toLowerCase();
+  const text = asText(value).trim().toLowerCase();
   if (text === '') return undefined;
   if (text === 'draw' || text === 'null') return null;
   if (text === '1' || text === '2') return Number(text) as 1 | 2;
