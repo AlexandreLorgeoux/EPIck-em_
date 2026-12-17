@@ -14,6 +14,7 @@ import { DecideRegistrationDto } from './dto/decide-registration.dto.js';
 import { InviteParticipantDto } from './dto/invite-participant.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { UpdateRegistrationSettingsDto } from './dto/update-registration-settings.dto.js';
+import { participantKindOf } from './participant-kind.js';
 import { promoteWaitlist, takenPlaces } from './registration-queue.js';
 import {
   closedReason,
@@ -59,7 +60,7 @@ export class TournamentRegistrationService {
     return {
       open: reason === null,
       closedReason: reason,
-      participantKind: tournament.game.participantKind,
+      participantKind: participantKindOf(tournament),
       capacity: tournament.capacity,
       visibility: tournament.visibility,
       registrationMode: tournament.registrationMode,
@@ -125,7 +126,7 @@ export class TournamentRegistrationService {
       orderBy: { id: 'asc' },
     });
     const base = {
-      participantKind: tournament.game.participantKind,
+      participantKind: participantKindOf(tournament),
       player: player ? { id: player.id, handle: player.handle } : null,
     };
     if (!player) return { ...base, teams: [], solo: null };
@@ -134,7 +135,7 @@ export class TournamentRegistrationService {
       where: { tournamentId, usedAt: null, revokedAt: null },
       select: { teamId: true, playerId: true },
     });
-    if (tournament.game.participantKind === 'player') {
+    if (participantKindOf(tournament) === 'player') {
       const entry = await this.prisma.registration.findUnique({
         where: { tournamentId_playerId: { tournamentId, playerId: player.id } },
       });
@@ -193,7 +194,7 @@ export class TournamentRegistrationService {
       }
 
       const player = await this.playerOf(tx, userId);
-      const solo = tournament.game.participantKind === 'player';
+      const solo = participantKindOf(tournament) === 'player';
       let team: { id: string; name: string } | null = null;
       if (solo) {
         if (dto.teamId) {
@@ -415,7 +416,7 @@ export class TournamentRegistrationService {
     await this.prisma.$transaction(async (tx) => {
       await this.recompute.lock(tx, tournamentId);
       const tournament = await this.load(tx, tournamentId);
-      const solo = tournament.game.participantKind === 'player';
+      const solo = participantKindOf(tournament) === 'player';
       if (dto.teamId) {
         if (solo) {
           throw fieldException(

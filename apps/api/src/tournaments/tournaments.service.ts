@@ -10,6 +10,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateTournamentDto } from './dto/create-tournament.dto.js';
 import { ListTournamentsQuery } from './dto/list-tournaments.query.js';
 import { UpdateTournamentDto } from './dto/update-tournament.dto.js';
+import type { VenueModeValue } from './dto/tournament-details.js';
+import { participantKindOf } from './participant-kind.js';
 import {
   tournamentStatus,
   type MatchProgress,
@@ -19,7 +21,7 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const withRelations = {
-  game: { select: { id: true, name: true } },
+  game: { select: { id: true, name: true, participantKind: true } },
   owner: { select: { id: true, displayName: true } },
 } as const;
 
@@ -28,11 +30,18 @@ type TournamentRow = {
   slug: string;
   name: string;
   description: string | null;
+  rulesText: string | null;
+  venueMode: VenueModeValue;
+  venue: string | null;
+  participantKind: 'team' | 'player' | null;
+  teamMinStarters: number;
+  teamMaxStarters: number;
+  teamMaxSubstitutes: number;
   startsAt: Date | null;
   endsAt: Date | null;
   timezone: string;
   lifecycle: 'draft' | 'published' | 'archived';
-  game: { id: string; name: string };
+  game: { id: string; name: string; participantKind: 'team' | 'player' };
   owner: { id: string; displayName: string };
 };
 
@@ -40,8 +49,15 @@ const toResponse = (row: TournamentRow, progress?: MatchProgress) => ({
   id: row.id,
   slug: row.slug,
   name: row.name,
-  game: row.game,
+  game: { id: row.game.id, name: row.game.name },
   description: row.description,
+  rulesText: row.rulesText,
+  venueMode: row.venueMode,
+  venue: row.venue,
+  participantKind: participantKindOf(row),
+  teamMinStarters: row.teamMinStarters,
+  teamMaxStarters: row.teamMaxStarters,
+  teamMaxSubstitutes: row.teamMaxSubstitutes,
   startsAt: row.startsAt,
   endsAt: row.endsAt,
   timezone: row.timezone,
@@ -52,6 +68,12 @@ const toResponse = (row: TournamentRow, progress?: MatchProgress) => ({
 const toDate = (value: string | null | undefined) =>
   value === undefined ? undefined : value === null ? null : new Date(value);
 
+// "europe/paris" and "Europe/Paris" are the same zone: stored as written
+// by the time zone database
+const canonicalZone = (timeZone: string | undefined) =>
+  timeZone &&
+  new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone;
+
 @Injectable()
 export class TournamentsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -60,12 +82,31 @@ export class TournamentsService {
     const startsAt = toDate(dto.startsAt) ?? null;
     const endsAt = toDate(dto.endsAt) ?? null;
     this.assertDates(startsAt, endsAt);
+    const venueMode = dto.venueMode ?? 'online';
+    const venue = this.venueFor(venueMode, dto.venue ?? null);
+    const minStarters = dto.teamMinStarters ?? 1;
+    const maxStarters = dto.teamMaxStarters ?? minStarters;
+    if (minStarters > maxStarters) {
+      throw fieldException(
+        'teamMinStarters',
+        'teamMinStarters must be at most teamMaxStarters',
+      );
+    }
     const game = await this.findOrCreateGame(dto.game);
     const row = await this.prisma.tournament.create({
       data: {
         name: dto.name,
         slug: await this.freeSlug(dto.name),
         description: dto.description,
+        rulesText: dto.rulesText || null,
+        venueMode,
+        venue,
+        // Stored even when it is the game's: the game may change later
+        participantKind: dto.participantKind ?? game.participantKind,
+        teamMinStarters: minStarters,
+        teamMaxStarters: maxStarters,
+        teamMaxSubstitutes: dto.teamMaxSubstitutes,
+        timezone: canonicalZone(dto.timezone),
         startsAt,
         endsAt,
         gameId: game.id,
@@ -111,6 +152,21 @@ export class TournamentsService {
       startsAt === undefined ? current.startsAt : startsAt,
       endsAt === undefined ? current.endsAt : endsAt,
     );
+    const venueMode = dto.venueMode ?? current.venueMode;
+    const venue = this.venueFor(
+      venueMode,
+      dto.venue === undefined ? current.venue : dto.venue,
+    );
+    if (
+      dto.participantKind &&
+      dto.participantKind !== (await this.participantKind(current)) &&
+      (await this.prisma.registration.count({ where: { tournamentId: id } }))
+    ) {
+      throw fieldException(
+        'participantKind',
+        'participantKind cannot change once someone is registered',
+      );
+    }
     const renamed = dto.name !== undefined && dto.name !== current.name;
     const row = await this.prisma.tournament.update({
       where: { id },
@@ -119,6 +175,11 @@ export class TournamentsService {
         // A draft is not public yet: its URL can follow the new name
         slug: renamed ? await this.freeSlug(dto.name!, id) : undefined,
         description: dto.description,
+        rulesText: dto.rulesText === '' ? null : dto.rulesText,
+        venueMode: dto.venueMode,
+        venue,
+        participantKind: dto.participantKind,
+        timezone: canonicalZone(dto.timezone),
         startsAt,
         endsAt,
         gameId: dto.game
@@ -185,6 +246,29 @@ export class TournamentsService {
     if (startsAt && endsAt && endsAt < startsAt) {
       throw fieldException('endsAt', 'endsAt must be after startsAt');
     }
+  }
+
+  private async participantKind(row: {
+    participantKind: 'team' | 'player' | null;
+    gameId: string;
+  }) {
+    if (row.participantKind) return row.participantKind;
+    const game = await this.prisma.game.findUniqueOrThrow({
+      where: { id: row.gameId },
+    });
+    return game.participantKind;
+  }
+
+  // On site or mixed needs a venue; online has none
+  private venueFor(mode: VenueModeValue, venue: string | null) {
+    if (mode === 'online') return null;
+    if (!venue) {
+      throw fieldException(
+        'venue',
+        'venue is required for an onsite or mixed tournament',
+      );
+    }
+    return venue;
   }
 
   // Games are named by organizers: the same name, whatever its case or
