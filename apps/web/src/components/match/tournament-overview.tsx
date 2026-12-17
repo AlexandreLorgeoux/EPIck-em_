@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Icon } from "@/components/brand/icon";
 import { announceChanges, championOf } from "@/components/bracket/bracket-text";
 import { LiveStatus } from "@/components/live/live-status";
 import { api } from "@/lib/api/client";
 import type { Bracket, Tournament } from "@/lib/api/models";
 import { useAnnouncer } from "@/lib/live/use-announcer";
+import { useMatchStartRefresh } from "@/lib/live/use-match-start-refresh";
 import { useTournamentStream } from "@/lib/live/use-tournament-stream";
 import { matchFeed, type MatchInContext } from "@/lib/matches";
 import { routes } from "@/lib/routes";
@@ -71,21 +72,7 @@ export function TournamentOverview({
     }, [read, announce]),
   );
 
-  // No event comes when a match starts: read again then, so it shows live
-  useEffect(() => {
-    const now = Date.now();
-    const starts = bracket.rounds
-      .flatMap((r) => r.matches)
-      .filter((m) => m.predictionLock === null && m.scheduledAt)
-      .map((m) => Date.parse(m.scheduledAt!) - now);
-    if (!starts.length) return;
-    const next = Math.min(...starts);
-    const timer = setTimeout(
-      () => read().catch(() => {}),
-      next > 0 ? next + 1000 : 5000,
-    );
-    return () => clearTimeout(timer);
-  }, [bracket, read]);
+  useMatchStartRefresh(bracket, read);
 
   const feed = matchFeed(bracket);
   const champion = championOf(bracket);
