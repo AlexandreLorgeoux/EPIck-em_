@@ -375,6 +375,8 @@ model Tournament {
   teamMinStarters    Int                  @default(1) @map("team_min_starters")
   teamMaxStarters    Int                  @default(1) @map("team_max_starters")
   teamMaxSubstitutes Int                  @default(0) @map("team_max_substitutes")
+  // Solo or team for this tournament; null follows its game
+  participantKind    ParticipantKind?     @map("participant_kind")
   origin             TournamentOrigin     @default(internal)
   readOnly           Boolean              @default(false) @map("read_only")
   isTemplate         Boolean              @default(false) @map("is_template")
