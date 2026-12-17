@@ -37,6 +37,9 @@ each sprint.
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the
   other profiles (#112).
+- Live dashboard (`/live`): every running tournament at once, with its live
+  matches, last results, standings and top predictors, updated by the live
+  events and ready to project full screen (#120).
 
 ### Changed
 
