@@ -460,12 +460,12 @@ account's profiles (ticket #112).
 | lifecycle | enum | `draft`, `published`, `archived`. Whether it is live or finished is **derived** from matches, not stored. |
 | starts_at | timestamptz | Planned start. |
 | ends_at | timestamptz | Planned end, for display. Whether the tournament is over is derived from its matches, not from this date. |
-| timezone | text | IANA time zone used for display. |
+| timezone | text | IANA time zone in which the tournament's times are shown and typed, `Europe/Paris` by default. |
 | description | text | Presentation text. |
 | rules_text | text | The tournament rules (*règlement*). |
 | visibility | enum | `public` or `invite_only`. |
 | venue_mode | enum | `online`, `onsite`, `mixed`. |
-| venue | text | Place, for onsite and mixed. |
+| venue | text | Place, required for onsite and mixed, null when online. |
 | capacity | int | Number of places, null for unlimited. Registrations beyond it are waitlisted. |
 | registration_mode | enum | `open` or `approval` (the administrator validates each one). |
 | checkin_opens_at | timestamptz | Start of the check-in window. |
@@ -473,6 +473,7 @@ account's profiles (ticket #112).
 | team_min_starters | int | Minimum starters in a team, 1 for solo. |
 | team_max_starters | int | Maximum starters. |
 | team_max_substitutes | int | Maximum substitutes. |
+| participant_kind | enum | `team` or `player` for this tournament, set when it is created; null (tournaments created before it) follows the game's `participant_kind`. It cannot change once someone is registered. |
 | origin | enum | `internal` or `imported`. |
 | read_only | bool | True for imported tournaments: results come from the source and cannot be edited here. |
 | is_template | bool | A template for recurring tournaments. |

@@ -37,6 +37,10 @@ each sprint.
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the
   other profiles (#112).
+- Tournament creation v2: the admin sets the location (online, on site or
+  mixed, with its address), the rules, solo or team with the roster sizes,
+  and the time zone in which the dates are typed; the public page shows them
+  (#113).
 
 ### Changed
 
