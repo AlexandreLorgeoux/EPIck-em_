@@ -71,3 +71,19 @@ export function formatInZone(iso: string, timeZone: string): string {
 // "Europe/Paris" read as "Paris": the place, not a code
 export const zoneName = (timeZone: string) =>
   timeZone.split("/").pop()!.replaceAll("_", " ");
+
+// Zones offered when a tournament is created: where Oracup tournaments are
+// played, west to east, then UTC
+export const TOURNAMENT_ZONES = [
+  "America/Los_Angeles",
+  "America/New_York",
+  "America/Sao_Paulo",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Helsinki",
+  "Asia/Dubai",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+  "UTC",
+] as const;

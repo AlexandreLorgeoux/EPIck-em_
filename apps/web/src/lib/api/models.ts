@@ -277,6 +277,17 @@ export interface Tournament {
   name: string;
   game: { id: string; name: string };
   description: string | null;
+  rulesText: string | null;
+  // Mixed: online stages, then a final on site
+  venueMode: "online" | "onsite" | "mixed";
+  // Address or place; null when online
+  venue: string | null;
+  // "player": solo tournament
+  participantKind: "team" | "player";
+  // What a team may bring; unused in a solo tournament
+  teamMinStarters: number;
+  teamMaxStarters: number;
+  teamMaxSubstitutes: number;
   startsAt: string | null;
   endsAt: string | null;
   timezone: string;
