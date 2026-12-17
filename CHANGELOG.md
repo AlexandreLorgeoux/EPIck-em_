@@ -41,6 +41,9 @@ each sprint.
   mixed, with its address), the rules, solo or team with the roster sizes,
   and the time zone in which the dates are typed; the public page shows them
   (#113).
+- Live dashboard (`/live`): every running tournament at once, with its live
+  matches, last results, standings and top predictors, updated by the live
+  events and ready to project full screen (#120).
 
 ### Changed
 
