@@ -20,6 +20,7 @@ import type {
   TournamentTeam,
 } from "@/lib/api/models";
 import { routes } from "@/lib/routes";
+import { zoneName } from "@/lib/time/zoned";
 import {
   RoundRobinSettings,
   defaultRoundRobin,
@@ -42,6 +43,7 @@ import {
 import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { ParticipantImport } from "./participant-import";
 import { RegistrationAdmin } from "./registration-admin";
+import { participantsText, venueText } from "@/lib/tournament-details";
 import { ErrorMessage } from "@/components/messages";
 import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import { useToast } from "@/components/toast/toast-provider";
@@ -286,6 +288,10 @@ export function TournamentSetup({
         </p>
         <p>
           {tournament.game.name} · début {formatDate(tournament.startsAt)}
+        </p>
+        <p className="text-ink-soft break-words">
+          {venueText(tournament)} · {participantsText(tournament)} · horaires de{" "}
+          {zoneName(tournament.timezone)}
         </p>
         {draft ? (
           <div className="flex flex-col gap-2">

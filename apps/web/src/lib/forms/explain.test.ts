@@ -59,6 +59,51 @@ describe("explainFieldError", () => {
     );
   });
 
+  it("explains the tournament details errors (#113)", () => {
+    const context = {
+      labels: {
+        venue: "Adresse",
+        venueMode: "Lieu",
+        timezone: "Fuseau horaire",
+        participantKind: "Participants",
+      },
+    };
+    expect(
+      explainFieldError(
+        "venue",
+        "venue is required for an onsite or mixed tournament",
+        context,
+      ),
+    ).toBe(
+      "«Adresse» est obligatoire pour un tournoi sur place ou mixte : indique l'adresse, ou choisis «En ligne».",
+    );
+    expect(
+      explainFieldError(
+        "venueMode",
+        "venueMode must be one of: online, onsite, mixed",
+        context,
+      ),
+    ).toBe("«Lieu» : choisis une option de la liste.");
+    expect(
+      explainFieldError(
+        "timezone",
+        "timezone must be a time zone such as Europe/Paris",
+        context,
+      ),
+    ).toBe(
+      "«Fuseau horaire» n'est pas un fuseau horaire connu : choisis-en un dans la liste, par exemple Europe/Paris.",
+    );
+    expect(
+      explainFieldError(
+        "participantKind",
+        "participantKind cannot change once someone is registered",
+        context,
+      ),
+    ).toBe(
+      "«Participants» ne peut plus changer : des participants sont déjà inscrits. Retire-les d'abord, ou garde ce type.",
+    );
+  });
+
   it("explains an invalid email address", () => {
     expect(
       explainFieldError("email", "email must be a valid email address", {

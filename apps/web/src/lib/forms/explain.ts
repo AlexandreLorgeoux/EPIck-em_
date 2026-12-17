@@ -235,6 +235,25 @@ const fieldRules: {
       `«${label}» doit être une adresse web complète, par exemple https://exemple.fr/logo.png.`,
   },
   {
+    pattern: /^(venueMode|participantKind) must be one of/,
+    explain: (_, label) => `«${label}» : choisis une option de la liste.`,
+  },
+  {
+    pattern: /^timezone must be a time zone/,
+    explain: (_, label) =>
+      `«${label}» n'est pas un fuseau horaire connu : choisis-en un dans la liste, par exemple Europe/Paris.`,
+  },
+  {
+    pattern: /^venue is required for an onsite or mixed tournament/,
+    explain: (_, label) =>
+      `«${label}» est obligatoire pour un tournoi sur place ou mixte : indique l'adresse, ou choisis «En ligne».`,
+  },
+  {
+    pattern: /^participantKind cannot change once someone is registered/,
+    explain: (_, label) =>
+      `«${label}» ne peut plus changer : des participants sont déjà inscrits. Retire-les d'abord, ou garde ce type.`,
+  },
+  {
     pattern: /^(kind|type|scope) must be one of/,
     explain: (_, label) => `«${label}» : choisis une option de la liste.`,
   },

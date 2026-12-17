@@ -6,6 +6,7 @@ import { StatusBadge, formatDate } from "@/components/tournament-status";
 import { getPublicTournament } from "@/lib/api/public";
 import { mainAction, type MainAction } from "@/lib/matches";
 import { routes } from "@/lib/routes";
+import { participantsText, venueText } from "@/lib/tournament-details";
 
 const actions: Record<
   MainAction,
@@ -42,8 +43,21 @@ export async function TournamentHeader({ slug }: { slug: string }) {
           </span>
         </p>
         <h1 className="display-xl break-words">{tournament.name}</h1>
+        <p className="text-ink-soft break-words">
+          {venueText(tournament)} · {participantsText(tournament)}
+        </p>
         {tournament.description && (
           <p className="body-lg max-w-3xl">{tournament.description}</p>
+        )}
+        {tournament.rulesText && (
+          <details className="max-w-3xl">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+              Règlement du tournoi
+            </summary>
+            <p className="break-words whitespace-pre-line">
+              {tournament.rulesText}
+            </p>
+          </details>
         )}
       </div>
       <div className="flex flex-wrap gap-3">

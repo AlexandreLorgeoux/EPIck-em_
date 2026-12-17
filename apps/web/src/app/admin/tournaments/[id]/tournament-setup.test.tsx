@@ -20,6 +20,13 @@ const draft: Tournament = {
   name: "Winter Cup",
   game: { id: "g1", name: "Rocket League" },
   description: null,
+  rulesText: null,
+  venueMode: "online",
+  venue: null,
+  participantKind: "team",
+  teamMinStarters: 1,
+  teamMaxStarters: 1,
+  teamMaxSubstitutes: 0,
   startsAt: null,
   endsAt: null,
   timezone: "Europe/Paris",
@@ -86,6 +93,22 @@ describe("TournamentSetup", () => {
     setup([]);
     const status = await screen.findByText("Statut :");
     expect(status.parentElement?.textContent).toBe("Statut : Brouillon");
+  });
+
+  it("sums up the venue, the participants and the time zone", async () => {
+    setup([], {
+      ...draft,
+      venueMode: "onsite",
+      venue: "Hall 3, Lyon",
+      teamMinStarters: 5,
+      teamMaxStarters: 5,
+      teamMaxSubstitutes: 2,
+    });
+    expect(
+      await screen.findByText(
+        "Sur place · Hall 3, Lyon · Équipes de 5 titulaires + 2 remplaçants · horaires de Paris",
+      ),
+    ).toBeTruthy();
   });
 
   it("adds a team and only offers teams not in yet", async () => {
