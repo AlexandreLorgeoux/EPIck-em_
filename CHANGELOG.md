@@ -29,6 +29,10 @@ each sprint.
 - Import of teams and players from a CSV or JSON file: the owner previews the
   file, with every problem on its line, then confirms; one problem blocks the
   whole file, and the import goes to the audit log (#116).
+- Import of match results from a CSV or JSON file: each line is entered the way
+  a manual result is, in one transaction, so the bracket, the predictions and
+  the standings follow; a result that exists needs a reason and becomes a new
+  version, and one problem anywhere keeps the whole file out (#117).
 - One account, three profiles: spectator from sign-up, player once a player is
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the
