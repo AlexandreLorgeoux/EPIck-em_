@@ -44,6 +44,8 @@ each sprint.
 
 - The sidebar stays in place while the page scrolls, and scrolls on its own
   only when its content overflows.
+- The login form moves focus to the first invalid field, and the shared field
+  wrapper keeps its label, hint and error linked for screen readers (#118).
 
 ## [0.3.0] - 2026-11-30
 
