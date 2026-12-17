@@ -7,7 +7,10 @@ const labels = (sections: NavSection[]) =>
 describe("navigationFor", () => {
   it("shows a signed-out visitor the public pages only", () => {
     expect(labels(navigationFor(null))).toEqual([
-      ["Explorer", ["Accueil", "Tournois", "Classements"]],
+      [
+        "Explorer",
+        ["Accueil", "Tournois", "Classements", "Dashboard en direct"],
+      ],
     ]);
   });
 
@@ -19,7 +22,10 @@ describe("navigationFor", () => {
 
   it("gives signed-in users their own space", () => {
     expect(labels(navigationFor("user"))).toEqual([
-      ["Explorer", ["Accueil", "Tournois", "Classements"]],
+      [
+        "Explorer",
+        ["Accueil", "Tournois", "Classements", "Dashboard en direct"],
+      ],
       [
         "Mon espace",
         ["Mes pronostics", "Mes tournois", "Mon espace joueur", "Mon profil"],
@@ -29,7 +35,10 @@ describe("navigationFor", () => {
 
   it("adds the administration for admins", () => {
     expect(labels(navigationFor("admin"))).toEqual([
-      ["Explorer", ["Accueil", "Tournois", "Classements"]],
+      [
+        "Explorer",
+        ["Accueil", "Tournois", "Classements", "Dashboard en direct"],
+      ],
       [
         "Mon espace",
         ["Mes pronostics", "Mes tournois", "Mon espace joueur", "Mon profil"],

@@ -34,12 +34,7 @@ export const navigation: readonly NavSection[] = [
       { label: "Accueil", href: routes.home, icon: "home" },
       { label: "Tournois", href: routes.tournaments, icon: "trophy" },
       { label: "Classements", href: routes.leaderboards, icon: "podium" },
-      {
-        label: "Dashboard en direct",
-        href: "/live",
-        icon: "live",
-        hidden: true,
-      },
+      { label: "Dashboard en direct", href: routes.live, icon: "live" },
     ],
   },
   {
