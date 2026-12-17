@@ -273,7 +273,7 @@ erDiagram
     uuid tournament_id FK
     uuid match_id FK
     uuid actor_user_id FK
-    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed, round_generated, registration_accepted, registration_refused, participants_imported"
+    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed, round_generated, registration_accepted, registration_refused, participants_imported, results_imported"
     jsonb old_value
     jsonb new_value
     text reason
@@ -451,6 +451,10 @@ A team or a solo player asks to join a tournament, and the admin decides how man
 ## Participant import
 
 An admin who owns a tournament loads its teams and players from a CSV or JSON file (ticket #116): `POST /tournaments/:id/import/participants/preview` checks the file and writes nothing, `POST /tournaments/:id/import/participants` checks it again under the tournament's lock and writes everything in one transaction, or nothing (422 with the problems). A non-owner gets 403, a tournament that has started 409. Teams and players are found by name or handle; one with an account is never imported, and an imported registration is `registered` with its seed and custom fields. The import adds a `source` row and one `score_audit_log` entry, `participants_imported`. The format, the checks and the rules are in [import-participants.md](./import-participants.md).
+
+## Results import
+
+An admin who owns a tournament loads match results from a CSV or JSON file (ticket #117): `POST /tournaments/:id/import/results/preview` runs the whole import and rolls it back, answering each change and every problem; `POST /tournaments/:id/import/results` runs it for real, in one transaction under the tournament's lock. Each line goes through the code behind `POST /matches/:id/result` (the checks, the raw write, the audit entry, the recomputation), so a match that waits for an earlier one is tried again after the others, and a match that has a result needs a `reason` and becomes a new version. A non-owner gets 403, a tournament with no bracket 409, a file with a problem 422 (nothing is kept). The import adds one `score_audit_log` entry, `results_imported`. The format, the checks and the rules are in [import-results.md](./import-results.md).
 
 ## Team roster
 

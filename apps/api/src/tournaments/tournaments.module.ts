@@ -19,6 +19,8 @@ import { MatchScheduleService } from './match-schedule.service.js';
 import { ScoringController } from './scoring.controller.js';
 import { ScoringService } from './scoring.service.js';
 import { TournamentEventsService } from './tournament-events.service.js';
+import { ResultImportController } from './result-import.controller.js';
+import { ResultImportService } from './result-import.service.js';
 import { ParticipantImportController } from './participant-import.controller.js';
 import { ParticipantImportService } from './participant-import.service.js';
 import { TournamentRegistrationController } from './tournament-registration.controller.js';
@@ -34,6 +36,7 @@ import { TournamentsService } from './tournaments.service.js';
     TournamentTeamsController,
     TournamentRegistrationController,
     ParticipantImportController,
+    ResultImportController,
     BracketController,
     MatchResultsController,
     MatchPlacementsController,
@@ -47,6 +50,7 @@ import { TournamentsService } from './tournaments.service.js';
     TournamentTeamsService,
     TournamentRegistrationService,
     ParticipantImportService,
+    ResultImportService,
     BracketService,
     BracketRecomputeService,
     MatchResultsService,

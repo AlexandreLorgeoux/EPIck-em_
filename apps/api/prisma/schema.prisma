@@ -210,6 +210,8 @@ enum ScoreAuditAction {
   registration_refused
   // An admin loaded teams and players from a file
   participants_imported
+  // An admin loaded match results from a file
+  results_imported
 
   @@map("score_audit_action")
 }
