@@ -237,6 +237,16 @@ describe('Tournament registration API (e2e)', () => {
   });
 
   describe('settings', () => {
+    it('sets the rules of a draft too, before it is published', async () => {
+      const id = await tournament({ lifecycle: 'draft' });
+      const res = await settings(id, { capacity: 4 }).expect(200);
+      expect(res.body).toMatchObject({
+        capacity: 4,
+        open: false,
+        closedReason: 'not_published',
+      });
+    });
+
     it('sets places, visibility, mode and roster limits, and reads them back', async () => {
       const id = await tournament();
       const res = await settings(id, {

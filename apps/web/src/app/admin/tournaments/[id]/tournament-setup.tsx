@@ -40,8 +40,10 @@ import {
   type FinalStageChoice,
 } from "./final-stage-settings";
 import { StatusBadge, formatDate } from "@/components/tournament-status";
+import { ParticipantImport } from "./participant-import";
 import { RegistrationAdmin } from "./registration-admin";
 import { ErrorMessage } from "@/components/messages";
+import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import { useToast } from "@/components/toast/toast-provider";
 import {
   buttonClass as button,
@@ -76,6 +78,7 @@ export function TournamentSetup({
   // Other settings, before the bracket that starts the tournament
   children?: ReactNode;
 }) {
+  const auth = useOptionalAuth();
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [teams, setTeams] = useState<TournamentTeam[]>([]);
   const [allTeams, setAllTeams] = useState<Team[]>([]);
@@ -212,6 +215,9 @@ export function TournamentSetup({
             : "Arbre généré : le tournoi est en cours.";
     });
 
+  const reloadTeams = async () =>
+    showTeams(await api.get<TournamentTeam[]>(`/tournaments/${id}/teams`));
+
   const publish = () =>
     run(async () => {
       const published = await api.post<Tournament>(
@@ -331,6 +337,22 @@ export function TournamentSetup({
         slug={tournament.slug}
         editable={editable}
       />
+
+      {editable && (
+        <ParticipantImport
+          tournamentId={id}
+          // Only the owner imports; unknown until the session is read, and
+          // without a session provider the API decides
+          canImport={
+            auth
+              ? auth.loading
+                ? null
+                : auth.user?.id === tournament.owner.id
+              : true
+          }
+          onImported={reloadTeams}
+        />
+      )}
 
       <section aria-labelledby="teams-heading" className="flex flex-col gap-4">
         <h2 id="teams-heading" className="title">

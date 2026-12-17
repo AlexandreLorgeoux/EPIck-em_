@@ -386,6 +386,11 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
       `${match} ne peut pas encore être joué : ses deux équipes ne sont pas connues.`,
   ],
   [
+    /^Only the owner of this tournament can import into it$/,
+    () =>
+      "Seul l'organisateur qui a créé ce tournoi peut y importer des participants.",
+  ],
+  [
     /^Registration is closed/,
     () =>
       "Les inscriptions sont fermées : le tournoi a commencé ou est terminé.",

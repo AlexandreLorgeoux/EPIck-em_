@@ -273,7 +273,7 @@ erDiagram
     uuid tournament_id FK
     uuid match_id FK
     uuid actor_user_id FK
-    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed, round_generated, registration_accepted, registration_refused"
+    enum action "result_recorded, result_corrected, scoring_changed, schedule_changed, best_of_changed, round_generated, registration_accepted, registration_refused, participants_imported"
     jsonb old_value
     jsonb new_value
     text reason
@@ -447,6 +447,10 @@ A team or a solo player asks to join a tournament, and the admin decides how man
 **Audit.** Each answer adds a `score_audit_log` entry, `registration_accepted` or `registration_refused`, with the admin, the old and new status, the participant and the reason. Registration changes run under the tournament's advisory lock, the same one as results and the bracket.
 
 `GET /me/player` also lists the `invitations` that wait for the player or a team they lead.
+
+## Participant import
+
+An admin who owns a tournament loads its teams and players from a CSV or JSON file (ticket #116): `POST /tournaments/:id/import/participants/preview` checks the file and writes nothing, `POST /tournaments/:id/import/participants` checks it again under the tournament's lock and writes everything in one transaction, or nothing (422 with the problems). A non-owner gets 403, a tournament that has started 409. Teams and players are found by name or handle; one with an account is never imported, and an imported registration is `registered` with its seed and custom fields. The import adds a `source` row and one `score_audit_log` entry, `participants_imported`. The format, the checks and the rules are in [import-participants.md](./import-participants.md).
 
 ## Team roster
 

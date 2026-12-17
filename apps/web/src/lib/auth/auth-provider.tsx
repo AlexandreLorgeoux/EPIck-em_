@@ -162,6 +162,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// For a component that also renders without a provider (in tests): null then
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}
+
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (!context) {
