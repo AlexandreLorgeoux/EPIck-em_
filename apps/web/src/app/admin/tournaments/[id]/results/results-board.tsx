@@ -19,6 +19,8 @@ import { ResultForm } from "./result-form";
 import { NextRound, pairedText } from "./next-round";
 import { PlacementForm } from "./placement-form";
 import { ErrorMessage } from "@/components/messages";
+import { useOptionalAuth } from "@/lib/auth/auth-provider";
+import { ResultsImport } from "./results-import";
 
 // Enter and correct the results of a running tournament, from the bracket
 // or from the table of matches: both show the same data and open the same
@@ -31,6 +33,7 @@ export function ResultsBoard({
   // Refreshes the public page of the tournament (a server action)
   onResultSaved?: (slug: string) => Promise<void>;
 }) {
+  const auth = useOptionalAuth();
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [bracket, setBracket] = useState<Bracket | null>(null);
   const [open, setOpen] = useState<BracketMatch | null>(null);
@@ -73,6 +76,13 @@ export function ResultsBoard({
   function close() {
     returnTo.current = open?.id ?? null;
     setOpen(null);
+  }
+
+  // The results came from a file: read the bracket again, and the public
+  // page with it
+  async function imported() {
+    setBracket(await api.get<Bracket>(`/tournaments/${id}/bracket`));
+    onResultSaved?.(tournament!.slug).catch(() => {});
   }
 
   async function saved(next: Bracket) {
@@ -160,6 +170,20 @@ export function ResultsBoard({
       )}
 
       <NextRound id={id} bracket={bracket} onPaired={paired} />
+
+      <ResultsImport
+        tournamentId={id}
+        // Only the owner imports; unknown until the session is read, and
+        // without a session provider the API decides
+        canImport={
+          auth
+            ? auth.loading
+              ? null
+              : auth.user?.id === tournament.owner.id
+            : true
+        }
+        onImported={imported}
+      />
 
       <BracketSwitcher
         bracket={bracket}

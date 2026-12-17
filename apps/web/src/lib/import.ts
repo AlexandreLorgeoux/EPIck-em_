@@ -43,6 +43,17 @@ export interface ImportPreview {
 
 export const MAX_IMPORT_CHARACTERS = 100_000;
 
+// File.text() where the browser has it, a FileReader elsewhere
+export const readText = (file: File) =>
+  typeof file.text === "function"
+    ? file.text()
+    : new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+      });
+
 export const importFormat = (fileName: string): "csv" | "json" =>
   fileName.toLowerCase().endsWith(".json") ? "json" : "csv";
 

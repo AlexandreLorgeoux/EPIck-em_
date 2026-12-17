@@ -15,22 +15,12 @@ import {
   MAX_IMPORT_CHARACTERS,
   explainIssue,
   importFormat,
+  readText,
   summaryText,
   whereText,
   type ImportPreview,
   type ImportSummary,
 } from "@/lib/import";
-
-// File.text() where the browser has it, a FileReader elsewhere
-const readText = (file: File) =>
-  typeof file.text === "function"
-    ? file.text()
-    : new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsText(file);
-      });
 
 // Rows listed in the preview: a long file shows its first rows, the counts
 // above say all of it
