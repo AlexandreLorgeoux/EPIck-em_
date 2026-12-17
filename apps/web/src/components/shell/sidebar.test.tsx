@@ -102,6 +102,7 @@ describe("Sidebar", () => {
       "Accueil",
       "Tournois",
       "Classements",
+      "Dashboard en direct",
     ]);
     expect(
       sidebar()
