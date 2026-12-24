@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -40,9 +41,12 @@ import {
   finalStageBody,
   type FinalStageChoice,
 } from "./final-stage-settings";
-import { StatusBadge, formatDate } from "@/components/tournament-status";
+import { formatDate } from "@/components/tournament-status";
+import { ConfirmAction } from "@/components/confirm-action";
 import { ParticipantImport } from "./participant-import";
 import { RegistrationAdmin } from "./registration-admin";
+import { NextStep } from "./next-step";
+import { TournamentAdminNav, adminSections } from "./tournament-admin-nav";
 import { participantsText, venueText } from "@/lib/tournament-details";
 import { ErrorMessage } from "@/components/messages";
 import { useOptionalAuth } from "@/lib/auth/auth-provider";
@@ -81,6 +85,7 @@ export function TournamentSetup({
   children?: ReactNode;
 }) {
   const auth = useOptionalAuth();
+  const router = useRouter();
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [teams, setTeams] = useState<TournamentTeam[]>([]);
   const [allTeams, setAllTeams] = useState<Team[]>([]);
@@ -230,6 +235,17 @@ export function TournamentSetup({
       return "Le tournoi est publié : ses inscriptions sont ouvertes.";
     });
 
+  // Only before the bracket: the API refuses it once the tournament runs
+  const deleteTournament = (current: Tournament) =>
+    run(async () => {
+      await api.delete(`/tournaments/${id}`);
+      if (current.status !== "draft") {
+        onStarted?.(current.slug).catch(() => {});
+      }
+      router.push(routes.admin.tournaments);
+      return `Tournoi ${current.name} supprimé.`;
+    });
+
   function cancel() {
     returnFocus.current = true;
     setConfirming(false);
@@ -283,9 +299,6 @@ export function TournamentSetup({
 
       <header className="flex flex-col gap-2">
         <h1 className="display">{tournament.name}</h1>
-        <p className="flex flex-wrap items-center gap-3">
-          <span>Statut :</span> <StatusBadge status={tournament.status} />
-        </p>
         <p>
           {tournament.game.name} · début {formatDate(tournament.startsAt)}
         </p>
@@ -293,22 +306,7 @@ export function TournamentSetup({
           {venueText(tournament)} · {participantsText(tournament)} · horaires de{" "}
           {zoneName(tournament.timezone)}
         </p>
-        {draft ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-ink-soft">
-              Le tournoi est privé. En le publiant, tu ouvres sa page publique
-              et ses inscriptions.
-            </p>
-            <button
-              type="button"
-              className={`${primaryButtonClass} self-start`}
-              disabled={pending}
-              onClick={publish}
-            >
-              Publier le tournoi
-            </button>
-          </div>
-        ) : (
+        {!draft && (
           <Link
             href={routes.tournament(tournament.slug)}
             className="oc-btn oc-btn--secondary self-start"
@@ -318,200 +316,216 @@ export function TournamentSetup({
         )}
       </header>
 
+      <TournamentAdminNav id={id} current="setup" started={!editable} />
+
+      <NextStep
+        tournament={tournament}
+        teams={teams.length}
+        pending={pending}
+        onPublish={publish}
+      />
+
       {/* Reordering the seeds is not saved yet: said here, not by a toast */}
       <p role="status" className="sr-only">
         {notice}
       </p>
 
-      {!editable && (
-        <div className="flex flex-col gap-3">
+      <div
+        id={adminSections.participants}
+        className="flex scroll-mt-4 flex-col gap-8"
+      >
+        {!editable && (
           <p>
             Le tournoi a démarré : les équipes et le seeding ne peuvent plus
             changer.
           </p>
-          <Link
-            href={routes.admin.results(id)}
-            className="oc-btn oc-btn--primary self-start"
-          >
-            Saisir les résultats
-          </Link>
-        </div>
-      )}
+        )}
 
-      <RegistrationAdmin
-        tournamentId={id}
-        slug={tournament.slug}
-        editable={editable}
-      />
-
-      {editable && (
-        <ParticipantImport
+        <RegistrationAdmin
           tournamentId={id}
-          // Only the owner imports; unknown until the session is read, and
-          // without a session provider the API decides
-          canImport={
-            auth
-              ? auth.loading
-                ? null
-                : auth.user?.id === tournament.owner.id
-              : true
-          }
-          onImported={reloadTeams}
+          slug={tournament.slug}
+          editable={editable}
         />
-      )}
-
-      <section aria-labelledby="teams-heading" className="flex flex-col gap-4">
-        <h2 id="teams-heading" className="title">
-          Équipes ({teams.length})
-        </h2>
 
         {editable && (
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const teamId = String(
-                new FormData(event.currentTarget).get("teamId") ?? "",
-              );
-              if (teamId) addTeam(teamId);
-            }}
-          >
-            <div className="flex flex-col gap-1">
-              <label htmlFor={ids.pick} className="oc-field__label">
-                Équipe à ajouter
-              </label>
-              <select
-                id={ids.pick}
-                name="teamId"
-                className="oc-field__input"
-                disabled={!available.length}
-              >
-                {available.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                    {t.tag ? ` [${t.tag}]` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="submit"
-              className={button}
-              disabled={pending || !available.length}
-            >
-              Ajouter
-            </button>
-            {!available.length && (
-              <p className="w-full">Toutes les équipes sont déjà inscrites.</p>
-            )}
-          </form>
-        )}
-
-        {editable && teams.length > 0 && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="oc-field__label">Seeding</legend>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="seeding"
-                value="auto"
-                checked={mode === "auto"}
-                onChange={() => setMode("auto")}
-              />
-              Automatique : tirage au sort à la génération
-            </label>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="seeding"
-                value="manual"
-                checked={mode === "manual"}
-                onChange={() => setMode("manual")}
-              />
-              Manuel : je classe les équipes, la meilleure en premier
-            </label>
-          </fieldset>
-        )}
-
-        {teams.length === 0 ? (
-          <p>Aucune équipe inscrite.</p>
-        ) : (
-          <ol className="flex flex-col gap-2">
-            {(editable ? ordered : teams).map((team, index) => (
-              <li
-                key={team.id}
-                className="oc-card flex flex-wrap items-center gap-3"
-              >
-                <span className="grow">
-                  {(!editable || mode === "manual") && (
-                    <span className="tabular font-bold">
-                      {editable ? index + 1 : (team.seed ?? "—")}.{" "}
-                    </span>
-                  )}
-                  {team.name}
-                  {team.tag ? ` [${team.tag}]` : ""}
-                </span>
-                {editable && mode === "manual" && (
-                  <>
-                    <button
-                      type="button"
-                      className={button}
-                      disabled={pending || index === 0}
-                      aria-label={`Monter ${team.name}`}
-                      onClick={() => move(index, -1)}
-                    >
-                      Monter
-                    </button>
-                    <button
-                      type="button"
-                      className={button}
-                      disabled={pending || index === ordered.length - 1}
-                      aria-label={`Descendre ${team.name}`}
-                      onClick={() => move(index, 1)}
-                    >
-                      Descendre
-                    </button>
-                  </>
-                )}
-                {editable && (
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={pending}
-                    aria-label={`Retirer ${team.name}`}
-                    onClick={() => removeTeam(team)}
-                  >
-                    Retirer
-                  </button>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-
-        {editable && mode === "manual" && teams.length > 1 && (
-          <button
-            type="button"
-            className={`${button} self-start`}
-            disabled={pending}
-            onClick={() =>
-              run(async () => {
-                showTeams(await saveSeeding());
-                return "Ordre des têtes de série enregistré.";
-              })
+          <ParticipantImport
+            tournamentId={id}
+            // Only the owner imports; unknown until the session is read, and
+            // without a session provider the API decides
+            canImport={
+              auth
+                ? auth.loading
+                  ? null
+                  : auth.user?.id === tournament.owner.id
+                : true
             }
-          >
-            Enregistrer l&apos;ordre
-          </button>
+            onImported={reloadTeams}
+          />
         )}
-      </section>
+
+        <section
+          aria-labelledby="teams-heading"
+          className="flex flex-col gap-4"
+        >
+          <h2 id="teams-heading" className="title">
+            Équipes ({teams.length})
+          </h2>
+
+          {editable && (
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const teamId = String(
+                  new FormData(event.currentTarget).get("teamId") ?? "",
+                );
+                if (teamId) addTeam(teamId);
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <label htmlFor={ids.pick} className="oc-field__label">
+                  Équipe à ajouter
+                </label>
+                <select
+                  id={ids.pick}
+                  name="teamId"
+                  className="oc-field__input"
+                  disabled={!available.length}
+                >
+                  {available.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                      {t.tag ? ` [${t.tag}]` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="submit"
+                className={button}
+                disabled={pending || !available.length}
+              >
+                Ajouter
+              </button>
+              {!available.length && (
+                <p className="w-full">
+                  Toutes les équipes sont déjà inscrites.
+                </p>
+              )}
+            </form>
+          )}
+
+          {editable && teams.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="oc-field__label">Seeding</legend>
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="radio"
+                  name="seeding"
+                  value="auto"
+                  checked={mode === "auto"}
+                  onChange={() => setMode("auto")}
+                />
+                Automatique : tirage au sort à la génération
+              </label>
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="radio"
+                  name="seeding"
+                  value="manual"
+                  checked={mode === "manual"}
+                  onChange={() => setMode("manual")}
+                />
+                Manuel : je classe les équipes, la meilleure en premier
+              </label>
+            </fieldset>
+          )}
+
+          {teams.length === 0 ? (
+            <p>Aucune équipe inscrite.</p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {(editable ? ordered : teams).map((team, index) => (
+                <li
+                  key={team.id}
+                  className="oc-card flex flex-wrap items-center gap-3"
+                >
+                  <span className="grow">
+                    {(!editable || mode === "manual") && (
+                      <span className="tabular font-bold">
+                        {editable ? index + 1 : (team.seed ?? "—")}.{" "}
+                      </span>
+                    )}
+                    {team.name}
+                    {team.tag ? ` [${team.tag}]` : ""}
+                  </span>
+                  {editable && mode === "manual" && (
+                    <>
+                      <button
+                        type="button"
+                        className={button}
+                        disabled={pending || index === 0}
+                        aria-label={`Monter ${team.name}`}
+                        onClick={() => move(index, -1)}
+                      >
+                        Monter
+                      </button>
+                      <button
+                        type="button"
+                        className={button}
+                        disabled={pending || index === ordered.length - 1}
+                        aria-label={`Descendre ${team.name}`}
+                        onClick={() => move(index, 1)}
+                      >
+                        Descendre
+                      </button>
+                    </>
+                  )}
+                  {editable && (
+                    <ConfirmAction
+                      label={`Retirer ${team.name}`}
+                      question={`Retirer ${team.name} du tournoi ?`}
+                      confirmLabel="Retirer l'équipe"
+                      disabled={pending}
+                      onConfirm={() => removeTeam(team)}
+                    >
+                      <p>
+                        Son inscription est supprimée et, si une équipe attend
+                        une place, elle la prend. Tu pourras l&apos;ajouter de
+                        nouveau tant que l&apos;arbre n&apos;est pas généré.
+                      </p>
+                    </ConfirmAction>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {editable && mode === "manual" && teams.length > 1 && (
+            <button
+              type="button"
+              className={`${button} self-start`}
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  showTeams(await saveSeeding());
+                  return "Ordre des têtes de série enregistré.";
+                })
+              }
+            >
+              Enregistrer l&apos;ordre
+            </button>
+          )}
+        </section>
+      </div>
 
       {children}
 
       {editable && (
         <section
+          id={adminSections.bracket}
           aria-labelledby="bracket-heading"
-          className="flex flex-col gap-4"
+          className="flex scroll-mt-4 flex-col gap-4"
         >
           <h2 id="bracket-heading" className="title">
             Arbre
@@ -692,6 +706,33 @@ export function TournamentSetup({
           )}
         </section>
       )}
+
+      <section aria-labelledby="delete-heading" className="flex flex-col gap-3">
+        <h2 id="delete-heading" className="title">
+          Supprimer le tournoi
+        </h2>
+        {editable ? (
+          <ConfirmAction
+            label="Supprimer le tournoi"
+            question={`Supprimer ${tournament.name} ?`}
+            confirmLabel="Supprimer définitivement"
+            disabled={pending}
+            onConfirm={() => deleteTournament(tournament)}
+          >
+            <p>
+              {draft
+                ? "Le tournoi, ses réglages et son barème sont effacés."
+                : `Le tournoi, ses ${teams.length} inscriptions, ses invitations et sa page publique sont effacés ; les équipes ne sont pas prévenues.`}{" "}
+              Cette action ne peut pas être annulée.
+            </p>
+          </ConfirmAction>
+        ) : (
+          <p>
+            Un tournoi démarré ne peut plus être supprimé : ses résultats et les
+            pronostics des spectateurs sont gardés.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

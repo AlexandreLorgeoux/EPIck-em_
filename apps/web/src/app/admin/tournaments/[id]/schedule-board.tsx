@@ -19,6 +19,7 @@ import {
   toZonedInput,
   zoneName,
 } from "@/lib/time/zoned";
+import { adminSections } from "./tournament-admin-nav";
 
 const labels = { scheduledAt: "Début" };
 
@@ -94,7 +95,11 @@ export function ScheduleBoard({
   const timeZone = tournament?.timezone ?? "UTC";
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section
+      id={adminSections.schedule}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-4 flex-col gap-4"
+    >
       <h2 id={headingId} ref={headingRef} tabIndex={-1} className="title">
         Horaires des matchs
       </h2>

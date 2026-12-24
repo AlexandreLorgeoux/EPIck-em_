@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { mockRouter } from "@/test/mock-navigation";
 import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -84,7 +85,9 @@ function setup(inTournament: TournamentTeam[], tournament = draft) {
 }
 
 const listed = () =>
-  within(screen.getByRole("list"))
+  within(
+    within(screen.getByRole("region", { name: /^Équipes/ })).getByRole("list"),
+  )
     .getAllByRole("listitem")
     .map((item) => item.firstChild?.textContent);
 
@@ -132,17 +135,58 @@ describe("TournamentSetup", () => {
     expect(toastMessages("polite")).toEqual(["Charlie ajoutée au tournoi."]);
   });
 
-  it("removes a team", async () => {
+  it("removes a team once confirmed, saying what it changes", async () => {
     const { fake, ui } = setup([entry("Alpha"), entry("Bravo")]);
-    const remove = await screen.findByRole("button", {
-      name: "Retirer Alpha",
+    await ui.click(
+      await screen.findByRole("button", { name: "Retirer Alpha" }),
+    );
+    const question = screen.getByRole("group", {
+      name: "Retirer Alpha du tournoi ?",
     });
+    expect(document.activeElement?.textContent).toBe(
+      "Retirer Alpha du tournoi ?",
+    );
+    expect(question.textContent).toContain("Son inscription est supprimée");
+    expect(fake.count("DELETE /tournaments/t1/teams/id-Alpha")).toBe(0);
+
     fake.set("DELETE /tournaments/t1/teams/id-Alpha", [204]);
     fake.set("GET /tournaments/t1/teams", [200, [entry("Bravo")]]);
-    await ui.click(remove);
+    await ui.click(
+      within(question).getByRole("button", { name: "Retirer l'équipe" }),
+    );
 
     await waitFor(() => expect(listed()).toEqual(["Bravo"]));
     expect(fake.count("DELETE /tournaments/t1/teams/id-Alpha")).toBe(1);
+    expect(toastMessages("polite")).toEqual(["Alpha retirée du tournoi."]);
+  });
+
+  it("keeps the team when the removal is cancelled", async () => {
+    const { fake, ui } = setup([entry("Alpha"), entry("Bravo")]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Retirer Alpha" }),
+    );
+    await ui.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Retirer Alpha" }),
+    );
+    expect(fake.count("DELETE /tournaments/t1/teams/id-Alpha")).toBe(0);
+  });
+
+  it("explains a team the server no longer has", async () => {
+    const { fake, ui } = setup([entry("Alpha"), entry("Bravo")]);
+    fake.set("DELETE /tournaments/t1/teams/id-Alpha", [
+      404,
+      { message: "Team id-Alpha is not in this tournament" },
+    ]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Retirer Alpha" }),
+    );
+    await ui.click(screen.getByRole("button", { name: "Retirer l'équipe" }));
+    await waitFor(() =>
+      expect(toastMessages("error")).toEqual([
+        "Cette équipe n'est plus inscrite à ce tournoi : recharge la page pour voir la liste à jour.",
+      ]),
+    );
   });
 
   it("orders the seeds by hand, then saves them and generates after confirmation", async () => {
@@ -590,10 +634,192 @@ describe("TournamentSetup", () => {
     expect(screen.queryByText(/Le tournoi a démarré/)).toBeNull();
   });
 
+  it("passes the axe checks, removal and deletion confirmations shown", async () => {
+    const { ui, container } = setup([entry("Alpha"), entry("Bravo")]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Retirer Alpha" }),
+    );
+    await ui.click(
+      screen.getByRole("button", { name: "Supprimer le tournoi" }),
+    );
+    await expectNoAxeViolations(container);
+  });
+
   it("passes the axe checks, manual seeding and confirmation shown", async () => {
     const { ui, container } = setup([entry("Alpha"), entry("Bravo")]);
     await ui.click(await screen.findByLabelText(/^Manuel/));
     await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("TournamentSetup next step and navigation (#115)", () => {
+  const nextStep = async () =>
+    within(await screen.findByRole("region", { name: "Prochaine étape" }));
+
+  it("asks a draft to be published", async () => {
+    setup([]);
+    const step = await nextStep();
+    expect(step.getByText(/Le tournoi est privé/)).toBeTruthy();
+    expect(
+      step.getByRole("button", { name: "Publier le tournoi" }),
+    ).toBeTruthy();
+  });
+
+  it("asks for two teams before the bracket", async () => {
+    setup([entry("Alpha")], { ...draft, status: "published" });
+    const step = await nextStep();
+    expect(step.getByText(/il y en a 1/)).toBeTruthy();
+    expect(
+      step
+        .getByRole("link", { name: "Voir les participants" })
+        .getAttribute("href"),
+    ).toBe("/admin/tournaments/t1#participants");
+  });
+
+  it("points to the bracket once teams are in", async () => {
+    setup([entry("Alpha"), entry("Bravo")], { ...draft, status: "published" });
+    const step = await nextStep();
+    expect(step.getByText(/2 équipes sont inscrites/)).toBeTruthy();
+    expect(
+      step.getByRole("link", { name: "Aller à l'arbre" }).getAttribute("href"),
+    ).toBe("/admin/tournaments/t1#arbre");
+    expect(document.getElementById("arbre")).toBeTruthy();
+  });
+
+  it("says a running tournament finishes with its last result", async () => {
+    setup([entry("Alpha", 1), entry("Bravo", 2)], {
+      ...draft,
+      status: "running",
+    });
+    const step = await nextStep();
+    expect(step.getByText(/se termine de lui-même/)).toBeTruthy();
+    expect(
+      step
+        .getByRole("link", { name: "Saisir les résultats" })
+        .getAttribute("href"),
+    ).toBe("/admin/tournaments/t1/results");
+  });
+
+  it("offers corrections once finished", async () => {
+    setup([], { ...draft, status: "finished" });
+    const step = await nextStep();
+    expect(
+      step.getByRole("link", { name: "Corriger un résultat" }),
+    ).toBeTruthy();
+  });
+
+  it("links the sections of a draft, and the results once started", async () => {
+    const { unmount } = setup([]);
+    const nav = await screen.findByRole("navigation", {
+      name: "Administration du tournoi",
+    });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Configuration", "Participants", "Barème", "Arbre"]);
+    expect(
+      within(nav)
+        .getByRole("link", { name: "Configuration" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(document.getElementById("participants")).toBeTruthy();
+    unmount();
+
+    setup([], { ...draft, status: "running" });
+    const started = await screen.findByRole("navigation", {
+      name: "Administration du tournoi",
+    });
+    expect(
+      within(started)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual([
+      "Configuration",
+      "Participants",
+      "Horaires",
+      "Barème",
+      "Résultats",
+    ]);
+  });
+
+  it("deletes a draft once confirmed, then goes back to the list", async () => {
+    mockRouter.push.mockClear();
+    const { fake, started, ui } = setup([]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Supprimer le tournoi" }),
+    );
+    const question = screen.getByRole("group", {
+      name: "Supprimer Winter Cup ?",
+    });
+    expect(question.textContent).toContain(
+      "Cette action ne peut pas être annulée.",
+    );
+    fake.set("DELETE /tournaments/t1", [204]);
+    await ui.click(
+      within(question).getByRole("button", {
+        name: "Supprimer définitivement",
+      }),
+    );
+    await waitFor(() =>
+      expect(mockRouter.push).toHaveBeenCalledWith("/admin/tournaments"),
+    );
+    expect(fake.count("DELETE /tournaments/t1")).toBe(1);
+    expect(toastMessages("polite")).toEqual(["Tournoi Winter Cup supprimé."]);
+    // A draft has no public page to refresh
+    expect(started).not.toHaveBeenCalled();
+  });
+
+  it("warns that a published tournament loses its registrations", async () => {
+    const { fake, started, ui } = setup([entry("Alpha"), entry("Bravo")], {
+      ...draft,
+      status: "published",
+    });
+    await ui.click(
+      await screen.findByRole("button", { name: "Supprimer le tournoi" }),
+    );
+    expect(
+      screen.getByRole("group", { name: "Supprimer Winter Cup ?" }).textContent,
+    ).toContain("ses 2 inscriptions, ses invitations et sa page publique");
+    fake.set("DELETE /tournaments/t1", [204]);
+    await ui.click(
+      screen.getByRole("button", { name: "Supprimer définitivement" }),
+    );
+    await waitFor(() => expect(started).toHaveBeenCalledWith("winter-cup"));
+  });
+
+  it("explains why a started tournament cannot be deleted", async () => {
+    setup([], { ...draft, status: "running" });
+    expect(
+      await screen.findByText(/Un tournoi démarré ne peut plus être supprimé/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Supprimer le tournoi" }),
+    ).toBeNull();
+  });
+
+  it("explains a deletion the server refuses", async () => {
+    mockRouter.push.mockClear();
+    const { fake, ui } = setup([]);
+    fake.set("DELETE /tournaments/t1", [
+      409,
+      {
+        message:
+          "This tournament is running: only a draft tournament can be deleted",
+      },
+    ]);
+    await ui.click(
+      await screen.findByRole("button", { name: "Supprimer le tournoi" }),
+    );
+    await ui.click(
+      screen.getByRole("button", { name: "Supprimer définitivement" }),
+    );
+    await waitFor(() =>
+      expect(toastMessages("error")).toEqual([
+        "Ce tournoi est en cours : seul un brouillon peut encore changer.",
+      ]),
+    );
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });
