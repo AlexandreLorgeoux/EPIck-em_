@@ -316,6 +316,34 @@ export type BracketSide = "winners" | "losers" | "grand_final";
 export type BracketFormat =
   "single_elim" | "double_elim" | "round_robin" | "swiss" | "ffa";
 
+// GET /tournaments/:id/bracket/plan: the stage settings to start from,
+// the tournament's own or those of the one it was copied from (`source`)
+export interface BracketPlan {
+  format: BracketFormat;
+  seeding: SeedingMode;
+  bestOf: number;
+  grandFinalReset?: boolean;
+  // Swiss or FFA rounds
+  rounds?: number;
+  groups?: number;
+  points?: PointsScale;
+  lobbySize?: number;
+  placementPoints?: number[];
+  cuts?: { afterRound: number; keep: number }[];
+  finalStage?: {
+    format: "single_elim" | "double_elim";
+    seeding: SeedingMode;
+    bestOf: number;
+    perGroup: number;
+    grandFinalReset?: boolean;
+  };
+}
+
+export interface BracketPlanReply {
+  source: { id: string; name: string } | null;
+  plan: BracketPlan | null;
+}
+
 // Points of a round robin match
 export interface PointsScale {
   win: number;

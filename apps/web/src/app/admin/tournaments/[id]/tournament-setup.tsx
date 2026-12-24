@@ -15,6 +15,7 @@ import { isApiError } from "@/lib/api/errors";
 import { explainMessage } from "@/lib/forms/explain";
 import type {
   BracketFormat,
+  BracketPlanReply,
   SeedingMode,
   Team,
   Tournament,
@@ -47,6 +48,8 @@ import { ParticipantImport } from "./participant-import";
 import { RegistrationAdmin } from "./registration-admin";
 import { NextStep } from "./next-step";
 import { TournamentAdminNav, adminSections } from "./tournament-admin-nav";
+import { choicesOf } from "./bracket-plan";
+import { TournamentDuplicate } from "./tournament-duplicate";
 import { participantsText, venueText } from "@/lib/tournament-details";
 import { ErrorMessage } from "@/components/messages";
 import { useOptionalAuth } from "@/lib/auth/auth-provider";
@@ -101,6 +104,8 @@ export function TournamentSetup({
   // Round robin and Swiss: the bracket their best teams play next
   const [final, setFinal] = useState<FinalStageChoice>(defaultFinalStage);
   const [ffa, setFfa] = useState<FfaChoice>(defaultFfa);
+  // The tournament this one was copied from, when its stages fill the form
+  const [planSource, setPlanSource] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -134,7 +139,27 @@ export function TournamentSetup({
         showTeams(list);
         setAllTeams(all);
         // Seeds already saved mean the admin was ordering by hand
-        if (list.some((team) => team.seed !== null)) setMode("manual");
+        const seeded = list.some((team) => team.seed !== null);
+        if (seeded) setMode("manual");
+        if (t.status !== "draft" && t.status !== "published") return;
+        // A copy starts from its source's stages; without a plan the form
+        // keeps its defaults, so a failure here changes nothing
+        api
+          .get<BracketPlanReply>(`/tournaments/${id}/bracket/plan`)
+          .then(({ source, plan }) => {
+            if (!plan) return;
+            const choices = choicesOf(plan);
+            setFormat(choices.format);
+            if (!seeded) setMode(choices.seeding);
+            setBestOf(choices.bestOf);
+            setGrandFinalReset(choices.grandFinalReset);
+            setRounds(choices.rounds);
+            setRobin(choices.robin);
+            setFfa(choices.ffa);
+            setFinal(choices.final);
+            setPlanSource(source?.name ?? null);
+          })
+          .catch(() => {});
       })
       .catch((caught: unknown) => setLoadError(messageOf(caught)));
   }, [id, showTeams]);
@@ -263,6 +288,13 @@ export function TournamentSetup({
   }
 
   const draft = tournament.status === "draft";
+  // Only the owner imports and duplicates; unknown until the session is
+  // read, and without a session provider the API decides
+  const owns = auth
+    ? auth.loading
+      ? null
+      : auth.user?.id === tournament.owner.id
+    : true;
   // Until the bracket exists: a draft, or published and open for registration
   const editable = draft || tournament.status === "published";
   const registered = new Set(teams.map((t) => t.id));
@@ -350,15 +382,7 @@ export function TournamentSetup({
         {editable && (
           <ParticipantImport
             tournamentId={id}
-            // Only the owner imports; unknown until the session is read, and
-            // without a session provider the API decides
-            canImport={
-              auth
-                ? auth.loading
-                  ? null
-                  : auth.user?.id === tournament.owner.id
-                : true
-            }
+            canImport={owns}
             onImported={reloadTeams}
           />
         )}
@@ -530,6 +554,12 @@ export function TournamentSetup({
           <h2 id="bracket-heading" className="title">
             Arbre
           </h2>
+          {planSource && (
+            <p>
+              Format repris de « {planSource} » : vérifie-le avant de générer
+              l&apos;arbre.
+            </p>
+          )}
           {teams.length < 2 && (
             <p>Il faut au moins 2 équipes pour générer l&apos;arbre.</p>
           )}
@@ -706,6 +736,8 @@ export function TournamentSetup({
           )}
         </section>
       )}
+
+      <TournamentDuplicate tournament={tournament} canDuplicate={owns} />
 
       <section aria-labelledby="delete-heading" className="flex flex-col gap-3">
         <h2 id="delete-heading" className="title">
