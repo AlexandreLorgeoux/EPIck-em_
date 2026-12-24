@@ -140,6 +140,7 @@ npm run dev:api / npm run dev:web
 npm run lint && npm run typecheck && npm test
 npm run test:e2e -w apps/api
 npm run build
+npm run openapi -w apps/api       # docs/openapi.json, after an API change
 docker compose up                 # the whole stack
 ```
 

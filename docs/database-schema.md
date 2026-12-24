@@ -4,6 +4,7 @@ What is actually implemented in PostgreSQL today. The full target design, with e
 
 - Source of truth: `apps/api/prisma/schema.prisma`
 - Migrations: `apps/api/prisma/migrations/`
+- Every endpoint, with its body and who may call it: [api-reference.md](./api-reference.md) (Swagger UI and `openapi.json`)
 
 ## Diagram
 

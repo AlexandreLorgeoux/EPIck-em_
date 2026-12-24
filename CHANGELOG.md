@@ -52,6 +52,9 @@ each sprint.
   its settings and points, under a name they choose; the copy's bracket form
   starts from the source's stages, and nothing of what happened in the source
   is copied (#114).
+- API reference: Swagger UI at `/docs` and the OpenAPI document at
+  `/docs-json`, with each route's tag and who may call it, and examples for
+  the Sprint 5 bodies; a copy is kept in `docs/openapi.json` (#22).
 
 ### Changed
 
