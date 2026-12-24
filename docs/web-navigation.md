@@ -74,6 +74,11 @@ The current page is the entry with the longest `href` the path is equal to or be
 - Refusals from the server are toasts in French (`lib/forms/explain.ts`), including a team or a tournament that no longer exists.
 - "Mon espace joueur" shows each entry's status (including "Refusée par l'organisateur"), the invitations that wait for the player or their team, and links to manage the entry.
 
+## Duplicating a tournament (#114)
+
+- "Dupliquer le tournoi", at the bottom of the admin tournament page (`tournament-duplicate.tsx`), whatever its status: says what the copy keeps (settings, points, bracket format) and leaves (dates, participants, results, predictions), asks for its name ("Copie de …" by default), then opens the new draft. Only the owner sees the form; other admins read who may copy it.
+- On a draft copied from another tournament, the bracket form starts from the source's stages (`GET /tournaments/:id/bracket/plan`, `bracket-plan.ts`): format, best-of, groups and points, Swiss rounds, FFA lobbies and cuts, final stage. A sentence names the source; hand placements of a final stage are drawn again. If the plan cannot be read, the form keeps its defaults.
+
 ## Pages of the sidebar (#87)
 
 - Classements (`/leaderboards`, public): the overall ranking from `GET /leaderboard`. A signed-in user's place is written above the table ("Tu es 12e sur 40 avec 18 points."), and their row, marked "(toi)" with `aria-current`, comes first in the table when it is on another page: nobody scrolls to find it.

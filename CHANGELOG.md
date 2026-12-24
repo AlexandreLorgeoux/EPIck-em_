@@ -48,6 +48,10 @@ each sprint.
 - Live dashboard (`/live`): every running tournament at once, with its live
   matches, last results, standings and top predictors, updated by the live
   events and ready to project full screen (#120).
+- Tournament duplication: the owner copies a tournament into a new draft with
+  its settings and points, under a name they choose; the copy's bracket form
+  starts from the source's stages, and nothing of what happened in the source
+  is copied (#114).
 
 ### Changed
 
