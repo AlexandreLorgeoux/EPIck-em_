@@ -3,6 +3,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public, Roles } from '../auth/roles.decorator.js';
 import { uuidParam } from '../common/uuid-param.pipe.js';
+import { BracketPlanService } from './bracket-plan.service.js';
 import { BracketService } from './bracket.service.js';
 import { BracketQuery } from './dto/bracket.query.js';
 import { GenerateBracketDto } from './dto/generate-bracket.dto.js';
@@ -14,6 +15,7 @@ import { SwissRoundsService } from './swiss-rounds.service.js';
 export class BracketController {
   constructor(
     private readonly bracket: BracketService,
+    private readonly plans: BracketPlanService,
     private readonly bestOf: RoundBestOfService,
     private readonly swiss: SwissRoundsService,
   ) {}
@@ -27,6 +29,14 @@ export class BracketController {
     @CurrentUser() user?: AuthUser,
   ) {
     return this.bracket.get(id, user, query.stage);
+  }
+
+  // The stage settings to start from: this tournament's, or those of the
+  // one it was copied from
+  @Roles('admin')
+  @Get('plan')
+  plan(@Param('id', uuidParam()) id: string) {
+    return this.plans.get(id);
   }
 
   // Generates the bracket and starts the tournament

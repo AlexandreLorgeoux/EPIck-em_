@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { BracketController } from './bracket.controller.js';
+import { BracketPlanService } from './bracket-plan.service.js';
 import { BracketService } from './bracket.service.js';
 import { RoundBestOfService } from './round-best-of.service.js';
 import { SwissRoundsService } from './swiss-rounds.service.js';
@@ -52,6 +53,7 @@ import { TournamentsService } from './tournaments.service.js';
     ParticipantImportService,
     ResultImportService,
     BracketService,
+    BracketPlanService,
     BracketRecomputeService,
     MatchResultsService,
     MatchPlacementsService,
