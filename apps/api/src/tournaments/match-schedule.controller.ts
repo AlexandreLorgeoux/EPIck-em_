@@ -10,7 +10,7 @@ import { MatchScheduleService } from './match-schedule.service.js';
 export class MatchScheduleController {
   constructor(private readonly schedule: MatchScheduleService) {}
 
-  // Sets or clears when a match starts, which is when its predictions lock
+  /** Sets or clears when a match starts, which is when its predictions lock */
   @Roles('admin')
   @Put()
   set(

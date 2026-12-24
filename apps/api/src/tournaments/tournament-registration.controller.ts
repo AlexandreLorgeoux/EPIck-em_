@@ -25,6 +25,7 @@ import { TournamentRegistrationService } from './tournament-registration.service
 export class TournamentRegistrationController {
   constructor(private readonly registration: TournamentRegistrationService) {}
 
+  /** The registration rules, the counts and whether it is open */
   @Public()
   @Get('registration')
   summary(
@@ -34,6 +35,7 @@ export class TournamentRegistrationController {
     return this.registration.summary(id, user);
   }
 
+  /** Sets the places, the access, the validation and the team size */
   @Roles('admin')
   @Put('registration')
   updateSettings(
@@ -43,11 +45,13 @@ export class TournamentRegistrationController {
     return this.registration.updateSettings(id, dto);
   }
 
+  /** What the signed-in user can register, and their entries */
   @Get('registration/me')
   mine(@Param('id', uuidParam()) id: string, @CurrentUser() user: AuthUser) {
     return this.registration.mine(user.id, id, user);
   }
 
+  /** Registers a team (its captain) or a player (solo tournament) */
   @Post('registrations')
   register(
     @Param('id', uuidParam()) id: string,
@@ -57,6 +61,7 @@ export class TournamentRegistrationController {
     return this.registration.register(user.id, id, dto);
   }
 
+  /** Withdraws an entry; the waiting list moves up */
   @Delete('registrations/:registrationId')
   @HttpCode(204)
   withdraw(
@@ -68,12 +73,14 @@ export class TournamentRegistrationController {
     return this.registration.withdraw(user.id, id, registrationId);
   }
 
+  /** Every entry of the tournament, with its status */
   @Roles('admin')
   @Get('registrations')
   list(@Param('id', uuidParam()) id: string) {
     return this.registration.list(id);
   }
 
+  /** Accepts or refuses a pending entry, logged in the audit log */
   @Roles('admin')
   @Patch('registrations/:registrationId')
   decide(
@@ -86,12 +93,14 @@ export class TournamentRegistrationController {
     return this.registration.decide(id, registrationId, dto, user);
   }
 
+  /** The invitations of an invite-only tournament */
   @Roles('admin')
   @Get('invites')
   invites(@Param('id', uuidParam()) id: string) {
     return this.registration.invites(id);
   }
 
+  /** Invites a team or a player, or makes a single-use link */
   @Roles('admin')
   @Post('invites')
   invite(
@@ -101,6 +110,7 @@ export class TournamentRegistrationController {
     return this.registration.invite(id, dto);
   }
 
+  /** Revokes an unused invitation */
   @Roles('admin')
   @Delete('invites/:inviteId')
   revokeInvite(

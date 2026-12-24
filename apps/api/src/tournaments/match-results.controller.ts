@@ -12,15 +12,17 @@ import { MatchResultsService } from './match-results.service.js';
 export class MatchResultsController {
   constructor(private readonly results: MatchResultsService) {}
 
-  // What the result form asks: the game's statistics, the players, and
-  // the current result round by round
+  /**
+   * What the result form asks: the game's statistics, the players, and the
+   * current result round by round
+   */
   @Roles('admin')
   @Get()
   sheet(@Param('id', uuidParam()) id: string) {
     return this.results.sheet(id);
   }
 
-  // Enters the score of a match and moves the winner forward
+  /** Enters the score of a match and moves the winner forward */
   @Roles('admin')
   @Post()
   record(
@@ -36,7 +38,7 @@ export class MatchResultsController {
 export class MatchPlacementsController {
   constructor(private readonly placements: MatchPlacementsService) {}
 
-  // Enters the placements of an FFA lobby, 1 for the winner
+  /** Enters the placements of an FFA lobby, 1 for the winner */
   @Roles('admin')
   @Post()
   record(

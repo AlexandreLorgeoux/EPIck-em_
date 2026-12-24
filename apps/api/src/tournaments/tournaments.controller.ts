@@ -23,7 +23,7 @@ import { TournamentsService } from './tournaments.service.js';
 export class TournamentsController {
   constructor(private readonly tournaments: TournamentsService) {}
 
-  // Public: anyone follows tournaments; admins also see drafts
+  /** Public: anyone follows tournaments; admins also see drafts */
   @Public()
   @Get()
   findAll(
@@ -45,8 +45,10 @@ export class TournamentsController {
     return this.tournaments.create(dto, user);
   }
 
-  // A new draft with the settings, the points and the stage plan of one
-  // the admin owns
+  /**
+   * A new draft with the settings, the points and the stage plan of one
+   * the admin owns
+   */
   @Roles('admin')
   @Post(':id/duplicate')
   duplicate(

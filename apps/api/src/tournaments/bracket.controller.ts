@@ -20,7 +20,7 @@ export class BracketController {
     private readonly swiss: SwissRoundsService,
   ) {}
 
-  // One stage: ?stage=2 for the second, the one being played by default
+  /** One stage: ?stage=2 for the second, the one being played by default */
   @Public()
   @Get()
   get(
@@ -31,15 +31,17 @@ export class BracketController {
     return this.bracket.get(id, user, query.stage);
   }
 
-  // The stage settings to start from: this tournament's, or those of the
-  // one it was copied from
+  /**
+   * The stage settings to start from: this tournament's, or those of the
+   * one it was copied from
+   */
   @Roles('admin')
   @Get('plan')
   plan(@Param('id', uuidParam()) id: string) {
     return this.plans.get(id);
   }
 
-  // Generates the bracket and starts the tournament
+  /** Generates the bracket and starts the tournament */
   @Roles('admin')
   @Post()
   generate(
@@ -49,7 +51,7 @@ export class BracketController {
     return this.bracket.generate(id, dto);
   }
 
-  // BO1, BO3 or BO5 for every match of a round, until it is played
+  /** BO1, BO3 or BO5 for every match of a round, until it is played */
   @Roles('admin')
   @Put('best-of')
   setBestOf(
@@ -60,7 +62,7 @@ export class BracketController {
     return this.bestOf.set(id, dto, user);
   }
 
-  // Swiss: pairs the next round once the current one is played
+  /** Swiss: pairs the next round once the current one is played */
   @Roles('admin')
   @Post('rounds')
   nextRound(
