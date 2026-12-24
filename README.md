@@ -40,6 +40,14 @@ repart de zéro sans rien dupliquer. Détails :
 En production (`NODE_ENV=production`), les mots de passe viennent uniquement
 des variables d'environnement : sans elles, le compte n'est pas créé.
 
+## API
+
+La référence de l'API est servie par l'API elle-même : Swagger UI sur
+`http://localhost:4000/docs` (ou `/api/docs` à travers le site), et le
+document OpenAPI sur `/docs-json`. Une copie est versionnée dans
+[docs/openapi.json](./docs/openapi.json) ; détails dans
+[docs/api-reference.md](./docs/api-reference.md).
+
 ## Contribuer
 
 Installation pas à pas, stratégie de branches, convention de commits et

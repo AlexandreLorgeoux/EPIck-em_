@@ -3,3 +3,4 @@ apps/api/src/generated/
 **/.next/
 **/dist/
 coverage/
+docs/openapi.json

@@ -1,0 +1,3719 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public: it is called precisely when the access token has expired",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Public: signing out must work even with an expired access token",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The signed-in user",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Signed-in users."
+      },
+      "patch": {
+        "operationId": "AuthController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The signed-in user's own account: display name, then password",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/auth/me/profile": {
+      "patch": {
+        "operationId": "AuthController_switchProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Moves the account between its profiles: the access token carries the\nprofile in use, so it is reissued when the profile changes",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/auth/me/password": {
+      "put": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/users": {
+      "get": {
+        "operationId": "UsersController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Users"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/players": {
+      "post": {
+        "operationId": "PlayersController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlayerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Players"
+        ],
+        "description": "Role: admin."
+      },
+      "get": {
+        "operationId": "PlayersController_findAll",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Players"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/players/{id}": {
+      "get": {
+        "operationId": "PlayersController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Players"
+        ],
+        "description": "Role: admin."
+      },
+      "patch": {
+        "operationId": "PlayersController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlayerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Players"
+        ],
+        "description": "Role: admin."
+      },
+      "delete": {
+        "operationId": "PlayersController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Players"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/me/player": {
+      "get": {
+        "operationId": "PlayerSpaceController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The signed-in user's player profile, teams and registrations",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      },
+      "post": {
+        "operationId": "PlayerSpaceController_become",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BecomePlayerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Creates the player profile of the signed-in user",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/teams": {
+      "post": {
+        "operationId": "TeamsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      },
+      "get": {
+        "operationId": "TeamsController_findAll",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/teams/{id}": {
+      "get": {
+        "operationId": "TeamsController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      },
+      "patch": {
+        "operationId": "TeamsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      },
+      "delete": {
+        "operationId": "TeamsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/teams/{id}/members": {
+      "post": {
+        "operationId": "TeamsController_addMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/teams/{id}/members/{playerId}": {
+      "delete": {
+        "operationId": "TeamsController_removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/me/teams": {
+      "post": {
+        "operationId": "TeamRosterController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Creates a team led by the signed-in player",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/team-search": {
+      "get": {
+        "operationId": "TeamRosterController_search",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Finds teams to ask to join",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}": {
+      "get": {
+        "operationId": "TeamRosterController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "A team of the signed-in player, with its roster",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}/members/{playerId}": {
+      "patch": {
+        "operationId": "TeamRosterController_updateMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRosterMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Marks a member as starter or substitute, or sets their role",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      },
+      "delete": {
+        "operationId": "TeamRosterController_removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "playerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Removes a member (captain only)",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}/leave": {
+      "post": {
+        "operationId": "TeamRosterController_leave",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Leaves the team",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}/captain": {
+      "post": {
+        "operationId": "TeamRosterController_handOver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Hands the captain role to another member",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}/invites": {
+      "post": {
+        "operationId": "TeamRosterController_createInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Makes an invitation link to join the team",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}/invites/{inviteId}": {
+      "delete": {
+        "operationId": "TeamRosterController_revokeInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inviteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Revokes an invitation link",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/teams/{id}/requests/{requestId}": {
+      "patch": {
+        "operationId": "TeamRosterController_decideRequest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Accepts or refuses a join request",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/join-requests": {
+      "post": {
+        "operationId": "TeamRosterController_requestJoin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestJoinDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Asks to join a team",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/join-requests/{requestId}": {
+      "delete": {
+        "operationId": "TeamRosterController_cancelRequest",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Cancels a join request",
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/team-invites/{token}": {
+      "get": {
+        "operationId": "TeamRosterController_previewInvite",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The team an invitation link leads to",
+        "tags": [
+          "Teams"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/team-invites/{token}/accept": {
+      "post": {
+        "operationId": "TeamRosterController_acceptInvite",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Joins the team of an invitation link",
+        "tags": [
+          "Teams"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/games": {
+      "get": {
+        "operationId": "GamesController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      },
+      "post": {
+        "operationId": "GamesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/games/{id}": {
+      "get": {
+        "operationId": "GamesController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      },
+      "patch": {
+        "operationId": "GamesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      },
+      "delete": {
+        "operationId": "GamesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/games/{id}/stats": {
+      "post": {
+        "operationId": "GamesController_addStat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGameStatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/games/{id}/stats/{statId}": {
+      "patch": {
+        "operationId": "GamesController_updateStat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGameStatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      },
+      "delete": {
+        "operationId": "GamesController_removeStat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "statId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Games"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments": {
+      "get": {
+        "operationId": "TournamentsController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: anyone follows tournaments; admins also see drafts",
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      },
+      "post": {
+        "operationId": "TournamentsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTournamentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{idOrSlug}": {
+      "get": {
+        "operationId": "TournamentsController_findOne",
+        "parameters": [
+          {
+            "name": "idOrSlug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/tournaments/{id}/duplicate": {
+      "post": {
+        "operationId": "TournamentsController_duplicate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateTournamentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "A new draft with the settings, the points and the stage plan of one\nthe admin owns",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/publish": {
+      "post": {
+        "operationId": "TournamentsController_publish",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}": {
+      "patch": {
+        "operationId": "TournamentsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTournamentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      },
+      "delete": {
+        "operationId": "TournamentsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/teams": {
+      "get": {
+        "operationId": "TournamentTeamsController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      },
+      "post": {
+        "operationId": "TournamentTeamsController_add",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddTeamDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/teams/{teamId}": {
+      "delete": {
+        "operationId": "TournamentTeamsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teamId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/seeding": {
+      "put": {
+        "operationId": "TournamentTeamsController_setSeeding",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeedingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/registration": {
+      "get": {
+        "operationId": "TournamentRegistrationController_summary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The registration rules, the counts and whether it is open",
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      },
+      "put": {
+        "operationId": "TournamentRegistrationController_updateSettings",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRegistrationSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sets the places, the access, the validation and the team size",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/registration/me": {
+      "get": {
+        "operationId": "TournamentRegistrationController_mine",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What the signed-in user can register, and their entries",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/tournaments/{id}/registrations": {
+      "post": {
+        "operationId": "TournamentRegistrationController_register",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TournamentRegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Registers a team (its captain) or a player (solo tournament)",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Signed-in users."
+      },
+      "get": {
+        "operationId": "TournamentRegistrationController_list",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Every entry of the tournament, with its status",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/registrations/{registrationId}": {
+      "delete": {
+        "operationId": "TournamentRegistrationController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registrationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Withdraws an entry; the waiting list moves up",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Signed-in users."
+      },
+      "patch": {
+        "operationId": "TournamentRegistrationController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registrationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRegistrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Accepts or refuses a pending entry, logged in the audit log",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/invites": {
+      "get": {
+        "operationId": "TournamentRegistrationController_invites",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The invitations of an invite-only tournament",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      },
+      "post": {
+        "operationId": "TournamentRegistrationController_invite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteParticipantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Invites a team or a player, or makes a single-use link",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/invites/{inviteId}": {
+      "delete": {
+        "operationId": "TournamentRegistrationController_revokeInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inviteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Revokes an unused invitation",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/import/participants/preview": {
+      "post": {
+        "operationId": "ParticipantImportController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportParticipantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Nothing is written: what would be created or updated, and every problem",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/import/participants": {
+      "post": {
+        "operationId": "ParticipantImportController_apply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportParticipantsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Imports the file checked by the preview, in one transaction",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/import/results/preview": {
+      "post": {
+        "operationId": "ResultImportController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportResultsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Nothing is kept: each change as it would be made, and every problem",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/import/results": {
+      "post": {
+        "operationId": "ResultImportController_apply",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportResultsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Enters the results of the file checked by the preview",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/bracket": {
+      "get": {
+        "operationId": "BracketController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "One stage: ?stage=2 for the second, the one being played by default",
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      },
+      "post": {
+        "operationId": "BracketController_generate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateBracketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Generates the bracket and starts the tournament",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/bracket/plan": {
+      "get": {
+        "operationId": "BracketController_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The stage settings to start from: this tournament's, or those of the\none it was copied from",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/bracket/best-of": {
+      "put": {
+        "operationId": "BracketController_setBestOf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBestOfDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "BO1, BO3 or BO5 for every match of a round, until it is played",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/bracket/rounds": {
+      "post": {
+        "operationId": "BracketController_nextRound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Swiss: pairs the next round once the current one is played",
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/matches/{id}/result": {
+      "get": {
+        "operationId": "MatchResultsController_sheet",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "What the result form asks: the game's statistics, the players, and the\ncurrent result round by round",
+        "tags": [
+          "Matches"
+        ],
+        "description": "Role: admin."
+      },
+      "post": {
+        "operationId": "MatchResultsController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Enters the score of a match and moves the winner forward",
+        "tags": [
+          "Matches"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/matches/{id}/placements": {
+      "post": {
+        "operationId": "MatchPlacementsController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPlacementsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Enters the placements of an FFA lobby, 1 for the winner",
+        "tags": [
+          "Matches"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/matches/{id}/schedule": {
+      "put": {
+        "operationId": "MatchScheduleController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sets or clears when a match starts, which is when its predictions lock",
+        "tags": [
+          "Matches"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/scoring": {
+      "get": {
+        "operationId": "ScoringController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public: players should know how their predictions are scored",
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      },
+      "put": {
+        "operationId": "ScoringController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScoringDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/tournaments/{id}/leaderboard": {
+      "get": {
+        "operationId": "LeaderboardController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/tournaments/{id}/events": {
+      "get": {
+        "operationId": "LeaderboardController_stream",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last-event-id",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Server-sent events: sync, then match-result, bracket and leaderboard",
+        "tags": [
+          "Tournaments"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/leaderboard": {
+      "get": {
+        "operationId": "OverallLeaderboardController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Leaderboards"
+        ],
+        "security": [],
+        "description": "Public."
+      }
+    },
+    "/predictions": {
+      "post": {
+        "operationId": "PredictionsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePredictionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Predictions"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/predictions/{id}": {
+      "patch": {
+        "operationId": "PredictionsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePredictionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Predictions"
+        ],
+        "description": "Signed-in users."
+      }
+    },
+    "/me/predictions": {
+      "get": {
+        "operationId": "PredictionsController_listMine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Player space"
+        ],
+        "description": "Signed-in users."
+      }
+    }
+  },
+  "info": {
+    "title": "Oracup API",
+    "description": "API of Oracup (EPIck'em): tournaments, live predictions and rankings.\n\nEvery route needs a signed-in user unless it says **Public**; some need a role,\ngiven at the start of their description. The session is the `access_token`\ncookie set by `POST /auth/login`. Errors come as `{ statusCode, message }`,\nplus `errors` per field on a 400. Live updates are server-sent events on\n`GET /tournaments/{id}/events`.",
+    "version": "0.0.1",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Sign-up, sign-in, session and profiles"
+    },
+    {
+      "name": "Tournaments",
+      "description": "Tournaments, brackets, registration, imports"
+    },
+    {
+      "name": "Matches",
+      "description": "Results, corrections and schedule of a match"
+    },
+    {
+      "name": "Predictions",
+      "description": "Predictions of the signed-in user"
+    },
+    {
+      "name": "Leaderboards",
+      "description": "Overall ranking of predictors"
+    },
+    {
+      "name": "Teams",
+      "description": "Teams and their rosters"
+    },
+    {
+      "name": "Player space",
+      "description": "The signed-in player, their teams and requests"
+    },
+    {
+      "name": "Players",
+      "description": "Players, for admins"
+    },
+    {
+      "name": "Games",
+      "description": "Games and their round statistics"
+    },
+    {
+      "name": "Users",
+      "description": "Accounts, for admins"
+    }
+  ],
+  "servers": [
+    {
+      "url": "/",
+      "description": "The API, directly"
+    },
+    {
+      "url": "/api",
+      "description": "Through the web app's /api proxy"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "access_token"
+      }
+    },
+    "schemas": {
+      "RegisterDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "displayName",
+          "password"
+        ]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "UpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "displayName"
+        ]
+      },
+      "SwitchProfileDto": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "example": "player",
+            "enum": [
+              "spectator",
+              "player",
+              "admin"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "description": "Only read when the admin profile is enabled for the first time"
+          }
+        },
+        "required": [
+          "profile"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
+      "CreatePlayerDto": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      },
+      "UpdatePlayerDto": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        }
+      },
+      "BecomePlayerDto": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "The player's name in brackets and rankings",
+            "example": "kestrel",
+            "minLength": 2,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      },
+      "CreateTeamDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateTeamDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 8
+          },
+          "captainPlayerId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          }
+        }
+      },
+      "AddMemberDto": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isSubstitute": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      },
+      "UpdateRosterMemberDto": {
+        "type": "object",
+        "properties": {
+          "isSubstitute": {
+            "type": "boolean",
+            "description": "Substitute rather than starter",
+            "example": true
+          },
+          "role": {
+            "type": "string",
+            "description": "Free text, shown on the roster",
+            "example": "Support",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        }
+      },
+      "HandOverDto": {
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string",
+            "description": "The member who becomes captain",
+            "example": "0190a7c0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      },
+      "CreateInviteDto": {
+        "type": "object",
+        "properties": {
+          "expiresInDays": {
+            "type": "number",
+            "description": "How long the link works; a week when omitted",
+            "example": 7,
+            "minimum": 1,
+            "maximum": 30
+          }
+        }
+      },
+      "DecideRequestDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "example": "accepted",
+            "enum": [
+              "accepted",
+              "refused"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "RequestJoinDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "description": "The team to ask to join",
+            "example": "0190a7c0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "teamId"
+        ]
+      },
+      "CreateGameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "esport",
+              "board_game",
+              "sport",
+              "other"
+            ]
+          },
+          "logoUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ]
+      },
+      "UpdateGameDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "esport",
+              "board_game",
+              "sport",
+              "other"
+            ]
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "format": "uri"
+          }
+        }
+      },
+      "CreateGameStatDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "choice",
+              "player"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "round",
+              "team",
+              "player"
+            ]
+          },
+          "options": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "scope"
+        ]
+      },
+      "UpdateGameStatDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number",
+              "choice",
+              "player"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "round",
+              "team",
+              "player"
+            ]
+          },
+          "options": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            }
+          },
+          "hidden": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateTournamentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Winter Cup",
+            "minLength": 3,
+            "maxLength": 80
+          },
+          "game": {
+            "type": "string",
+            "description": "Name of the game; an unknown game is created",
+            "example": "Rocket League",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "rulesText": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "venueMode": {
+            "type": "string",
+            "description": "Online by default; on site or mixed needs the venue",
+            "example": "onsite",
+            "enum": [
+              "online",
+              "onsite",
+              "mixed"
+            ]
+          },
+          "venue": {
+            "type": "string",
+            "example": "Hall 3, Lyon",
+            "maxLength": 200
+          },
+          "participantKind": {
+            "type": "string",
+            "description": "Solo or team; the game's when left out",
+            "example": "team",
+            "enum": [
+              "team",
+              "player"
+            ]
+          },
+          "teamMinStarters": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "teamMaxStarters": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "teamMaxSubstitutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Where its times are shown and typed; Europe/Paris by default",
+            "example": "Europe/Paris"
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "game"
+        ]
+      },
+      "DuplicateTournamentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The copy's name; \"Copie de <source>\" when left out",
+            "example": "Winter Cup 2027",
+            "minLength": 3,
+            "maxLength": 80
+          }
+        }
+      },
+      "UpdateTournamentDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 80
+          },
+          "game": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "rulesText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 10000
+          },
+          "venueMode": {
+            "type": "string",
+            "enum": [
+              "online",
+              "onsite",
+              "mixed"
+            ]
+          },
+          "venue": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "participantKind": {
+            "type": "string",
+            "enum": [
+              "team",
+              "player"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AddTeamDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "teamId"
+        ]
+      },
+      "SetSeedingDto": {
+        "type": "object",
+        "properties": {
+          "teamIds": {
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "teamIds"
+        ]
+      },
+      "UpdateRegistrationSettingsDto": {
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Number of places; null removes the limit",
+            "example": 16,
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "visibility": {
+            "type": "string",
+            "description": "Public, or only with an invitation",
+            "example": "public",
+            "enum": [
+              "public",
+              "invite_only"
+            ]
+          },
+          "registrationMode": {
+            "type": "string",
+            "description": "Open: registered at once; approval: an admin accepts each entry",
+            "example": "approval",
+            "enum": [
+              "open",
+              "approval"
+            ]
+          },
+          "teamMinStarters": {
+            "type": "number",
+            "description": "What a team may bring: starters between the two, then substitutes",
+            "example": 5,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "teamMaxStarters": {
+            "type": "number",
+            "description": "Most starters a team may bring",
+            "example": 5,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "teamMaxSubstitutes": {
+            "type": "number",
+            "description": "Most substitutes a team may bring",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "TournamentRegisterDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "description": "The team the captain registers; left out in a solo tournament",
+            "example": "0190a7c0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "format": "uuid"
+          },
+          "inviteToken": {
+            "type": "string",
+            "description": "The secret of an invitation link, for an invite-only tournament",
+            "example": "Vx3kQ9pL2mN8rT5w",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "DecideRegistrationDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "example": "accepted",
+            "enum": [
+              "accepted",
+              "refused"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "description": "Kept in the audit log",
+            "example": "Roster complete, welcome!",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "InviteParticipantDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "description": "The invited team; leave out teamId and playerId for a single-use link",
+            "example": "0190a7c0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "format": "uuid"
+          },
+          "playerId": {
+            "type": "string",
+            "description": "The invited player, in a solo tournament",
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportParticipantsDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The file as text (docs/import-participants.md)",
+            "maxLength": 100000,
+            "example": "team,tag,seed,player\nAlpha,ALP,1,nova\nBravo,BRV,2,vega"
+          },
+          "format": {
+            "example": "csv",
+            "enum": [
+              "csv",
+              "json"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "format"
+        ]
+      },
+      "ImportResultsDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The file as text (docs/import-results.md)",
+            "maxLength": 100000,
+            "example": "round,match,score1,score2\n1,1,2,0\n1,2,1,2"
+          },
+          "format": {
+            "example": "csv",
+            "enum": [
+              "csv",
+              "json"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "format"
+        ]
+      },
+      "CutDto": {
+        "type": "object",
+        "properties": {
+          "afterRound": {
+            "type": "number",
+            "minimum": 1
+          },
+          "keep": {
+            "type": "number",
+            "minimum": 2
+          }
+        },
+        "required": [
+          "afterRound",
+          "keep"
+        ]
+      },
+      "PointsScaleDto": {
+        "type": "object",
+        "properties": {
+          "win": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "draw": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "loss": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "win",
+          "draw",
+          "loss"
+        ]
+      },
+      "PlacementDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "pattern": "^[A-P]$"
+          },
+          "rank": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "group",
+          "rank"
+        ]
+      },
+      "FinalStageDto": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "single_elim",
+              "double_elim"
+            ]
+          },
+          "seeding": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto"
+            ]
+          },
+          "perGroup": {
+            "type": "number",
+            "minimum": 1
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacementDto"
+            }
+          },
+          "bestOf": {
+            "type": "number",
+            "enum": [
+              1,
+              3,
+              5
+            ]
+          },
+          "grandFinalReset": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format",
+          "seeding"
+        ]
+      },
+      "GenerateBracketDto": {
+        "type": "object",
+        "properties": {
+          "seeding": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "single_elim",
+              "double_elim",
+              "round_robin",
+              "swiss",
+              "ffa"
+            ]
+          },
+          "grandFinalReset": {
+            "type": "boolean"
+          },
+          "bestOf": {
+            "type": "number",
+            "enum": [
+              1,
+              3,
+              5
+            ]
+          },
+          "groups": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "groupDraw": {
+            "type": "string",
+            "enum": [
+              "snake",
+              "manual"
+            ]
+          },
+          "groupTeams": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "rounds": {
+            "type": "number",
+            "minimum": 1
+          },
+          "lobbySize": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 16
+          },
+          "placementPoints": {
+            "minItems": 1,
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 100,
+              "minimum": 0
+            }
+          },
+          "cuts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CutDto"
+            }
+          },
+          "points": {
+            "$ref": "#/components/schemas/PointsScaleDto"
+          },
+          "finalStage": {
+            "$ref": "#/components/schemas/FinalStageDto"
+          }
+        },
+        "required": [
+          "seeding"
+        ]
+      },
+      "SetBestOfDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "number",
+            "minimum": 1
+          },
+          "bracket": {
+            "type": "string",
+            "enum": [
+              "winners",
+              "losers",
+              "grand_final"
+            ]
+          },
+          "round": {
+            "type": "number",
+            "minimum": 1
+          },
+          "bestOf": {
+            "type": "number",
+            "enum": [
+              1,
+              3,
+              5
+            ]
+          }
+        },
+        "required": [
+          "bracket",
+          "round",
+          "bestOf"
+        ]
+      },
+      "RoundStatDto": {
+        "type": "object",
+        "properties": {
+          "statId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "slot": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "playerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "value": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "statId",
+          "value"
+        ]
+      },
+      "RoundDto": {
+        "type": "object",
+        "properties": {
+          "scores": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 1000000,
+              "minimum": 0
+            }
+          },
+          "stats": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoundStatDto"
+            }
+          }
+        },
+        "required": [
+          "scores"
+        ]
+      },
+      "RecordResultDto": {
+        "type": "object",
+        "properties": {
+          "scores": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 1000000,
+              "minimum": 0
+            }
+          },
+          "winnerSlot": {
+            "type": "number",
+            "nullable": true,
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "rounds": {
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoundDto"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "scores",
+          "winnerSlot"
+        ]
+      },
+      "RecordPlacementsDto": {
+        "type": "object",
+        "properties": {
+          "placements": {
+            "minItems": 2,
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "placements"
+        ]
+      },
+      "SetScheduleDto": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "(Z|[+-]\\d{2}:?\\d{2})$"
+          }
+        },
+        "required": [
+          "scheduledAt"
+        ]
+      },
+      "SetScoringDto": {
+        "type": "object",
+        "properties": {
+          "pointsCorrectPick": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "exactScoreBonus": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "roundIncrement": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "pointsCorrectPick",
+          "exactScoreBonus",
+          "roundIncrement"
+        ]
+      },
+      "CreatePredictionDto": {
+        "type": "object",
+        "properties": {
+          "matchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 1000,
+              "minimum": 0
+            }
+          }
+        },
+        "required": [
+          "matchId",
+          "teamId"
+        ]
+      },
+      "UpdatePredictionDto": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "nullable": true,
+            "minItems": 2,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "maximum": 1000,
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "cookie": []
+    }
+  ]
+}
