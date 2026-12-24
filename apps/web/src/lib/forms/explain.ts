@@ -390,6 +390,16 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     ([, team]) => `${team} est déjà inscrite à ce tournoi.`,
   ],
   [
+    /^Team .+ is not in this tournament$/,
+    () =>
+      "Cette équipe n'est plus inscrite à ce tournoi : recharge la page pour voir la liste à jour.",
+  ],
+  [
+    /^No tournament /,
+    () =>
+      "Ce tournoi n'existe plus : il a peut-être été supprimé. Retourne à la liste des tournois.",
+  ],
+  [
     /^This tournament is (running|finished): only a draft tournament can be/,
     ([, status]) =>
       `Ce tournoi est ${status === "running" ? "en cours" : "terminé"} : seul un brouillon peut encore changer.`,
