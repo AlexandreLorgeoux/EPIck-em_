@@ -6,6 +6,7 @@ import { describe, expect, it, jest } from "@jest/globals";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
+  BracketPlanReply,
   RegistrationSummary,
   Tournament,
   TournamentTeam,
@@ -66,8 +67,14 @@ const teamsOf = (...names: string[]) =>
     members: [],
   }));
 
+const noPlan: BracketPlanReply = { source: null, plan: null };
+
 // A draft with the given teams in it, out of Alpha, Bravo, Charlie and Delta
-function setup(inTournament: TournamentTeam[], tournament = draft) {
+function setup(
+  inTournament: TournamentTeam[],
+  tournament = draft,
+  plan = noPlan,
+) {
   const fake = fakeApi({
     "GET /tournaments/t1": [200, tournament],
     "GET /tournaments/t1/teams": [200, inTournament],
@@ -76,6 +83,7 @@ function setup(inTournament: TournamentTeam[], tournament = draft) {
     "GET /tournaments/t1/registration": [200, rules],
     "GET /tournaments/t1/registrations": [200, []],
     "GET /tournaments/t1/invites": [200, []],
+    "GET /tournaments/t1/bracket/plan": [200, plan],
   });
   const started = jest.fn<(slug: string) => Promise<void>>(async () => {});
   const view = render(
@@ -632,6 +640,70 @@ describe("TournamentSetup", () => {
     ).toBeTruthy();
     // Still set up: its teams can change until the bracket exists
     expect(screen.queryByText(/Le tournoi a démarré/)).toBeNull();
+  });
+
+  it("starts a copy from the format of its source", async () => {
+    const { fake, ui } = setup([entry("Alpha"), entry("Bravo")], draft, {
+      source: { id: "t0", name: "Winter Cup 2026" },
+      plan: {
+        format: "double_elim",
+        seeding: "auto",
+        bestOf: 3,
+        grandFinalReset: false,
+      },
+    });
+    expect(
+      await screen.findByText(
+        "Format repris de « Winter Cup 2026 » : vérifie-le avant de générer l'arbre.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByLabelText(/^Double élimination/)).toHaveProperty(
+      "checked",
+      true,
+    );
+    expect(screen.getByLabelText("Revanche en grande finale")).toHaveProperty(
+      "checked",
+      false,
+    );
+    expect(screen.getByLabelText("Format des matchs")).toHaveProperty(
+      "value",
+      "3",
+    );
+
+    fake.set("POST /tournaments/t1/bracket", [201, {}]);
+    fake.set("GET /tournaments/t1", [200, { ...draft, status: "running" }]);
+    await ui.click(screen.getByRole("button", { name: "Générer l'arbre" }));
+    await ui.click(
+      screen.getByRole("button", { name: "Confirmer la génération" }),
+    );
+    await waitFor(() =>
+      expect(fake.count("POST /tournaments/t1/bracket")).toBe(1),
+    );
+    expect(
+      fake.calls.find((c) => c.route === "POST /tournaments/t1/bracket")?.body,
+    ).toEqual({
+      seeding: "auto",
+      format: "double_elim",
+      bestOf: 3,
+      grandFinalReset: false,
+    });
+  });
+
+  it("keeps the usual defaults when the plan cannot be read", async () => {
+    const { fake } = setup([entry("Alpha"), entry("Bravo")]);
+    fake.set("GET /tournaments/t1/bracket/plan", [500, {}]);
+    expect(await screen.findByLabelText(/^Élimination simple/)).toHaveProperty(
+      "checked",
+      true,
+    );
+    expect(screen.queryByText(/Format repris de/)).toBeNull();
+  });
+
+  it("offers a started tournament for duplication", async () => {
+    setup([], { ...draft, status: "finished" });
+    expect(
+      await screen.findByRole("button", { name: "Créer la copie" }),
+    ).toBeTruthy();
   });
 
   it("passes the axe checks, removal and deletion confirmations shown", async () => {
