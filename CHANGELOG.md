@@ -41,6 +41,10 @@ each sprint.
   mixed, with its address), the rules, solo or team with the roster sizes,
   and the time zone in which the dates are typed; the public page shows them
   (#113).
+- Tournament admin: one bar links the setup sections and the results, a
+  "Prochaine étape" block gives the status and the next action, and removing a
+  team or deleting a tournament not yet started asks first and says what it
+  changes (#115).
 
 ### Changed
 
