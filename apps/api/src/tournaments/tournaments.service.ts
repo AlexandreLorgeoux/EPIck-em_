@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { firstFreeSlug, slugify } from '../common/slug.js';
 import { fieldException } from '../common/validation-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateTournamentDto } from './dto/create-tournament.dto.js';
+import { DuplicateTournamentDto } from './dto/duplicate-tournament.dto.js';
 import { ListTournamentsQuery } from './dto/list-tournaments.query.js';
 import { UpdateTournamentDto } from './dto/update-tournament.dto.js';
 import type { VenueModeValue } from './dto/tournament-details.js';
@@ -65,6 +67,12 @@ const toResponse = (row: TournamentRow, progress?: MatchProgress) => ({
   owner: row.owner,
 });
 
+const NAME_MAX = 80;
+
+// "Copie de Winter Cup", cut to the longest name a tournament may have
+const copyName = (name: string) =>
+  `Copie de ${name}`.slice(0, NAME_MAX).trimEnd();
+
 const toDate = (value: string | null | undefined) =>
   value === undefined ? undefined : value === null ? null : new Date(value);
 
@@ -111,6 +119,59 @@ export class TournamentsService {
         endsAt,
         gameId: game.id,
         ownerUserId: owner.id,
+      },
+      include: withRelations,
+    });
+    return toResponse(row);
+  }
+
+  // A new draft with the settings and the points of a tournament the admin
+  // owns, for its next edition. Dates, participants, invitations, results,
+  // predictions and the audit log stay with the source, which is only
+  // read; the stages are planned again from it when the copy's bracket is
+  // set up (BracketService.plan).
+  async duplicate(id: string, dto: DuplicateTournamentDto, actor: AuthUser) {
+    const source = await this.prisma.tournament.findUnique({
+      where: { id },
+      include: { scoringConfig: true },
+    });
+    if (!source) throw new NotFoundException(`No tournament ${id}`);
+    if (source.ownerUserId !== actor.id) {
+      throw new ForbiddenException(
+        'Only the owner of this tournament can duplicate it',
+      );
+    }
+    const name = dto.name ?? copyName(source.name);
+    const scoring = source.scoringConfig;
+    const row = await this.prisma.tournament.create({
+      data: {
+        name,
+        slug: await this.freeSlug(name),
+        gameId: source.gameId,
+        ownerUserId: actor.id,
+        description: source.description,
+        rulesText: source.rulesText,
+        visibility: source.visibility,
+        venueMode: source.venueMode,
+        venue: source.venue,
+        capacity: source.capacity,
+        registrationMode: source.registrationMode,
+        teamMinStarters: source.teamMinStarters,
+        teamMaxStarters: source.teamMaxStarters,
+        teamMaxSubstitutes: source.teamMaxSubstitutes,
+        participantKind: source.participantKind,
+        timezone: source.timezone,
+        duplicatedFromId: source.id,
+        scoringConfig: scoring
+          ? {
+              create: {
+                pointsCorrectPick: scoring.pointsCorrectPick,
+                exactScoreBonus: scoring.exactScoreBonus,
+                roundIncrement: scoring.roundIncrement,
+                updatedById: actor.id,
+              },
+            }
+          : undefined,
       },
       include: withRelations,
     });
