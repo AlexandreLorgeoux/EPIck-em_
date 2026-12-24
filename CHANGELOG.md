@@ -11,6 +11,8 @@ each sprint.
 
 - Contributing guide, code of conduct, changelog, issue and pull request
   templates.
+- Size (`S`, `M`, `L`) and priority (`high`, `medium`, `low`) labels on every
+  ticket, explained in the contributing guide (#111).
 - Git hooks: Prettier and the linters run on staged files, and commitlint
   rejects commit messages that break the convention.
 - `AGENTS.md` with the project context for AI assistants, and the AI

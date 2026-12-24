@@ -28,14 +28,14 @@ Never commit a `.env` file, a token or a password.
 
 ## Everyday commands
 
-| Command | What it does |
-|---|---|
-| `npm run lint` | Lint every workspace |
-| `npm run typecheck` | Type check every workspace |
-| `npm test` | Unit and component tests of every workspace |
+| Command                        | What it does                                     |
+| ------------------------------ | ------------------------------------------------ |
+| `npm run lint`                 | Lint every workspace                             |
+| `npm run typecheck`            | Type check every workspace                       |
+| `npm test`                     | Unit and component tests of every workspace      |
 | `npm run test:e2e -w apps/api` | API end-to-end tests on the `<db>_test` database |
-| `npm run format` | Format the code with Prettier |
-| `npm run build` | Build every workspace |
+| `npm run format`               | Format the code with Prettier                    |
+| `npm run build`                | Build every workspace                            |
 
 ## Branch strategy
 
@@ -99,10 +99,35 @@ A ticket is done when:
 
 ## Issues
 
-- Use the templates (bug or feature). Each issue has an owner, a label, a
-  sprint milestone and a status on the board.
+- Use the templates (bug or feature). Each issue has an owner, a sprint
+  milestone, a status on the board, a type label (`enhancement`, `bug`,
+  `documentation`, `accessibility`), the areas it touches (`frontend`,
+  `backend`, `devops`, `mobile`), a size and a priority.
 - `good first issue` marks tickets small and well described enough for a
   newcomer.
+
+### Size
+
+The size is the work for one person, tests and docs included, guessed when
+the ticket is written and fixed during sprint planning.
+
+| Label     | Work              | Example                                        |
+| --------- | ----------------- | ---------------------------------------------- |
+| `size: S` | up to a day       | a page section, one endpoint, a docs page      |
+| `size: M` | two to three days | an endpoint with its page, an import           |
+| `size: L` | about a week      | a feature across the database, the API and web |
+
+An `L` is split if it can be: two `M` tickets merge sooner and are easier to
+review. A ticket that turns out bigger gets its new size, and the rest goes
+in a new ticket rather than a pull request that never ends.
+
+### Priority
+
+- `priority: high`: needed for the sprint goal, or other tickets wait for it.
+  Done first.
+- `priority: medium`: planned for the sprint.
+- `priority: low`: done when there is time; it moves to the next sprint
+  otherwise.
 
 ## Releases
 
