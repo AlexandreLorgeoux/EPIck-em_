@@ -259,6 +259,18 @@ describe("explainMessage", () => {
       "This tournament is running: only a draft tournament can be started",
       "Ce tournoi est en cours : seul un brouillon peut encore changer.",
     ],
+    [
+      "This tournament is finished: only a draft tournament can be deleted",
+      "Ce tournoi est terminé : seul un brouillon peut encore changer.",
+    ],
+    [
+      "Team 0f3a is not in this tournament",
+      "Cette équipe n'est plus inscrite à ce tournoi : recharge la page pour voir la liste à jour.",
+    ],
+    [
+      "No tournament 0f3a",
+      "Ce tournoi n'existe plus : il a peut-être été supprimé. Retourne à la liste des tournois.",
+    ],
   ])("translates %p", (message, french) => {
     expect(explainMessage(message)).toBe(french);
   });

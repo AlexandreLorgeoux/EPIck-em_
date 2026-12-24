@@ -8,6 +8,7 @@ import { apiErrorMessage } from "@/components/toast/api-error-message";
 import { api } from "@/lib/api/client";
 import type { Scoring } from "@/lib/api/models";
 import { useApiForm } from "@/lib/forms/use-api-form";
+import { adminSections } from "./tournament-admin-nav";
 
 const fields = {
   pointsCorrectPick: {
@@ -104,7 +105,11 @@ export function ScoringForm({ tournamentId }: { tournamentId: string }) {
   });
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section
+      id={adminSections.scoring}
+      aria-labelledby={headingId}
+      className="flex scroll-mt-4 flex-col gap-4"
+    >
       <h2 id={headingId} ref={headingRef} tabIndex={-1} className="title">
         Barème des pronostics
       </h2>

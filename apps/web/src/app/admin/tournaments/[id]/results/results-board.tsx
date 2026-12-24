@@ -21,6 +21,7 @@ import { PlacementForm } from "./placement-form";
 import { ErrorMessage } from "@/components/messages";
 import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import { ResultsImport } from "./results-import";
+import { TournamentAdminNav } from "../tournament-admin-nav";
 
 // Enter and correct the results of a running tournament, from the bracket
 // or from the table of matches: both show the same data and open the same
@@ -157,6 +158,7 @@ export function ResultsBoard({
           <span>Statut :</span> <StatusBadge status={tournament.status} />
         </p>
       </header>
+      <TournamentAdminNav id={id} current="results" started />
 
       {/* Polite and replaced at each save, never appended */}
 

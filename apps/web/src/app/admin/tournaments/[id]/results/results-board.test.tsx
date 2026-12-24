@@ -453,6 +453,18 @@ describe("ResultsBoard", () => {
     );
   });
 
+  it("keeps the tournament's admin sections one link away", async () => {
+    setup();
+    const nav = await screen.findByRole("navigation", {
+      name: "Administration du tournoi",
+    });
+    const results = within(nav).getByRole("link", { name: "Résultats" });
+    expect(results.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav).getByRole("link", { name: "Horaires" }).getAttribute("href"),
+    ).toBe("/admin/tournaments/t1#horaires");
+  });
+
   it("says when the tournament has no bracket yet", async () => {
     fakeApi({
       "GET /tournaments/t1": [200, { ...tournament, status: "draft" }],
