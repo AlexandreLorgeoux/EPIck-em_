@@ -19,6 +19,8 @@ export const routes = {
     `/tournaments/${encodeURIComponent(slug)}/leaderboard`,
   // Ranking across every tournament (#87)
   leaderboards: "/leaderboards",
+  // Every running tournament at once, to follow or project (#120)
+  live: "/live",
   // Signed-in only
   myPredictions: "/me/predictions",
   // Shown, at the same URL, in place of a page the user's role cannot open

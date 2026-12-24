@@ -1,5 +1,5 @@
 import { championOf } from "@/components/bracket/bracket-text";
-import type { Tournament } from "./models";
+import type { Bracket, Tournament } from "./models";
 import { getPublicTournament, getPublicTournaments } from "./public";
 import { matchFeed, type MatchInContext } from "@/lib/matches";
 
@@ -9,12 +9,14 @@ export interface FeedMatch extends MatchInContext {
 
 export interface TournamentSummary {
   tournament: Tournament;
+  // Null until it is generated
+  bracket: Bracket | null;
   live: number;
   champion: string | null;
 }
 
 /**
- * What the home page shows, across the public tournaments: matches live,
+ * What the home and live pages show, across the public tournaments: matches live,
  * the next ones by start time, and each tournament with its live count or
  * its champion. Built from the cached public reads, so it costs nothing
  * more than the tournament pages.
@@ -36,6 +38,7 @@ export async function getPublicFeed({ upcoming = 6 } = {}) {
     }
     summaries.push({
       tournament,
+      bracket,
       live: feed?.live.length ?? 0,
       champion: bracket ? championOf(bracket) : null,
     });

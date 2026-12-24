@@ -45,6 +45,9 @@ each sprint.
   "Prochaine étape" block gives the status and the next action, and removing a
   team or deleting a tournament not yet started asks first and says what it
   changes (#115).
+- Live dashboard (`/live`): every running tournament at once, with its live
+  matches, last results, standings and top predictors, updated by the live
+  events and ready to project full screen (#120).
 
 ### Changed
 
