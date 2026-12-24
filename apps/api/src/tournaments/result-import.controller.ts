@@ -12,7 +12,7 @@ import { ResultImportService } from './result-import.service.js';
 export class ResultImportController {
   constructor(private readonly imports: ResultImportService) {}
 
-  // Nothing is kept: each change as it would be made, and every problem
+  /** Nothing is kept: each change as it would be made, and every problem */
   @Post('preview')
   @HttpCode(200)
   preview(
@@ -23,6 +23,7 @@ export class ResultImportController {
     return this.imports.preview(user, id, dto);
   }
 
+  /** Enters the results of the file checked by the preview */
   @Post()
   apply(
     @Param('id', uuidParam()) id: string,

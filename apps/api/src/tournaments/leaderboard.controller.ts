@@ -27,7 +27,7 @@ export class LeaderboardController {
     return this.leaderboard.get(id, query, user);
   }
 
-  // Server-sent events: sync, then match-result, bracket and leaderboard
+  /** Server-sent events: sync, then match-result, bracket and leaderboard */
   @Public()
   @Sse('events')
   async stream(

@@ -12,7 +12,7 @@ import { ParticipantImportService } from './participant-import.service.js';
 export class ParticipantImportController {
   constructor(private readonly imports: ParticipantImportService) {}
 
-  // Nothing is written: what would be created or updated, and every problem
+  /** Nothing is written: what would be created or updated, and every problem */
   @Post('preview')
   @HttpCode(200)
   preview(
@@ -23,6 +23,7 @@ export class ParticipantImportController {
     return this.imports.preview(user, id, dto);
   }
 
+  /** Imports the file checked by the preview, in one transaction */
   @Post()
   apply(
     @Param('id', uuidParam()) id: string,

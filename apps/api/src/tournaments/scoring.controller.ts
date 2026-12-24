@@ -10,7 +10,7 @@ import { ScoringService } from './scoring.service.js';
 export class ScoringController {
   constructor(private readonly scoring: ScoringService) {}
 
-  // Public: players should know how their predictions are scored
+  /** Public: players should know how their predictions are scored */
   @Public()
   @Get()
   get(@Param('id', uuidParam()) id: string, @CurrentUser() user?: AuthUser) {

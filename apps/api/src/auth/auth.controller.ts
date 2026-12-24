@@ -70,7 +70,7 @@ export class AuthController {
     return this.setCookies(res, await this.auth.login(dto, userAgent));
   }
 
-  // Public: it is called precisely when the access token has expired
+  /** Public: it is called precisely when the access token has expired */
   @Public()
   @Post('refresh')
   @HttpCode(200)
@@ -86,7 +86,7 @@ export class AuthController {
     }
   }
 
-  // Public: signing out must work even with an expired access token
+  /** Public: signing out must work even with an expired access token */
   @Public()
   @Post('logout')
   @HttpCode(204)
@@ -95,19 +95,22 @@ export class AuthController {
     this.clearCookies(res);
   }
 
+  /** The signed-in user */
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
   }
 
-  // The signed-in user's own account: display name, then password
+  /** The signed-in user's own account: display name, then password */
   @Patch('me')
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.auth.updateProfile(user.id, dto);
   }
 
-  // Moves the account between its profiles: the access token carries the
-  // profile in use, so it is reissued when the profile changes
+  /**
+   * Moves the account between its profiles: the access token carries the
+   * profile in use, so it is reissued when the profile changes
+   */
   @Patch('me/profile')
   async switchProfile(
     @CurrentUser() user: AuthUser,
