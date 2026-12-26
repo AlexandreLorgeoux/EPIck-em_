@@ -63,6 +63,8 @@ each sprint.
 - Web palette: neutral surfaces and text are warm paper and stone tones, and
   the brand green is kept for actions and states, so the interface no longer
   reads as all green; a unit test checks the contrast pairs of the charter.
+- Public tournament list: filters by status and game, reflected in the URL for
+  sharing; tournaments without a start date show "date à annoncer" (#119).
 
 ### Fixed
 
