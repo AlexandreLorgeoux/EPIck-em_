@@ -204,13 +204,9 @@ export function TeamEditor({ id }: { id: string }) {
           <h3 className="heading">Ajouter un joueur</h3>
           {free.length === 0 ? (
             <p>
-              Tous les joueurs ont déjà une équipe.{" "}
-              <Link
-                href={routes.admin.newPlayer}
-                className="underline underline-offset-4"
-              >
-                Créer un joueur
-              </Link>
+              Aucun joueur libre pour l&apos;instant. Les joueurs sans équipe
+              créent leur profil depuis « Mon espace joueur », ou arrivent par
+              un import de participants.
             </p>
           ) : (
             <>

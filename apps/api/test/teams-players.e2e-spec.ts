@@ -25,14 +25,12 @@ describe('Teams and players API (e2e)', () => {
   });
   const admin = () => as('admin');
 
+  // Players and teams are created by players from their player space (or
+  // an import), never by an admin through these routes
   const createPlayer = async (handle: string) =>
-    (await admin().post('/players').send({ handle }).expect(201)).body as {
-      id: string;
-    };
+    prisma.player.create({ data: { handle }, select: { id: true } });
   const createTeam = async (name: string, tag?: string) =>
-    (await admin().post('/teams').send({ name, tag }).expect(201)).body as {
-      id: string;
-    };
+    prisma.team.create({ data: { name, tag }, select: { id: true } });
 
   // Registers a team or a player in a new tournament, straight in the database
   const register = async (entry: { teamId?: string; playerId?: string }) => {
@@ -85,12 +83,10 @@ describe('Teams and players API (e2e)', () => {
   describe('permissions', () => {
     const routes: [method: 'get' | 'post' | 'patch' | 'delete', url: string][] =
       [
-        ['post', '/players'],
         ['get', '/players'],
         ['get', `/players/${UNKNOWN_ID}`],
         ['patch', `/players/${UNKNOWN_ID}`],
         ['delete', `/players/${UNKNOWN_ID}`],
-        ['post', '/teams'],
         ['get', '/teams'],
         ['get', `/teams/${UNKNOWN_ID}`],
         ['patch', `/teams/${UNKNOWN_ID}`],
@@ -121,55 +117,14 @@ describe('Teams and players API (e2e)', () => {
       const res = await admin()[method](url);
       expect([401, 403]).not.toContain(res.status);
     });
+
+    it('no longer exposes the admin creation of players or teams', async () => {
+      await admin().post('/players').send({ handle: 'Zywoo' }).expect(404);
+      await admin().post('/teams').send({ name: 'Alpha' }).expect(404);
+    });
   });
 
   describe('players', () => {
-    it('creates a player with a trimmed handle and no team', async () => {
-      const res = await admin()
-        .post('/players')
-        .send({ handle: '  Zywoo ' })
-        .expect(201);
-      expect(res.body).toMatchObject({
-        handle: 'Zywoo',
-        userId: null,
-        team: null,
-      });
-    });
-
-    it('explains what is wrong with invalid input', async () => {
-      const res = await admin()
-        .post('/players')
-        .send({ handle: 'a', nickname: 'x' })
-        .expect(400);
-      expect(res.body.message).toEqual(
-        expect.arrayContaining([
-          'property nickname should not exist',
-          'handle must be between 2 and 32 characters',
-        ]),
-      );
-    });
-
-    it('rejects a link to an account that does not exist', async () => {
-      const res = await admin()
-        .post('/players')
-        .send({ handle: 'Zywoo', userId: UNKNOWN_ID })
-        .expect(400);
-      expect(res.body.message).toBe(
-        `userId ${UNKNOWN_ID} does not match any user`,
-      );
-    });
-
-    it('links a player to an existing account', async () => {
-      const user = await prisma.user.create({
-        data: { email: 'zywoo@example.test', displayName: 'Zywoo' },
-      });
-      const res = await admin()
-        .post('/players')
-        .send({ handle: 'Zywoo', userId: user.id })
-        .expect(201);
-      expect(res.body.userId).toBe(user.id);
-    });
-
     it('answers 400 for a malformed id and 404 for an unknown one', async () => {
       const bad = await admin().get('/players/not-a-uuid').expect(400);
       expect(bad.body.message).toBe('id must be a valid UUID');
@@ -224,7 +179,7 @@ describe('Teams and players API (e2e)', () => {
   });
 
   describe('teams', () => {
-    it('creates a team and finds it by name or tag', async () => {
+    it('lists teams and finds them by name or tag', async () => {
       await createTeam('Alpha Esports', 'ALP');
       await createTeam('Bravo');
       const res = await admin().get('/teams?search=alp').expect(200);
@@ -235,19 +190,6 @@ describe('Teams and players API (e2e)', () => {
           members: [],
         }),
       ]);
-    });
-
-    it('explains what is wrong with invalid input', async () => {
-      const res = await admin()
-        .post('/teams')
-        .send({ name: '', tag: 'TOOLONGTAG' })
-        .expect(400);
-      expect(res.body.message).toEqual(
-        expect.arrayContaining([
-          'name must be between 2 and 64 characters',
-          'tag must be between 1 and 8 characters',
-        ]),
-      );
     });
 
     it('adds a player, who then shows their team', async () => {

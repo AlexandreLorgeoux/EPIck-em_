@@ -293,13 +293,13 @@ erDiagram
 
 Every table is one of the kinds defined in [data-model.md, section 3](./data-model.md#3-raw-setup-derived-history).
 
-| Kind | Tables | Who writes |
-| --- | --- | --- |
-| Setup | `game`, `game_stat`, `source`, `user`, `tournament`, `stage`, `team`, `player`, `team_member`, `match`, `match_slot`, `scoring_config` | The API, on organizer actions |
-| Raw | `registration`, `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`, `prediction` (pick and exact score) | The API, on result entry, import or a user's prediction |
-| Derived | `slot_assignment`, `match_outcome`, and the outcome columns of `prediction` (`status`, `points`, `resolved_at`) | The recalculation job only |
-| History | `score_audit_log` | The API, on each change that moves points; never edited |
-| Sessions | `session` | The API, on sign-in, refresh and sign-out (outside the data model kinds) |
+| Kind     | Tables                                                                                                                                 | Who writes                                                               |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Setup    | `game`, `game_stat`, `source`, `user`, `tournament`, `stage`, `team`, `player`, `team_member`, `match`, `match_slot`, `scoring_config` | The API, on organizer actions                                            |
+| Raw      | `registration`, `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`, `prediction` (pick and exact score)      | The API, on result entry, import or a user's prediction                  |
+| Derived  | `slot_assignment`, `match_outcome`, and the outcome columns of `prediction` (`status`, `points`, `resolved_at`)                        | The recalculation job only                                               |
+| History  | `score_audit_log`                                                                                                                      | The API, on each change that moves points; never edited                  |
+| Sessions | `session`                                                                                                                              | The API, on sign-in, refresh and sign-out (outside the data model kinds) |
 
 A match slot says **where** its participant comes from (seed 3, winner of match 5). Who actually sits there is derived (`slot_assignment`), so correcting a result moves the bracket without touching the setup.
 
@@ -307,20 +307,20 @@ A match slot says **where** its participant comes from (seed 3, winner of match 
 
 These rules live in the migration, not only in the API code:
 
-| Rule | How |
-| --- | --- |
-| A registration enters a team or a player, never both or neither | `CHECK` constraint `registration_one_participant` |
-| Results are never edited: a correction is a new version | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`. Only the demo reset deletes rows, in a transaction that sets `app.purge` (see Demo data) |
-| Only a `choice` statistic has options, and a statistic has a name | `CHECK` constraints `game_stat_options_match_type` and `game_stat_name_not_blank` |
-| A round statistic value is about one team or one player at most, and holds exactly one value | `CHECK` constraints `round_stat_one_subject` and `round_stat_one_value` |
-| A statistic or a player that results use is never deleted | Foreign keys from `round_stat` with `ON DELETE RESTRICT` (the API hides the statistic instead) |
-| Version 2 and later give a reason and point to the version they replace | `CHECK` constraints on `match_result` |
-| Derived tables (`slot_assignment`, `match_outcome`, `stage_standing`) are only written by the recalculation job | Triggers reject any write unless the transaction ran `SET LOCAL app.recompute = 'on'` |
-| Standings counters are never negative | `CHECK` constraint `stage_standing_counts` |
-| One prediction per user and match | Unique index on `prediction (user_id, match_id)` |
-| An exact score has both sides, and no score or points is negative | `CHECK` constraints on `prediction` and `scoring_config` |
-| A prediction is inserted `pending`; its status, points and resolution date change only in the recalculation | Trigger `guard_prediction_outcome`, same `app.recompute` setting as derived tables |
-| The score audit log is never edited or deleted | Trigger `reject_history_mutation` on `score_audit_log`; the same `app.purge` exception for the demo reset |
+| Rule                                                                                                            | How                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A registration enters a team or a player, never both or neither                                                 | `CHECK` constraint `registration_one_participant`                                                                                                                                                               |
+| Results are never edited: a correction is a new version                                                         | Triggers reject `UPDATE` and `DELETE` on `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`. Only the demo reset deletes rows, in a transaction that sets `app.purge` (see Demo data) |
+| Only a `choice` statistic has options, and a statistic has a name                                               | `CHECK` constraints `game_stat_options_match_type` and `game_stat_name_not_blank`                                                                                                                               |
+| A round statistic value is about one team or one player at most, and holds exactly one value                    | `CHECK` constraints `round_stat_one_subject` and `round_stat_one_value`                                                                                                                                         |
+| A statistic or a player that results use is never deleted                                                       | Foreign keys from `round_stat` with `ON DELETE RESTRICT` (the API hides the statistic instead)                                                                                                                  |
+| Version 2 and later give a reason and point to the version they replace                                         | `CHECK` constraints on `match_result`                                                                                                                                                                           |
+| Derived tables (`slot_assignment`, `match_outcome`, `stage_standing`) are only written by the recalculation job | Triggers reject any write unless the transaction ran `SET LOCAL app.recompute = 'on'`                                                                                                                           |
+| Standings counters are never negative                                                                           | `CHECK` constraint `stage_standing_counts`                                                                                                                                                                      |
+| One prediction per user and match                                                                               | Unique index on `prediction (user_id, match_id)`                                                                                                                                                                |
+| An exact score has both sides, and no score or points is negative                                               | `CHECK` constraints on `prediction` and `scoring_config`                                                                                                                                                        |
+| A prediction is inserted `pending`; its status, points and resolution date change only in the recalculation     | Trigger `guard_prediction_outcome`, same `app.recompute` setting as derived tables                                                                                                                              |
+| The score audit log is never edited or deleted                                                                  | Trigger `reject_history_mutation` on `score_audit_log`; the same `app.purge` exception for the demo reset                                                                                                       |
 
 Writing derived rows from the job, with Prisma:
 
@@ -409,16 +409,16 @@ Layer 1 runs inside the request for now, because the bracket is small and nothin
 
 Ticket #74, admin only:
 
-| Endpoint | Does |
-| --- | --- |
-| `GET /games` | Every game, by name, with `kind`, `tournaments` (how many) and `stats` (how many). |
-| `POST /games` | `{ "name", "kind", "description"?, "logoUrl"? }`. `kind` is `esport`, `board_game`, `sport` or `other`. The slug comes from the name: a second game with the same name, whatever its case or accents, is refused (400 on `name`). The logo is a link (`https://…`): there is no file upload yet. |
-| `GET /games/:id` | The game with its `stats` in form order, each with `inUse` (results record it). |
-| `PATCH /games/:id` | Any of the fields; `null` or an empty string removes the description or the logo. Renaming moves the slug, so a tournament created with the new name finds the game. |
-| `DELETE /games/:id` | Only a game without tournaments (409 otherwise), with its statistics. |
-| `POST /games/:id/stats` | `{ "name", "type", "scope", "options"? }`: `type` is `number`, `choice` (one of `options`, a list set by the admin: maps, characters) or `player` (MVP); `scope` is `round`, `team` or `player`. Options are trimmed, blank ones dropped, and required for a choice only. Names are unique in a game. |
-| `PATCH /games/:id/stats/:statId` | Name, options, `hidden`, and type or scope while no result uses the statistic (400 otherwise). |
-| `DELETE /games/:id/stats/:statId` | Only a statistic no result uses (409 otherwise): one in use is hidden instead, so past results keep their meaning. |
+| Endpoint                          | Does                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /games`                      | Every game, by name, with `kind`, `tournaments` (how many) and `stats` (how many).                                                                                                                                                                                                                    |
+| `POST /games`                     | `{ "name", "kind", "description"?, "logoUrl"? }`. `kind` is `esport`, `board_game`, `sport` or `other`. The slug comes from the name: a second game with the same name, whatever its case or accents, is refused (400 on `name`). The logo is a link (`https://…`): there is no file upload yet.      |
+| `GET /games/:id`                  | The game with its `stats` in form order, each with `inUse` (results record it).                                                                                                                                                                                                                       |
+| `PATCH /games/:id`                | Any of the fields; `null` or an empty string removes the description or the logo. Renaming moves the slug, so a tournament created with the new name finds the game.                                                                                                                                  |
+| `DELETE /games/:id`               | Only a game without tournaments (409 otherwise), with its statistics.                                                                                                                                                                                                                                 |
+| `POST /games/:id/stats`           | `{ "name", "type", "scope", "options"? }`: `type` is `number`, `choice` (one of `options`, a list set by the admin: maps, characters) or `player` (MVP); `scope` is `round`, `team` or `player`. Options are trimmed, blank ones dropped, and required for a choice only. Names are unique in a game. |
+| `PATCH /games/:id/stats/:statId`  | Name, options, `hidden`, and type or scope while no result uses the statistic (400 otherwise).                                                                                                                                                                                                        |
+| `DELETE /games/:id/stats/:statId` | Only a statistic no result uses (409 otherwise): one in use is hidden instead, so past results keep their meaning.                                                                                                                                                                                    |
 
 A tournament still names its game by text (`POST /tournaments` with `game`): an unknown name creates the game, a known one, whatever its case or accents, reuses it. Deleting a player named in a statistic is refused (409).
 
@@ -438,16 +438,16 @@ Signing in sets two httpOnly cookies. The **access token** is a signed JWT valid
 
 A team or a solo player asks to join a tournament, and the admin decides how many places there are and who may enter (ticket #107). The participant kind comes from the game: `team` or `player`.
 
-| Route | What it does |
-|---|---|
-| `GET /tournaments/:id/registration` | Public. The rules (`capacity`, `visibility`, `registrationMode`, roster limits), the counts, `open`, and `closedReason` (`not_published`, `started`, `archived`). |
-| `PUT /tournaments/:id/registration` | Admin, before the start: `capacity` (null for no limit), `visibility` (`public`, `invite_only`), `registrationMode` (`open`, `approval`), `teamMinStarters`, `teamMaxStarters`, `teamMaxSubstitutes`. Fewer places than taken is a 400 on `capacity`; more places move the waiting list up. |
-| `GET /tournaments/:id/registration/me` | The signed-in user: the teams they lead with their starters and substitutes and where each stands, or their solo entry. |
-| `POST /tournaments/:id/registrations` | `{ "teamId"?, "inviteToken"? }`. The captain registers a team (a player registers alone in a solo tournament, without `teamId`). The roster must fit: starters between `teamMinStarters` and `teamMaxStarters`, substitutes up to `teamMaxSubstitutes`, else a 400 on `teamId`. Not the captain 403, closed 409, a draft 404. |
-| `DELETE /tournaments/:id/registrations/:registrationId` | The captain (or the solo player) withdraws, while registration is open. The first waiting entry takes the place. |
-| `GET /tournaments/:id/registrations` | Admin: every entry with its status and participant. |
-| `PATCH /tournaments/:id/registrations/:registrationId` | Admin: `{ "decision": "accepted" \| "refused", "reason"? }` on a pending entry, once. |
-| `GET/POST /tournaments/:id/invites`, `DELETE .../invites/:inviteId` | Admin: list, make (`{ teamId }`, `{ playerId }` or `{}` for a link) and revoke invitations. A spent one cannot be revoked. |
+| Route                                                               | What it does                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /tournaments/:id/registration`                                 | Public. The rules (`capacity`, `visibility`, `registrationMode`, roster limits), the counts, `open`, and `closedReason` (`not_published`, `started`, `archived`).                                                                                                                                                             |
+| `PUT /tournaments/:id/registration`                                 | Admin, before the start: `capacity` (null for no limit), `visibility` (`public`, `invite_only`), `registrationMode` (`open`, `approval`), `teamMinStarters`, `teamMaxStarters`, `teamMaxSubstitutes`. Fewer places than taken is a 400 on `capacity`; more places move the waiting list up.                                   |
+| `GET /tournaments/:id/registration/me`                              | The signed-in user: the teams they lead with their starters and substitutes and where each stands, or their solo entry.                                                                                                                                                                                                       |
+| `POST /tournaments/:id/registrations`                               | `{ "teamId"?, "inviteToken"? }`. The captain registers a team (a player registers alone in a solo tournament, without `teamId`). The roster must fit: starters between `teamMinStarters` and `teamMaxStarters`, substitutes up to `teamMaxSubstitutes`, else a 400 on `teamId`. Not the captain 403, closed 409, a draft 404. |
+| `DELETE /tournaments/:id/registrations/:registrationId`             | The captain (or the solo player) withdraws, while registration is open. The first waiting entry takes the place.                                                                                                                                                                                                              |
+| `GET /tournaments/:id/registrations`                                | Admin: every entry with its status and participant.                                                                                                                                                                                                                                                                           |
+| `PATCH /tournaments/:id/registrations/:registrationId`              | Admin: `{ "decision": "accepted" \| "refused", "reason"? }` on a pending entry, once.                                                                                                                                                                                                                                         |
+| `GET/POST /tournaments/:id/invites`, `DELETE .../invites/:inviteId` | Admin: list, make (`{ teamId }`, `{ playerId }` or `{}` for a link) and revoke invitations. A spent one cannot be revoked.                                                                                                                                                                                                    |
 
 **Statuses.** A request becomes `pending` when the mode is `approval`; otherwise `registered` while there is room and `waitlisted` when the places are full. The admin accepting a pending entry makes it `registered`, or `waitlisted` when full; refusing makes it `refused`, and a refused entry cannot register again. A withdrawal sets `withdrawn` and moves the first waitlisted entry (by `created_at`) up; so does a removal by the admin or more places. A team the admin adds by hand also counts in the places. Pending, waitlisted and refused entries never enter the bracket.
 
@@ -471,31 +471,33 @@ An admin who owns a tournament loads match results from a CSV or JSON file (tick
 
 A player creates a team and its captain manages the roster (ticket #106). Everything is under `/me` and open to any signed-in user; the server reads the player profile from the database, then checks that the user is a member (to read) or the captain (to change). A user without a player profile gets 403, a player who is not the captain gets 403, an unknown team 404.
 
-| Route | What it does |
-|---|---|
-| `POST /me/teams` | `{ "name", "tag"? }` creates the team, with the player as captain and first member. 409 when the player already belongs to a team. |
-| `GET /me/teams/:id` | The team for one of its members: members (`isSubstitute`, `role`), `captainPlayerId`, `isCaptain`. The captain also gets the pending `requests` and the open `invites` (with their `token`); the others get empty lists. |
-| `PATCH /me/teams/:id/members/:playerId` | Captain: `{ "isSubstitute"?, "role"? }` marks a starter or a substitute. |
-| `DELETE /me/teams/:id/members/:playerId` | Captain: removes a member. The captain cannot be removed (409). |
-| `POST /me/teams/:id/leave` | A member leaves (204). A captain with other members must hand over first (409); the last member can leave. |
-| `POST /me/teams/:id/captain` | Captain: `{ "playerId" }` hands over to a current member. |
-| `POST /me/teams/:id/invites` | Captain: `{ "expiresInDays"? }` (1 to 30, 7 by default) makes a link. `DELETE /me/teams/:id/invites/:inviteId` revokes it. |
-| `GET /team-invites/:token` | The team behind a link, for the confirmation page. 404 for an unknown link, 410 when it expired or was revoked. |
-| `POST /team-invites/:token/accept` | The player joins. 409 when they already belong to a team. |
-| `GET /me/team-search?search=` | Teams by name or tag (2 characters at least, 20 at most). |
-| `POST /me/join-requests` | `{ "teamId" }` asks to join (204). 409 for a second pending request or a player already in a team. `DELETE /me/join-requests/:id` takes a pending one back. |
-| `PATCH /me/teams/:id/requests/:requestId` | Captain: `{ "decision": "accepted" \| "refused" }`. Accepting adds the player to the roster. |
+| Route                                     | What it does                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /me/teams`                          | `{ "name", "tag"? }` creates the team, with the player as captain and first member. 409 when the player already belongs to a team.                                                                                       |
+| `GET /me/teams/:id`                       | The team for one of its members: members (`isSubstitute`, `role`), `captainPlayerId`, `isCaptain`. The captain also gets the pending `requests` and the open `invites` (with their `token`); the others get empty lists. |
+| `PATCH /me/teams/:id/members/:playerId`   | Captain: `{ "isSubstitute"?, "role"? }` marks a starter or a substitute.                                                                                                                                                 |
+| `DELETE /me/teams/:id/members/:playerId`  | Captain: removes a member. The captain cannot be removed (409).                                                                                                                                                          |
+| `POST /me/teams/:id/leave`                | A member leaves (204). A captain with other members must hand over first (409); the last member can leave.                                                                                                               |
+| `POST /me/teams/:id/captain`              | Captain: `{ "playerId" }` hands over to a current member.                                                                                                                                                                |
+| `POST /me/teams/:id/invites`              | Captain: `{ "expiresInDays"? }` (1 to 30, 7 by default) makes a link. `DELETE /me/teams/:id/invites/:inviteId` revokes it.                                                                                               |
+| `GET /team-invites/:token`                | The team behind a link, for the confirmation page. 404 for an unknown link, 410 when it expired or was revoked.                                                                                                          |
+| `POST /team-invites/:token/accept`        | The player joins. 409 when they already belong to a team.                                                                                                                                                                |
+| `GET /me/team-search?search=`             | Teams by name or tag (2 characters at least, 20 at most).                                                                                                                                                                |
+| `POST /me/join-requests`                  | `{ "teamId" }` asks to join (204). 409 for a second pending request or a player already in a team. `DELETE /me/join-requests/:id` takes a pending one back.                                                              |
+| `PATCH /me/teams/:id/requests/:requestId` | Captain: `{ "decision": "accepted" \| "refused" }`. Accepting adds the player to the roster.                                                                                                                             |
 
-`GET /me/player` also lists the player's `requests` (pending, accepted, refused) with the captain's answer. A member who leaves or is removed keeps their `team_member` row with `left_on`, so past registrations show the right roster. Roster changes run one at a time (an advisory lock), since each rule reads before it writes. The admin routes under `/teams` still work, and deleting a team also removes its links and requests.
+`GET /me/player` also lists the player's `requests` (pending, accepted, refused) with the captain's answer. A member who leaves or is removed keeps their `team_member` row with `left_on`, so past registrations show the right roster. Roster changes run one at a time (an advisory lock), since each rule reads before it writes. The admin routes under `/teams` list, edit, delete and manage the roster; deleting a team also removes its links and requests.
+
+Since ticket #108, admins no longer create players or teams: `POST /players` and `POST /teams` are removed (404). A player creates their profile with `POST /me/player` and their team with `POST /me/teams`; an import creates the participants of an offline tournament. Under `/players` and `/teams`, an admin can still list, edit, delete, and add or remove team members. On the web, the admin players and teams pages show no creation button and explain where players and teams come from.
 
 ## Player space
 
 A spectator becomes a player from their own account (ticket #105). Both routes are open to any signed-in user, and the server reads the player profile from the database, not from the role in the token.
 
-| Route | What it does |
-|---|---|
-| `GET /me/player` | `{ player, teams, registrations }`. A spectator gets `player: null` and empty lists (200, not an error). `teams` are the current memberships with `isCaptain` and `isSubstitute`; `registrations` are the entries of the player and of their current teams, each with its `status`, its tournament and the `team` (null when the player entered alone). |
-| `POST /me/player` | `{ "handle" }` (trimmed, 2 to 32 characters) creates the profile linked to the account and answers like `GET`. A `user` becomes a `player`; an admin keeps `admin`. A handle already used by any player, whatever its case, is a 400 on `handle`; a second profile on the same account is a 409. |
+| Route             | What it does                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /me/player`  | `{ player, teams, registrations }`. A spectator gets `player: null` and empty lists (200, not an error). `teams` are the current memberships with `isCaptain` and `isSubstitute`; `registrations` are the entries of the player and of their current teams, each with its `status`, its tournament and the `team` (null when the player entered alone). |
+| `POST /me/player` | `{ "handle" }` (trimmed, 2 to 32 characters) creates the profile linked to the account and answers like `GET`. A `user` becomes a `player`; an admin keeps `admin`. A handle already used by any player, whatever its case, is a 400 on `handle`; a second profile on the same account is a 409.                                                        |
 
 The check and the insert run under one advisory lock, so two requests cannot take the same handle. The role is in the access token: the web app renews the session right after (`POST /auth/refresh`), and the old token is valid 15 minutes at most. Team requests and invitations come with ticket #106.
 
@@ -505,19 +507,21 @@ Ticket #56 stores what sprint 3 needs; the endpoints come with #49 to #52.
 
 Endpoints of ticket #49, for any signed-in user whatever their role (anonymous visitors get `401`):
 
-| Endpoint | Does |
-| --- | --- |
-| `POST /predictions` `{ matchId, teamId, score? }` | Predicts the winner of a match, with an optional exact score in slot order. `409` if the user already predicted it. |
-| `PATCH /predictions/:id` `{ teamId?, score? }` | Changes one's own prediction; `score: null` removes the exact score. Someone else's prediction answers `404`, as if it did not exist. |
-| `GET /me/predictions?tournament=` | One's own predictions in bracket order, optionally for one tournament (id or slug), each with `locked`. |
+| Endpoint                                          | Does                                                                                                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /predictions` `{ matchId, teamId, score? }` | Predicts the winner of a match, with an optional exact score in slot order. `409` if the user already predicted it.                   |
+| `PATCH /predictions/:id` `{ teamId?, score? }`    | Changes one's own prediction; `score: null` removes the exact score. Someone else's prediction answers `404`, as if it did not exist. |
+| `GET /me/predictions?tournament=`                 | One's own predictions in bracket order, optionally for one tournament (id or slug), each with `locked`.                               |
 
 A match takes predictions while both its teams are known, it is not a bye, it has no result and its `scheduled_at` has not passed, by the server clock only. Otherwise the answer is `409` with `code: "prediction_locked"` and a `reason`: `started`, `played`, `teams-unknown` or `bye`. An exact score must name a winner, and that winner must be the picked team.
 
+An admin does not predict on a tournament they own (ticket #108): `POST /predictions` and `PATCH /predictions/:id` answer `403` with `An admin cannot predict on a tournament they run` when the tournament's owner is that admin, including changing a prediction made earlier. Admins still predict on tournaments run by another admin. On the web, the owning admin sees the match states but no predict or edit button, and a French sentence explains why.
+
 Scoring and resolution, ticket #50:
 
-| Endpoint | Does |
-| --- | --- |
-| `GET /tournaments/:id/scoring` | The points of the tournament, with `isDefault` while no admin set them. Public, with the same visibility as the tournament. |
+| Endpoint                                                                                | Does                                                                                                                                                         |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /tournaments/:id/scoring`                                                          | The points of the tournament, with `isDefault` while no admin set them. Public, with the same visibility as the tournament.                                  |
 | `PUT /tournaments/:id/scoring` `{ pointsCorrectPick, exactScoreBonus, roundIncrement }` | Admin only, whole numbers from 0 to 100. Logs a `scoring_changed` entry with the old and new values, then scores every prediction again with the new points. |
 
 The recalculation that runs after a result resolves the predictions in the same transaction as the bracket advance: the result, the bracket and the points are saved together or not at all. For each prediction (`apps/api/src/engine/predictions.ts`):
@@ -537,13 +541,13 @@ Corrections, ticket #51:
 
 Leaderboard and live updates, ticket #52 (public, with the same visibility as the tournament):
 
-| Endpoint | Does |
-| --- | --- |
-| `GET /tournaments/:id/leaderboard?page=1&pageSize=20` | Everyone who predicted, with `rank`, `user` (id and display name only), `points`, `correctPicks` and `predictions`. Ranked by points, then correct picks, then the earliest first prediction; the user id ends any tie, so the order is stable. `total` for paging, `me` for the signed-in user's own row, and the `version`. |
-| `GET /leaderboard?page=1&pageSize=20` | The overall ranking (#87): the same entries, ranking and `me`, summed over every tournament that is not a draft. No `version`: it has no live events. |
-| `PUT /tournaments/:id/bracket/best-of` | Admin only. Sets the best-of (`1`, `3` or `5`) of every match of a round: `{ "bracket": "losers", "round": 2, "bestOf": 3 }`, in the first stage unless `stage` gives another position. Refused once a match of the round has a result (409); an unknown round gives a 404. Each change is logged (`best_of_changed`) and sends a `bracket` event. |
-| `PUT /matches/:id/schedule` | Admin only. Sets the start of a match (`scheduledAt`, ISO 8601 with a time zone, stored in UTC) or clears it (`null`). Predictions lock at that time. A bye or a played match is refused (409); a time already passed can no longer change, nor be cleared (409), so locked predictions never reopen; a new time must be in the future (400). Each change is logged (`schedule_changed`) and sends a `bracket` event. |
-| `GET /tournaments/:id/events` | Server-sent events. `sync` first, then `match-result` (with `matchId`), `bracket` and `leaderboard` right after each result or correction is committed, and `leaderboard` after a scoring change. A comment every 25 s keeps the connection open. While the server stops, open streams end and new ones get a 503: the client opens another later, and the version in `sync` tells it whether to read again. |
+| Endpoint                                              | Does                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /tournaments/:id/leaderboard?page=1&pageSize=20` | Everyone who predicted, with `rank`, `user` (id and display name only), `points`, `correctPicks` and `predictions`. Ranked by points, then correct picks, then the earliest first prediction; the user id ends any tie, so the order is stable. `total` for paging, `me` for the signed-in user's own row, and the `version`.                                                                                         |
+| `GET /leaderboard?page=1&pageSize=20`                 | The overall ranking (#87): the same entries, ranking and `me`, summed over every tournament that is not a draft. No `version`: it has no live events.                                                                                                                                                                                                                                                                 |
+| `PUT /tournaments/:id/bracket/best-of`                | Admin only. Sets the best-of (`1`, `3` or `5`) of every match of a round: `{ "bracket": "losers", "round": 2, "bestOf": 3 }`, in the first stage unless `stage` gives another position. Refused once a match of the round has a result (409); an unknown round gives a 404. Each change is logged (`best_of_changed`) and sends a `bracket` event.                                                                    |
+| `PUT /matches/:id/schedule`                           | Admin only. Sets the start of a match (`scheduledAt`, ISO 8601 with a time zone, stored in UTC) or clears it (`null`). Predictions lock at that time. A bye or a played match is refused (409); a time already passed can no longer change, nor be cleared (409), so locked predictions never reopen; a new time must be in the future (400). Each change is logged (`schedule_changed`) and sends a `bracket` event. |
+| `GET /tournaments/:id/events`                         | Server-sent events. `sync` first, then `match-result` (with `matchId`), `bracket` and `leaderboard` right after each result or correction is committed, and `leaderboard` after a scoring change. A comment every 25 s keeps the connection open. While the server stops, open streams end and new ones get a 503: the client opens another later, and the version in `sync` tells it whether to read again.          |
 
 The version of a tournament is the id of its latest `score_audit_log` entry, so it is stored and survives a restart. Every event carries it as its id. A client that reconnects sends the last id it received (`Last-Event-ID`, which `EventSource` does by itself); the `sync` event then says `missed: true` when changes happened meanwhile, and the client refetches. The events only say what changed: clients fetch the data with the usual endpoints. They are published in the API process: running several API instances would need a shared channel (PostgreSQL `LISTEN/NOTIFY`, for example).
 
@@ -553,23 +557,23 @@ The version of a tournament is the id of its latest `score_audit_log` entry, so 
 
 ## Demo data
 
-`npm run db:seed -w apps/api` replaces the demo in the database in `DATABASE_URL` (ticket #88). Everything is fictitious: invented games, animal teams, pseudonyms and `.test` addresses. It goes through the API services (`apps/api/src/seed/demo.ts`), so it follows the same rules as the admin screens; only the match times are written directly, since the schedule service refuses a time already passed.
+`npm run db:seed -w apps/api` replaces the demo in the database in `DATABASE_URL` (ticket #88). Everything is fictitious: invented games, animal teams, pseudonyms and `.test` addresses. Teams and players are written directly, as an import does; the rest goes through the API services (`apps/api/src/seed/demo.ts`), so it follows the same rules as the admin screens; only the match times are written directly, since the schedule service refuses a time already passed.
 
-| Tournament | Game | Format | State |
-| --- | --- | --- | --- |
-| `/tournaments/coupe-de-demonstration` | Arène Turbo | Single elimination, 8 teams | First round predicted, 2 matches played |
-| `/tournaments/ligue-des-glaces` | Givre et Gloire | Round robin (2 groups of 4), then double elimination for the 2 best of each group | Groups over, first round of the final played with statistics, the first losers match **live** (started 20 minutes ago) |
-| `/tournaments/open-suisse-turbo` | Arène Turbo | Swiss, 3 rounds | Round 1 played, round 2 half played |
-| `/tournaments/chute-libre-saison-1` | Chute Libre | FFA, lobbies of 6, 3 rounds, the 6 best kept after round 2 | Round 1 played, round 2 half played |
+| Tournament                            | Game            | Format                                                                            | State                                                                                                                  |
+| ------------------------------------- | --------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `/tournaments/coupe-de-demonstration` | Arène Turbo     | Single elimination, 8 teams                                                       | First round predicted, 2 matches played                                                                                |
+| `/tournaments/ligue-des-glaces`       | Givre et Gloire | Round robin (2 groups of 4), then double elimination for the 2 best of each group | Groups over, first round of the final played with statistics, the first losers match **live** (started 20 minutes ago) |
+| `/tournaments/open-suisse-turbo`      | Arène Turbo     | Swiss, 3 rounds                                                                   | Round 1 played, round 2 half played                                                                                    |
+| `/tournaments/chute-libre-saison-1`   | Chute Libre     | FFA, lobbies of 6, 3 rounds, the 6 best kept after round 2                        | Round 1 played, round 2 half played                                                                                    |
 
 12 synthetic users (`is_synthetic`, no password) predict every match once its teams are known, so the predictions are resolved on played matches and pending on the others, and the leaderboards are filled. Open matches start every 45 minutes from the run; each tournament starts at its first match.
 
 Two accounts sign in, both synthetic with a `.test` address:
 
-| Account | Role | Password |
-| --- | --- | --- |
-| `admin@demo.oracup.test` | admin | `DEMO_ADMIN_PASSWORD` |
-| `spectateur@demo.oracup.test` | user, with predictions on every tournament ("Mes pronostics") | `DEMO_USER_PASSWORD` |
+| Account                       | Role                                                          | Password              |
+| ----------------------------- | ------------------------------------------------------------- | --------------------- |
+| `admin@demo.oracup.test`      | admin                                                         | `DEMO_ADMIN_PASSWORD` |
+| `spectateur@demo.oracup.test` | user, with predictions on every tournament ("Mes pronostics") | `DEMO_USER_PASSWORD`  |
 
 Outside production, an unset password takes the local default given in the README. With `NODE_ENV=production` the variables are required: an account without one is not created, and the seed says so without printing any password.
 

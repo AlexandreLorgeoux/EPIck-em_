@@ -79,4 +79,14 @@ describe("TeamList", () => {
     await screen.findByText("2 équipes");
     await expectNoAxeViolations(container);
   });
+
+  it("says teams come from players, with no creation button", async () => {
+    fakeApi({ "GET /teams": [200, []] });
+    render(<TeamList />);
+    expect(
+      await screen.findByText(/Aucune équipe pour l'instant/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Les joueurs créent leur équipe/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Créer/ })).toBeNull();
+  });
 });

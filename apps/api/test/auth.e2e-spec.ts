@@ -342,11 +342,12 @@ describe('Authentication and roles (e2e)', () => {
         'Your player profile is not enabled yet',
       );
 
+      const player = await prisma.player.create({ data: { handle: 'Zywoo' } });
       await request(server())
-        .post('/players')
+        .patch(`/players/${player.id}`)
         .set('Cookie', admin.cookie)
-        .send({ handle: 'Zywoo', userId: someone.id })
-        .expect(201);
+        .send({ userId: someone.id })
+        .expect(200);
 
       const res = await agent
         .patch('/auth/me/profile')

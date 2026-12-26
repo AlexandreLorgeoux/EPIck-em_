@@ -17,11 +17,11 @@ The sidebar reads a single config, `apps/web/src/lib/navigation.ts`. To add a pa
 
 Who sees an entry is set per section with `audience`:
 
-| Audience | Who | Sections today |
-|---|---|---|
-| `everyone` | anyone, signed in or not | Explorer |
-| `signed-in` | any signed-in role | Mon espace |
-| `admin` | admins only | Administration |
+| Audience    | Who                      | Sections today |
+| ----------- | ------------------------ | -------------- |
+| `everyone`  | anyone, signed in or not | Explorer       |
+| `signed-in` | any signed-in role       | Mon espace     |
+| `admin`     | admins only              | Administration |
 
 A section with no visible entry is left out with its heading. The audience only hides links: the API checks every request, and `src/proxy.ts` (rules in `lib/routes.ts`) refuses the page itself.
 
@@ -55,6 +55,7 @@ The current page is the entry with the longest `href` the path is equal to or be
 - Aperçu: live, next and last matches, kept up to date by the live events, in place, with changes said politely to screen readers.
 - Live dashboard (#120): `/live`, "Dashboard en direct" in the sidebar, public. One card per running tournament: its live matches, its last three results, the top five of each group's standings (round robin, Swiss, FFA) and the top five predictors. Each card follows its tournament's live events and says its changes politely, named after the tournament; the list itself is read again every minute, so a tournament that starts or ends appears or goes. With no running tournament, it says so and shows the next matches. "Plein écran" (where the browser allows it) projects the dashboard alone, with larger text; it has no admin control. The page is global: a per-tournament view is left for later.
 - `MatchCard` (`components/match`) is the one card for a match in a list: where it is played, its state (LIVE badge, relative start time, Terminé), one row per team with its score, the winner marked in words. The bracket tab keeps its own tree and table views.
+- Prediction board (`components/predictions/prediction-board.tsx`, in the bracket tab): a signed-in user predicts each open match or edits their pick; a visitor is asked to sign in, and someone with no prediction sees the match states. An admin who owns the tournament sees why they cannot predict and no "Pronostiquer" or "Modifier" button, while the match states stay visible (#108).
 - "Mes pronostics": `/me/predictions` (signed-in only, rule in `lib/routes.ts`) lists every prediction by tournament, newest first, with points, rank and a status filter; open ones link to where they can still change. The same view, for one tournament, is its "Mes pronostics" tab (`/tournaments/<slug>/predictions`), shown to signed-in users. Pending predictions update live.
 - Loading states are skeletons the size of the content (`components/skeleton.tsx`), with a status sentence for screen readers.
 
@@ -73,6 +74,11 @@ The current page is the entry with the longest `href` the path is equal to or be
 - Actions that cannot be undone ask first, in place, and say what they change (`ConfirmAction`): removing a team (its registration goes, the waiting list moves up) and deleting the tournament (before the bracket only; a published one loses its registrations, invitations and public page). A started tournament cannot be deleted: its results and predictions are kept. There is no archive yet.
 - Refusals from the server are toasts in French (`lib/forms/explain.ts`), including a team or a tournament that no longer exists.
 - "Mon espace joueur" shows each entry's status (including "Refusée par l'organisateur"), the invitations that wait for the player or their team, and links to manage the entry.
+
+## Admin players and teams (#108)
+
+- Players and teams are created by the players from their player space, or by an import of participants; the admin pages no longer offer a creation form or button and say where they come from. An admin can still list them, edit a pseudo, a team name or tag, choose a captain, manage a team's roster, and delete a player or a team. The admin home describes each page that way.
+- The removed admin creation pages (`/admin/players/new`, `/admin/teams/new`) and routes (`POST /players`, `POST /teams`) are gone.
 
 ## Duplicating a tournament (#114)
 
