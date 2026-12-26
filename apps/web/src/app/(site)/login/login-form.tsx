@@ -16,6 +16,8 @@ export function LoginForm() {
   const { login, sessionExpired } = useAuth();
   const toast = useToast();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
@@ -27,6 +29,13 @@ export function LoginForm() {
   useEffect(() => {
     if (sessionExpired) headingRef.current?.focus();
   }, [sessionExpired]);
+
+  // After a refused submit, start at the first field to fix, whose error
+  // is linked to it
+  useEffect(() => {
+    if (fieldErrors.email) emailRef.current?.focus();
+    else if (fieldErrors.password) passwordRef.current?.focus();
+  }, [fieldErrors]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,6 +91,7 @@ export function LoginForm() {
             Adresse e-mail
           </label>
           <input
+            ref={emailRef}
             id={ids.email}
             name="email"
             type="email"
@@ -105,6 +115,7 @@ export function LoginForm() {
             Mot de passe
           </label>
           <input
+            ref={passwordRef}
             id={ids.password}
             name="password"
             type="password"
