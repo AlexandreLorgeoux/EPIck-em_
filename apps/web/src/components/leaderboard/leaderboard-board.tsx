@@ -13,7 +13,7 @@ import { loginPath } from "@/lib/auth/return-path";
 import { useAnnouncer } from "@/lib/live/use-announcer";
 import { useTournamentStream } from "@/lib/live/use-tournament-stream";
 import { routes } from "@/lib/routes";
-import { announceLeaderboard } from "./leaderboard-text";
+import { announceLeaderboard, myPlaceText } from "./leaderboard-text";
 
 const PAGE_SIZE = 20;
 
@@ -141,6 +141,10 @@ export function LeaderboardBoard({
 
       {board && board.total > 0 && (
         <>
+          {/* My row is in the table footer: say my place in words first */}
+          {me && !meOnPage && (
+            <p className="font-bold">{myPlaceText(me, board.total)}</p>
+          )}
           <table className="oc-table max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
             <caption>
               {board.total} participant{board.total > 1 ? "s" : ""}, du plus au

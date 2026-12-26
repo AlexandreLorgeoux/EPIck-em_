@@ -74,6 +74,9 @@ each sprint.
   reads as all green; a unit test checks the contrast pairs of the charter.
 - Public tournament list: filters by status and game, reflected in the URL for
   sharing; tournaments without a start date show "date à annoncer" (#119).
+- The tournament leaderboard says the signed-in user's place in words when it
+  is outside the visible rows, in addition to marking their row in the table
+  footer (#109).
 
 ### Fixed
 
@@ -81,6 +84,8 @@ each sprint.
   only when its content overflows.
 - The login form moves focus to the first invalid field, and the shared field
   wrapper keeps its label, hint and error linked for screen readers (#118).
+- Cancelled predictions no longer count in the "Bons pronostics" total of the
+  tournament and overall leaderboards (#109).
 
 ## [0.3.0] - 2026-11-30
 
