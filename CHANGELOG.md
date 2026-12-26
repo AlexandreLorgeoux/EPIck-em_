@@ -64,6 +64,14 @@ each sprint.
   the brand green is kept for actions and states, so the interface no longer
   reads as all green; a unit test checks the contrast pairs of the charter.
 
+### Changed
+
+- Tournament list page now has filter by status (open/running/finished) and game
+  (esport/board_game/sport/other), with URL persistence so filtered lists can be
+  shared via link.
+- Tournaments without a start date now show "date à venir" in French instead of
+  "début -".
+
 ### Fixed
 
 - The sidebar stays in place while the page scrolls, and scrolls on its own
