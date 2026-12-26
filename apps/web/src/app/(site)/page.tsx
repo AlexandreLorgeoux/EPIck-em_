@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/logo";
+import { IntroFilm } from "@/components/intro/intro-film";
 import { MatchCard } from "@/components/match/match-card";
 import { TournamentCard } from "@/components/match/tournament-card";
 import { CardsSkeleton } from "@/components/skeleton";
@@ -110,6 +111,7 @@ async function Feed() {
 export default function Home() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-10">
+      <IntroFilm />
       <div className="flex flex-col items-start gap-4">
         <div className="flex items-center gap-4">
           <LogoMark size={56} />
