@@ -8,7 +8,7 @@ import { ErrorMessage } from "@/components/messages";
 
 const labels = { handle: "Pseudo" };
 
-// The pseudo of a player, to create it or edit it
+// The pseudo of a player, to edit it
 export function PlayerForm({
   player,
   submitLabel,

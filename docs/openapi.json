@@ -215,29 +215,6 @@
       }
     },
     "/players": {
-      "post": {
-        "operationId": "PlayersController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePlayerDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Players"
-        ],
-        "description": "Role: admin."
-      },
       "get": {
         "operationId": "PlayersController_findAll",
         "parameters": [
@@ -394,29 +371,6 @@
       }
     },
     "/teams": {
-      "post": {
-        "operationId": "TeamsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateTeamDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "Teams"
-        ],
-        "description": "Role: admin."
-      },
       "get": {
         "operationId": "TeamsController_findAll",
         "parameters": [
@@ -2637,23 +2591,6 @@
           "newPassword"
         ]
       },
-      "CreatePlayerDto": {
-        "type": "object",
-        "properties": {
-          "handle": {
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 32
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "handle"
-        ]
-      },
       "UpdatePlayerDto": {
         "type": "object",
         "properties": {
@@ -2682,24 +2619,6 @@
         },
         "required": [
           "handle"
-        ]
-      },
-      "CreateTeamDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 2,
-            "maxLength": 64
-          },
-          "tag": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 8
-          }
-        },
-        "required": [
-          "name"
         ]
       },
       "UpdateTeamDto": {
@@ -2741,6 +2660,24 @@
         },
         "required": [
           "playerId"
+        ]
+      },
+      "CreateTeamDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          },
+          "tag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "UpdateRosterMemberDto": {

@@ -23,9 +23,9 @@ describe('Predictions API (e2e)', () => {
   });
 
   // A running tournament of `count` teams "Seed n", seeded in order
-  const running = async (count: number, name = 'Winter Cup') => {
+  const running = async (count: number, name = 'Winter Cup', owner = admin) => {
     const t = (
-      await as(admin)
+      await as(owner)
         .post('/tournaments')
         .send({ name, game: 'Rocket League' })
         .expect(201)
@@ -95,6 +95,49 @@ describe('Predictions API (e2e)', () => {
         }).expect(201);
       },
     );
+
+    it("lets an admin predict on another admin's tournament", async () => {
+      const owner = await signedInAs(app, 'admin');
+      const other = await signedInAs(app, 'admin');
+      const { matchOf } = await running(2, 'Winter Cup', owner.cookie);
+      const match = matchOf(1, 1);
+      await predict(other.cookie, {
+        matchId: match.id,
+        teamId: teamOf(match, 1).id,
+      }).expect(201);
+    });
+
+    it('refuses an admin predicting on a tournament they own', async () => {
+      const owner = await signedInAs(app, 'admin');
+      const { id, matchOf } = await running(2, 'Winter Cup', owner.cookie);
+      const match = matchOf(1, 1);
+      const created = await predict(owner.cookie, {
+        matchId: match.id,
+        teamId: teamOf(match, 1).id,
+      }).expect(403);
+      expect(created.body.message).toBe(
+        'An admin cannot predict on a tournament they run',
+      );
+
+      // Even a prediction from before they owned it cannot be changed
+      const registration = await prisma.registration.findFirstOrThrow({
+        where: { tournamentId: id, teamId: teamOf(match, 1).id },
+      });
+      const existing = await prisma.prediction.create({
+        data: {
+          userId: owner.user.id,
+          matchId: match.id,
+          pickedRegistrationId: registration.id,
+        },
+      });
+      const changed = await as(owner.cookie)
+        .patch(`/predictions/${existing.id}`)
+        .send({ teamId: teamOf(match, 2).id })
+        .expect(403);
+      expect(changed.body.message).toBe(
+        'An admin cannot predict on a tournament they run',
+      );
+    });
   });
 
   describe('create and list mine', () => {

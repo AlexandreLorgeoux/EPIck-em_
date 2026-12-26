@@ -31,6 +31,7 @@ import { PredictionBoard } from "./prediction-board";
 
 const alpha = { id: "a", name: "Alpha", tag: null };
 const bravo = { id: "b", name: "Bravo", tag: null };
+const organizer = { id: "u0", displayName: "Organisateur" };
 
 const match = (
   n: number,
@@ -116,7 +117,12 @@ function renderBoard() {
     withToasts(
       <AuthProvider>
         <PredictionBoard
-          tournament={{ id: "t1", slug: "coupe", timezone: "Europe/Paris" }}
+          tournament={{
+            id: "t1",
+            slug: "coupe",
+            timezone: "Europe/Paris",
+            owner: organizer,
+          }}
           bracket={bracket}
         />
       </AuthProvider>,
@@ -161,6 +167,38 @@ describe("PredictionBoard", () => {
     );
     expect(screen.queryByRole("button", { name: /Pronostiquer/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Mes pronostics" })).toBeNull();
+  });
+
+  it("hides prediction actions and explains why for an admin running the tournament", async () => {
+    signedIn([]);
+    const { container } = render(
+      withToasts(
+        <AuthProvider>
+          <PredictionBoard
+            tournament={{
+              id: "t1",
+              slug: "coupe",
+              timezone: "Europe/Paris",
+              owner: user,
+            }}
+            bracket={bracket}
+          />
+        </AuthProvider>,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        "Tu organises ce tournoi : en tant qu'administrateur, tu ne peux pas y faire de pronostics.",
+      ),
+    ).toBeTruthy();
+    // Match states stay visible, without a button to predict or edit
+    expect(await screen.findByText("Ouvert")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: /Pronostiquer|Modifier mon pronostic/,
+      }),
+    ).toBeNull();
+    await expectNoAxeViolations(container);
   });
 
   it("shows the state of each match in words", async () => {
@@ -259,7 +297,12 @@ describe("PredictionBoard", () => {
       withToasts(
         <AuthProvider>
           <PredictionBoard
-            tournament={{ id: "t1", slug: "coupe", timezone: "Europe/Paris" }}
+            tournament={{
+              id: "t1",
+              slug: "coupe",
+              timezone: "Europe/Paris",
+              owner: organizer,
+            }}
             bracket={lobbies}
           />
         </AuthProvider>,

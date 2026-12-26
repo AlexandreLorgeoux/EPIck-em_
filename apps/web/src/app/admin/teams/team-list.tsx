@@ -39,17 +39,20 @@ export function TeamList() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="display">Équipes</h1>
-        <Link href={routes.admin.newTeam} className="oc-btn oc-btn--primary">
-          Créer une équipe
-        </Link>
-      </div>
+      <h1 className="display">Équipes</h1>
+      <p className="max-w-3xl text-ink-soft">
+        Les joueurs créent leur équipe depuis leur espace joueur, ou un import
+        de participants l&apos;ajoute. Tu peux ici consulter ses joueurs,
+        modifier son nom et son tag ou choisir son capitaine.
+      </p>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {!error && !teams && <p>Chargement des équipes…</p>}
       {teams?.length === 0 && (
-        <p>Aucune équipe pour l&apos;instant. Crée la première.</p>
+        <p>
+          Aucune équipe pour l&apos;instant : les joueurs créent la leur depuis
+          leur espace joueur.
+        </p>
       )}
 
       {!!teams?.length && (

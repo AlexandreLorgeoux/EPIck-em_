@@ -18,12 +18,12 @@ const sections = [
   {
     href: routes.admin.teams,
     title: "Équipes",
-    text: "Créer les équipes, choisir leurs joueurs et leur capitaine.",
+    text: "Consulter les équipes créées par les joueurs, leurs membres et leur capitaine.",
   },
   {
     href: routes.admin.players,
     title: "Joueurs",
-    text: "Créer les joueurs avant de les ajouter à une équipe.",
+    text: "Consulter les joueurs créés depuis leur espace joueur et gérer leur pseudo.",
   },
 ];
 

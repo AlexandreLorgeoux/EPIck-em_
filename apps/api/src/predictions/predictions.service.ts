@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -27,7 +28,13 @@ const matchSelect = {
     select: {
       format: true,
       tournament: {
-        select: { id: true, slug: true, name: true, lifecycle: true },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          lifecycle: true,
+          ownerUserId: true,
+        },
       },
     },
   },
@@ -117,7 +124,7 @@ export class PredictionsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreatePredictionDto, user: AuthUser) {
-    const match = await this.openMatch(dto.matchId, 'matchId');
+    const match = await this.openMatch(dto.matchId, user, 'matchId');
     const registrationId = this.registrationOf(match, dto.teamId);
     const score = this.checkScore(match, registrationId, dto.score ?? null);
     try {
@@ -153,7 +160,7 @@ export class PredictionsService {
       where: { id, userId: user.id },
     });
     if (!current) throw new NotFoundException(`No prediction ${id}`);
-    const match = await this.openMatch(current.matchId);
+    const match = await this.openMatch(current.matchId, user);
     const registrationId = dto.teamId
       ? this.registrationOf(match, dto.teamId)
       : current.pickedRegistrationId;
@@ -204,7 +211,7 @@ export class PredictionsService {
   }
 
   // The match, if it exists, is public and still takes predictions
-  private async openMatch(id: string, field?: string) {
+  private async openMatch(id: string, user: AuthUser, field?: string) {
     const match = await this.prisma.match.findUnique({
       where: { id },
       select: matchSelect,
@@ -214,6 +221,15 @@ export class PredictionsService {
       const message = `No match with id ${id}`;
       if (field) throw fieldException(field, message);
       throw new NotFoundException(message);
+    }
+    // An admin runs the tournaments they own: they do not predict on them
+    if (
+      user.role === 'admin' &&
+      match.stage.tournament.ownerUserId === user.id
+    ) {
+      throw new ForbiddenException(
+        'An admin cannot predict on a tournament they run',
+      );
     }
     const lock = lockOf(match);
     if (lock) {

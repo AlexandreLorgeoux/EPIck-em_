@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { byText } from '../common/sort.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreatePlayerDto } from './dto/create-player.dto.js';
 import { UpdatePlayerDto } from './dto/update-player.dto.js';
 
 // A player's team is its membership that has not ended
@@ -45,16 +44,6 @@ const toResponse = ({ memberships, ...player }: PlayerWithTeam) => {
 @Injectable()
 export class PlayersService {
   constructor(private readonly prisma: PrismaService) {}
-
-  async create(dto: CreatePlayerDto) {
-    if (dto.userId) await this.assertUserExists(dto.userId);
-    const player = await this.prisma.player.create({
-      data: dto,
-      include: withCurrentTeam,
-    });
-    await this.enablePlayerProfile(dto.userId);
-    return toResponse(player);
-  }
 
   async findAll(search?: string) {
     const players = await this.prisma.player.findMany({

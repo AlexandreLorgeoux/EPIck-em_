@@ -6,12 +6,10 @@ import {
   HttpCode,
   Param,
   Patch,
-  Post,
   Query,
 } from '@nestjs/common';
 import { Roles } from '../auth/roles.decorator.js';
 import { uuidParam } from '../common/uuid-param.pipe.js';
-import { CreatePlayerDto } from './dto/create-player.dto.js';
 import { UpdatePlayerDto } from './dto/update-player.dto.js';
 import { PlayersService } from './players.service.js';
 
@@ -19,11 +17,6 @@ import { PlayersService } from './players.service.js';
 @Roles('admin')
 export class PlayersController {
   constructor(private readonly players: PlayersService) {}
-
-  @Post()
-  create(@Body() dto: CreatePlayerDto) {
-    return this.players.create(dto);
-  }
 
   @Get()
   findAll(@Query('search') search?: string) {

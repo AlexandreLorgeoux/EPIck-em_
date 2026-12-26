@@ -34,7 +34,7 @@ export function PredictionBoard({
   tournament,
   bracket: initial,
 }: {
-  tournament: Pick<Tournament, "id" | "slug" | "timezone">;
+  tournament: Pick<Tournament, "id" | "slug" | "timezone" | "owner">;
   // From the page, which is cached: read again as soon as possible
   bracket: Bracket;
 }) {
@@ -46,6 +46,9 @@ export function PredictionBoard({
   const [error, setError] = useState("");
   const [showMine, setShowMine] = useState(false);
   const [updates, setUpdates] = useState(0);
+  // An admin does not predict on a tournament they run
+  const ownsTournament =
+    user?.role === "admin" && user.id === tournament.owner.id;
   const { message, announce } = useAnnouncer();
   const mineButton = useRef<HTMLButtonElement>(null);
   // The last call wins: an older answer never replaces a newer one
@@ -180,6 +183,12 @@ export function PredictionBoard({
           pour faire tes pronostics.
         </p>
       )}
+      {user && ownsTournament && (
+        <p className="body-sm text-ink-soft">
+          Tu organises ce tournoi : en tant qu&apos;administrateur, tu ne peux
+          pas y faire de pronostics.
+        </p>
+      )}
       {user && (
         <div className="flex flex-col items-start gap-3">
           <button
@@ -224,6 +233,7 @@ export function PredictionBoard({
                   match={match}
                   timeZone={tournament.timezone}
                   byPlacement={bracket.stage.format === "ffa"}
+                  canPredict={!ownsTournament}
                   prediction={current.predictions.get(match.id)}
                   onSaved={(saved) => {
                     setMine(

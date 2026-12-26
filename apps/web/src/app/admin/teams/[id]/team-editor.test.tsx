@@ -214,4 +214,16 @@ describe("TeamEditor", () => {
     );
     await expectNoAxeViolations(container);
   });
+
+  it("explains where free players come from when none is available", async () => {
+    fakeApi({
+      "GET /teams/t1": [200, team],
+      "GET /players": [200, [player("p1", "Kestrel", "Marmottes")]],
+    });
+    const { container } = render(withToasts(<TeamEditor id="t1" />));
+    expect(await screen.findByText(/Aucun joueur libre/)).toBeTruthy();
+    expect(screen.getByText(/Mon espace joueur/)).toBeTruthy();
+    expect(screen.queryByLabelText("Joueur")).toBeNull();
+    await expectNoAxeViolations(container);
+  });
 });

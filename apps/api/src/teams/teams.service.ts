@@ -8,7 +8,6 @@ import { today } from '../common/dates.js';
 import { byText } from '../common/sort.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AddMemberDto } from './dto/add-member.dto.js';
-import { CreateTeamDto } from './dto/create-team.dto.js';
 import { UpdateTeamDto } from './dto/update-team.dto.js';
 
 // Current members only: ended memberships stay in the table as history
@@ -49,14 +48,6 @@ const toResponse = ({ members, ...team }: TeamWithMembers) => ({
 @Injectable()
 export class TeamsService {
   constructor(private readonly prisma: PrismaService) {}
-
-  async create(dto: CreateTeamDto) {
-    const team = await this.prisma.team.create({
-      data: dto,
-      include: withMembers,
-    });
-    return toResponse(team);
-  }
 
   async findAll(search?: string) {
     const teams = await this.prisma.team.findMany({

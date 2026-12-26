@@ -268,6 +268,14 @@ describe("explainMessage", () => {
       "Cette équipe n'est plus inscrite à ce tournoi : recharge la page pour voir la liste à jour.",
     ],
     [
+      "An admin cannot predict on a tournament they run",
+      "Tu organises ce tournoi : un administrateur ne fait pas de pronostics sur un tournoi qu'il organise.",
+    ],
+    [
+      "You already predicted Match 1: change that prediction instead",
+      "Tu as déjà un pronostic sur Match 1 : modifie-le plutôt que d'en créer un autre.",
+    ],
+    [
       "No tournament 0f3a",
       "Ce tournoi n'existe plus : il a peut-être été supprimé. Retourne à la liste des tournois.",
     ],

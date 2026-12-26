@@ -35,6 +35,12 @@ each sprint.
   a manual result is, in one transaction, so the bracket, the predictions and
   the standings follow; a result that exists needs a reason and becomes a new
   version, and one problem anywhere keeps the whole file out (#117).
+- Admin limits (#108): admins no longer create players or teams from the
+  administration; players create them from their player space, and imports
+  handle offline participants. An admin can no longer predict, or change a
+  prediction, on a tournament they own; they still can on another admin's
+  tournament. The rule is checked on the server, and the web hides the buttons
+  with a French explanation.
 - One account, three profiles: spectator from sign-up, player once a player is
   linked, admin enabled with the account password; the account menu and the
   profile page move between them, and admin-only actions are refused on the

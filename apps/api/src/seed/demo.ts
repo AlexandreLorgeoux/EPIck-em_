@@ -2,7 +2,6 @@ import type { INestApplicationContext, Type } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { PasswordService } from '../auth/password.service.js';
 import { GamesService } from '../games/games.service.js';
-import { PlayersService } from '../players/players.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TeamsService } from '../teams/teams.service.js';
 import { BracketService } from '../tournaments/bracket.service.js';
@@ -33,10 +32,11 @@ import { purgeDemoTournaments } from './demo-purge.js';
 
 // Demo data for the defence and for trying the predictions (ticket #88):
 // a tournament of each Sprint 4 format, partly played, synthetic users
-// and their predictions. Everything is fictitious (CHARTE.md). It goes
-// through the API services, so it follows the same rules as the admin
-// screens; only the match times are written directly, since the schedule
-// service refuses a time already passed.
+// and their predictions. Everything is fictitious (CHARTE.md). Teams and
+// players are written directly, as an import does; the rest goes through
+// the API services, so it follows the same rules as the admin screens;
+// only the match times are written directly, since the schedule service
+// refuses a time already passed.
 
 export const DEMO_SLUG = 'coupe-de-demonstration';
 export const ORGANIZER_EMAIL = 'organisateur@demo.oracup.test';
@@ -91,7 +91,6 @@ async function context(app: INestApplicationContext) {
     tournaments: get(TournamentsService),
     entries: get(TournamentTeamsService),
     teams: get(TeamsService),
-    players: get(PlayersService),
     games: get(GamesService),
     bracket: get(BracketService),
     results: get(MatchResultsService),
@@ -133,15 +132,16 @@ async function game(demo: Demo, { name, description, stats }: DemoGame) {
   return id;
 }
 
-// A team and its players, found by name or created
+// A team and its players, found by name or created directly, as an import
+// does: players create their own profile and team from their player space
 async function team(demo: Demo, name: string, handles: string[] = []) {
   const teamId =
     (await demo.prisma.team.findFirst({ where: { name } }))?.id ??
-    (await demo.teams.create({ name })).id;
+    (await demo.prisma.team.create({ data: { name } })).id;
   for (const handle of handles) {
     const playerId =
       (await demo.prisma.player.findFirst({ where: { handle } }))?.id ??
-      (await demo.players.create({ handle })).id;
+      (await demo.prisma.player.create({ data: { handle } })).id;
     const member = await demo.prisma.teamMember.findFirst({
       where: { playerId, leftOn: null },
     });
