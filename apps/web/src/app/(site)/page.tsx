@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/logo";
-import { IntroFilm } from "@/components/intro/intro-film";
+import { IntroFilm, ReplayFilmButton } from "@/components/intro/intro-film";
 import { MatchCard } from "@/components/match/match-card";
 import { TournamentCard } from "@/components/match/tournament-card";
 import { CardsSkeleton } from "@/components/skeleton";
@@ -121,9 +121,12 @@ export default function Home() {
           Suis les tournois en direct et pronostique chaque match. Des points,
           des classements, aucune mise.
         </p>
-        <Link href={routes.tournaments} className={primaryButtonClass}>
-          Voir tous les tournois
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href={routes.tournaments} className={primaryButtonClass}>
+            Voir tous les tournois
+          </Link>
+          <ReplayFilmButton />
+        </div>
       </div>
       <Suspense
         fallback={<CardsSkeleton label="Chargement des matchs…" count={3} />}

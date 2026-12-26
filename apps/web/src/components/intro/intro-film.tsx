@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -12,13 +13,14 @@ import { buttonClass, primaryButtonClass } from "@/components/styles";
 // Whether this browser has already seen or skipped the film
 const STORAGE_KEY = "oc-intro-film";
 // <html data-intro-film="closed">: closed since the page was loaded, for a
-// film that failed or a browser that refuses storage
+// film that failed or a browser that refuses storage. "open": asked again
 const ATTRIBUTE = "introFilm";
 
 const listeners = new Set<() => void>();
 
 function isClosed() {
-  if (document.documentElement.dataset[ATTRIBUTE] === "closed") return true;
+  const state = document.documentElement.dataset[ATTRIBUTE];
+  if (state) return state === "closed";
   try {
     return localStorage.getItem(STORAGE_KEY) === "seen";
   } catch {
@@ -36,10 +38,37 @@ function closeFilm({ remember }: { remember: boolean }) {
   listeners.forEach((listener) => listener());
 }
 
+function reopenFilm() {
+  document.documentElement.dataset[ATTRIBUTE] = "open";
+  listeners.forEach((listener) => listener());
+}
+
 const IRIS_MS = 450;
 
 const prefersReducedMotion = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/**
+ * Plays with sound, or muted when the browser refuses sound before the
+ * visitor has used the page. False when it refuses both.
+ */
+async function playFilm(video: HTMLVideoElement) {
+  const wasMuted = video.muted;
+  try {
+    await video.play();
+    return true;
+  } catch (error) {
+    if ((error as Error).name !== "NotAllowedError") return false;
+  }
+  try {
+    video.muted = true;
+    await video.play();
+    return true;
+  } catch {
+    video.muted = wasMuted;
+    return false;
+  }
+}
 
 /**
  * The film that presents Oracup, over the home page on the first visit.
@@ -58,37 +87,51 @@ export function IntroFilm() {
   return closed ? null : <Film />;
 }
 
+/** Shows the film again, for who skipped it or wants to see it twice. */
+export function ReplayFilmButton() {
+  return (
+    <button type="button" className={buttonClass} onClick={reopenFilm}>
+      Revoir le film
+    </button>
+  );
+}
+
 function Film() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   const leaving = useRef(false);
   const descriptionId = useId();
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   // False when the film waits for the user: reduced motion, or a browser
   // that blocks autoplay
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
 
+  const start = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const started = await playFilm(video);
+    if (leaving.current) return;
+    setMuted(video.muted);
+    if (!started) setPlaying(false);
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current;
+    const opener = document.activeElement as HTMLElement | null;
     if (dialog && !dialog.open) dialog.showModal();
     skipRef.current?.focus();
-    if (!prefersReducedMotion())
-      videoRef.current?.play().catch(() => setPlaying(false));
+    if (!prefersReducedMotion()) void start();
     const root = document.documentElement;
     const overflow = root.style.overflow;
     root.style.overflow = "hidden";
     return () => {
       dialog?.close();
       root.style.overflow = overflow;
+      // Back to "Revoir le film" when it opened the film
+      opener?.focus();
     };
-  }, []);
-
-  function start() {
-    // "Lire le film" goes away: focus what stays
-    skipRef.current?.focus();
-    videoRef.current?.play().catch(() => setPlaying(false));
-  }
+  }, [start]);
 
   // The film closes like an iris onto the page, at once with reduced motion
   function leave() {
@@ -140,8 +183,8 @@ function Film() {
         preload={playing ? "auto" : "none"}
         aria-hidden="true"
         className="min-h-0 w-full flex-1 cursor-pointer object-contain"
-        // A larger target for the pointer; the buttons below do the same
-        onClick={() => (playing ? setMuted(!muted) : start())}
+        // A larger target for the pointer; "Passer" does the same
+        onClick={leave}
         onPlay={() => setPlaying(true)}
         onEnded={leave}
         // The home page matters more than its film
@@ -149,7 +192,15 @@ function Film() {
       />
       <div className="flex flex-wrap justify-end gap-3 p-4">
         {!playing && (
-          <button type="button" className={primaryButtonClass} onClick={start}>
+          <button
+            type="button"
+            className={primaryButtonClass}
+            onClick={() => {
+              // This button goes away: focus what stays
+              skipRef.current?.focus();
+              void start();
+            }}
+          >
             Lire le film
           </button>
         )}

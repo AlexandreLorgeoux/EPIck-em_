@@ -58,7 +58,8 @@ each sprint.
   `/docs-json`, with each route's tag and who may call it, and examples for
   the Sprint 5 bodies; a copy is kept in `docs/openapi.json` (#22).
 - Intro film: 20 seconds that present Oracup over the home page on the first
-  visit, muted at first and skippable at any time (#135).
+  visit, with sound where the browser allows it, skippable at any time, and
+  a "Revoir le film" button to see it again (#135).
 
 ### Changed
 
