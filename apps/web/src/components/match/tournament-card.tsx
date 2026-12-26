@@ -35,7 +35,11 @@ export function TournamentCard({
         </Link>
       </h3>
       <p className="text-ink-soft">
-        {tournament.game.name} · début {formatDate(tournament.startsAt)}
+        {tournament.game.name}
+        {" · "}
+        {tournament.startsAt
+          ? `début ${formatDate(tournament.startsAt)}`
+          : "date à annoncer"}
       </p>
       {champion && (
         <p className="inline-flex items-center gap-2 font-bold text-brand">

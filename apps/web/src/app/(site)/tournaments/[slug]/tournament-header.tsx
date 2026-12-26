@@ -37,7 +37,11 @@ export async function TournamentHeader({ slug }: { slug: string }) {
         <p className="flex flex-wrap items-center gap-3">
           <StatusBadge status={tournament.status} />
           <span className="text-ink-soft">
-            {tournament.game.name} · début {formatDate(tournament.startsAt)}
+            {tournament.game.name}
+            {" · "}
+            {tournament.startsAt
+              ? `début ${formatDate(tournament.startsAt)}`
+              : "date à annoncer"}
             {tournament.endsAt &&
               ` · fin prévue ${formatDate(tournament.endsAt)}`}
           </span>
