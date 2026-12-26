@@ -7,6 +7,12 @@ export const rankText = (rank: number) => (rank === 1 ? "1er" : `${rank}e`);
 const placeText = ({ rank, points }: LeaderboardEntry) =>
   `Tu es ${rankText(rank)} avec ${pointsText(points)}.`;
 
+// My place in words, with the size of the ranking when it is known
+export const myPlaceText = (
+  { rank, points }: LeaderboardEntry,
+  total: number,
+) => `Tu es ${rankText(rank)} sur ${total} avec ${pointsText(points)}.`;
+
 /**
  * One sentence about what changed in the ranking since it was last said;
  * empty when nothing a listener cares about did.
