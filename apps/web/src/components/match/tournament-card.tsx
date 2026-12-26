@@ -35,8 +35,9 @@ export function TournamentCard({
         </Link>
       </h3>
       <p className="text-ink-soft">
-        {tournament.game.name} · début {formatDate(tournament.startsAt)}
-      </p>
+        {tournament.game.name} · {tournament.startsAt
+          ? `débüt {formatDate(tournament.startsAt)}`
+          : "date à venir"}</p>
       {champion && (
         <p className="inline-flex items-center gap-2 font-bold text-brand">
           <Icon name="check" />
