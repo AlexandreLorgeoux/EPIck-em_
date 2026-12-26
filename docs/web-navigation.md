@@ -17,11 +17,11 @@ The sidebar reads a single config, `apps/web/src/lib/navigation.ts`. To add a pa
 
 Who sees an entry is set per section with `audience`:
 
-| Audience | Who | Sections today |
-|---|---|---|
-| `everyone` | anyone, signed in or not | Explorer |
-| `signed-in` | any signed-in role | Mon espace |
-| `admin` | admins only | Administration |
+| Audience    | Who                      | Sections today |
+| ----------- | ------------------------ | -------------- |
+| `everyone`  | anyone, signed in or not | Explorer       |
+| `signed-in` | any signed-in role       | Mon espace     |
+| `admin`     | admins only              | Administration |
 
 A section with no visible entry is left out with its heading. The audience only hides links: the API checks every request, and `src/proxy.ts` (rules in `lib/routes.ts`) refuses the page itself.
 
@@ -53,6 +53,7 @@ The current page is the entry with the longest `href` the path is equal to or be
 - Home (`app/(site)/page.tsx`): matches live, the next ones by start time, the running tournaments with their live count, then the finished ones with their winner. Built from the cached public reads (`lib/api/public-feed.ts`).
 - A tournament has one page per tab, so a link opens the right one: Aperçu (`/tournaments/<slug>`), Arbre (`/bracket`), Classement (`/leaderboard`). The layout holds the header and the tabs; the header shows the one action that matters now (`mainAction` in `lib/matches.ts`): Pronostiquer, Voir le direct, Voir les résultats or Voir l'arbre.
 - Aperçu: live, next and last matches, kept up to date by the live events, in place, with changes said politely to screen readers.
+- Tournois (`/tournaments`): list filtered by état (`Tous`, `À venir`, `En cours`, `Terminés`, URL `?status=published|running|finished`) and by game (URL `?game=<id>`), so a filtered list can be shared. A tournament without a start date shows "date à annoncer". Loading, empty and error states are explicit; checked at 390 px and with axe.
 - Live dashboard (#120): `/live`, "Dashboard en direct" in the sidebar, public. One card per running tournament: its live matches, its last three results, the top five of each group's standings (round robin, Swiss, FFA) and the top five predictors. Each card follows its tournament's live events and says its changes politely, named after the tournament; the list itself is read again every minute, so a tournament that starts or ends appears or goes. With no running tournament, it says so and shows the next matches. "Plein écran" (where the browser allows it) projects the dashboard alone, with larger text; it has no admin control. The page is global: a per-tournament view is left for later.
 - `MatchCard` (`components/match`) is the one card for a match in a list: where it is played, its state (LIVE badge, relative start time, Terminé), one row per team with its score, the winner marked in words. The bracket tab keeps its own tree and table views.
 - "Mes pronostics": `/me/predictions` (signed-in only, rule in `lib/routes.ts`) lists every prediction by tournament, newest first, with points, rank and a status filter; open ones link to where they can still change. The same view, for one tournament, is its "Mes pronostics" tab (`/tournaments/<slug>/predictions`), shown to signed-in users. Pending predictions update live.
