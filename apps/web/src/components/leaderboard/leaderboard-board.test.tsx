@@ -83,11 +83,12 @@ describe("LeaderboardBoard", () => {
         .closest("tr")
         ?.getAttribute("aria-current"),
     ).toBe("true");
+    expect(screen.queryByText(/Tu es/)).toBeNull();
     await expectNoAxeViolations(container);
   });
 
-  it("keeps my row in sight when it is on another page", async () => {
-    setup(
+  it("keeps my row and my place in sight when I am outside the top rows", async () => {
+    const { container } = setup(
       board({
         total: 45,
         entries: [entry(1, "x", 9)],
@@ -95,10 +96,12 @@ describe("LeaderboardBoard", () => {
       }),
     );
     await screen.findByRole("table");
+    expect(screen.getByText("Tu es 41e sur 45 avec 0 point.")).toBeTruthy();
     expect(rows().at(-1)?.slice(0, 2)).toEqual([
       "41",
       `Joueur ${user.id} (toi)`,
     ]);
+    await expectNoAxeViolations(container);
   });
 
   it("pages through the ranking, keeping focus on the button", async () => {

@@ -151,10 +151,15 @@ describe('Leaderboard and live events (e2e)', () => {
       .send({ matchId, teamId, score })
       .expect(201);
 
-  const enter = (matchId: string, scores: number[], winnerSlot: number) =>
+  const enter = (
+    matchId: string,
+    scores: number[],
+    winnerSlot: number,
+    reason?: string,
+  ) =>
     as(admin)
       .post(`/matches/${matchId}/result`)
-      .send({ scores, winnerSlot })
+      .send({ scores, winnerSlot, reason })
       .expect(201);
 
   beforeAll(async () => {
@@ -305,6 +310,40 @@ describe('Leaderboard and live events (e2e)', () => {
         (anonymous.body.entries as Entry[]).map((e) => e.user.displayName),
       ).toEqual(['One']);
       await request(server()).get('/leaderboard?page=0').expect(400);
+    });
+
+    it('leaves cancelled predictions out of the picks count', async () => {
+      const t = await running('Cancelled Picks Cup');
+      const [seed1, seed2] = t.teamIds;
+      const fan = await user('Fan');
+      await predict(fan.cookie, t.match2.id, seed2);
+      await enter(t.match1.id, [3, 1], 1); // Seed 1 reaches the final
+      await enter(t.match2.id, [2, 0], 1); // Seed 2 reaches the final
+      const bracket = (await as(admin).get(`/tournaments/${t.id}/bracket`))
+        .body as Bracket;
+      const final = bracket.rounds[1].matches[0];
+      await predict(fan.cookie, final.id, seed1);
+
+      // Correct match 1: Seed 4 takes Seed 1's place in the final, so the
+      // prediction on the final is cancelled and does not count against Fan
+      await enter(t.match1.id, [1, 3], 2, 'Wrong winner in the first match');
+      const board = await as(fan.cookie)
+        .get(`/tournaments/${t.id}/leaderboard`)
+        .expect(200);
+      expect(board.body.total).toBe(1);
+      expect(board.body.entries[0]).toMatchObject({
+        user: { displayName: 'Fan' },
+        correctPicks: 1,
+        predictions: 1,
+      });
+      expect(board.body.me).toMatchObject({ rank: 1, predictions: 1 });
+
+      const overall = await as(fan.cookie).get('/leaderboard').expect(200);
+      expect(overall.body.entries[0]).toMatchObject({
+        user: { displayName: 'Fan' },
+        correctPicks: 1,
+        predictions: 1,
+      });
     });
 
     it('explains a wrong page', async () => {

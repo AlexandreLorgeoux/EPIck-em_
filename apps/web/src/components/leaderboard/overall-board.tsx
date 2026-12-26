@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorMessage } from "@/components/messages";
-import { pointsText } from "@/components/predictions/prediction-text";
 import { buttonClass } from "@/components/styles";
 import { apiErrorMessage } from "@/components/toast/api-error-message";
 import { api } from "@/lib/api/client";
@@ -12,7 +11,7 @@ import { useAuth } from "@/lib/auth/auth-provider";
 import { loginPath } from "@/lib/auth/return-path";
 import { routes } from "@/lib/routes";
 import { PageButton, Row } from "./leaderboard-board";
-import { rankText } from "./leaderboard-text";
+import { myPlaceText } from "./leaderboard-text";
 
 const PAGE_SIZE = 20;
 
@@ -73,10 +72,7 @@ export function OverallBoard() {
 
       {/* My place first, so nobody scrolls to find it */}
       {me && (
-        <p className="oc-card font-bold">
-          Tu es {rankText(me.rank)} sur {board.total} avec{" "}
-          {pointsText(me.points)}.
-        </p>
+        <p className="oc-card font-bold">{myPlaceText(me, board.total)}</p>
       )}
       {!loading && !user && (
         <p>

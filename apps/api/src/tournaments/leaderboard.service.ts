@@ -53,7 +53,8 @@ export class LeaderboardService {
                  ))::int AS rank,
                  SUM(p.points)::int AS points,
                  (COUNT(*) FILTER (WHERE p.status = 'correct'))::int AS correct_picks,
-                 COUNT(*)::int AS predictions
+                 -- Cancelled predictions are voided: they count for nobody
+                 (COUNT(*) FILTER (WHERE p.status <> 'cancelled'))::int AS predictions
           FROM prediction p
           JOIN match m ON m.id = p.match_id
           JOIN stage s ON s.id = m.stage_id
@@ -109,7 +110,8 @@ export class LeaderboardService {
                  ))::int AS rank,
                  SUM(p.points)::int AS points,
                  (COUNT(*) FILTER (WHERE p.status = 'correct'))::int AS correct_picks,
-                 COUNT(*)::int AS predictions
+                 -- Cancelled predictions are voided: they count for nobody
+                 (COUNT(*) FILTER (WHERE p.status <> 'cancelled'))::int AS predictions
           FROM prediction p
           JOIN match m ON m.id = p.match_id
           JOIN stage s ON s.id = m.stage_id

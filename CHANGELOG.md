@@ -63,11 +63,16 @@ each sprint.
 - Web palette: neutral surfaces and text are warm paper and stone tones, and
   the brand green is kept for actions and states, so the interface no longer
   reads as all green; a unit test checks the contrast pairs of the charter.
+- The tournament leaderboard says the signed-in user's place in words when it
+  is outside the visible rows, in addition to marking their row in the table
+  footer (#109).
 
 ### Fixed
 
 - The sidebar stays in place while the page scrolls, and scrolls on its own
   only when its content overflows.
+- Cancelled predictions no longer count in the "Bons pronostics" total of the
+  tournament and overall leaderboards (#109).
 
 ## [0.3.0] - 2026-11-30
 
