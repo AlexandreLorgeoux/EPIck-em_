@@ -19,7 +19,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { expectNoAxeViolations } from "@/test/axe";
-import { IntroFilm } from "./intro-film";
+import { IntroFilm, ReplayFilmButton } from "./intro-film";
 
 const play = jest.fn<() => Promise<void>>();
 const pause = jest.fn<() => void>();
@@ -29,6 +29,8 @@ function reduceMotion(matches: boolean) {
     matches: matches && query.includes("prefers-reduced-motion"),
   })) as typeof window.matchMedia;
 }
+
+const refused = () => new DOMException("Blocked", "NotAllowedError");
 
 const film = () => screen.queryByRole("dialog");
 const video = () => document.querySelector("video")!;
@@ -57,12 +59,12 @@ afterEach(() => {
 });
 
 describe("IntroFilm", () => {
-  it("plays muted on the first visit, with focus on Passer", async () => {
+  it("plays with sound on the first visit, with focus on Passer", async () => {
     const { container } = render(<IntroFilm />);
 
     expect(film()).not.toBeNull();
     expect(play).toHaveBeenCalledTimes(1);
-    expect(video().muted).toBe(true);
+    expect(video().muted).toBe(false);
     expect(document.activeElement).toBe(button("Passer"));
     expect(screen.queryByRole("button", { name: "Lire le film" })).toBeNull();
     await expectNoAxeViolations(container);
@@ -116,30 +118,49 @@ describe("IntroFilm", () => {
     expect(localStorage.getItem("oc-intro-film")).toBe("seen");
   });
 
-  it("turns the sound on and off", async () => {
+  it("closes with a click on the film", async () => {
     render(<IntroFilm />);
-    await userEvent.click(button("Activer le son"));
-    expect(video().muted).toBe(false);
+    await userEvent.click(video());
+    expect(film()).toBeNull();
+    expect(localStorage.getItem("oc-intro-film")).toBe("seen");
+  });
+
+  it("shows the film again on demand", async () => {
+    localStorage.setItem("oc-intro-film", "seen");
+    render(
+      <>
+        <IntroFilm />
+        <ReplayFilmButton />
+      </>,
+    );
+    expect(film()).toBeNull();
+
+    // Twice: closing it must not prevent the next time
+    for (const times of [1, 2]) {
+      await userEvent.click(button("Revoir le film"));
+      expect(film()).not.toBeNull();
+      expect(play).toHaveBeenCalledTimes(times);
+      await userEvent.click(button("Passer"));
+      expect(film()).toBeNull();
+      expect(document.activeElement).toBe(button("Revoir le film"));
+    }
+  });
+
+  it("turns the sound off and on", async () => {
+    render(<IntroFilm />);
     await userEvent.click(button("Couper le son"));
     expect(video().muted).toBe(true);
-  });
-
-  it("turns the sound on and off with a click on the film", async () => {
-    render(<IntroFilm />);
-    await userEvent.click(video());
+    await userEvent.click(button("Activer le son"));
     expect(video().muted).toBe(false);
-    expect(film()).not.toBeNull();
-    await userEvent.click(video());
-    expect(video().muted).toBe(true);
   });
 
-  it("plays with a click on a film that waits", async () => {
-    reduceMotion(true);
+  it("plays muted when the browser refuses sound", async () => {
+    play.mockRejectedValueOnce(refused());
     render(<IntroFilm />);
-    await userEvent.click(video());
-    expect(play).toHaveBeenCalledTimes(1);
+    await waitFor(() => button("Activer le son"));
+    expect(play).toHaveBeenCalledTimes(2);
     expect(video().muted).toBe(true);
-    expect(document.activeElement).toBe(button("Passer"));
+    expect(screen.queryByRole("button", { name: "Lire le film" })).toBeNull();
   });
 
   it("waits for the user with reduced motion", async () => {
@@ -157,9 +178,11 @@ describe("IntroFilm", () => {
   });
 
   it("offers to play when the browser blocks autoplay", async () => {
-    play.mockRejectedValueOnce(new Error("NotAllowedError"));
+    play.mockRejectedValue(refused());
     render(<IntroFilm />);
     await waitFor(() => button("Lire le film"));
+    // The visitor's click will allow the sound
+    expect(video().muted).toBe(false);
   });
 
   it("leaves the page alone when the film cannot load", () => {
