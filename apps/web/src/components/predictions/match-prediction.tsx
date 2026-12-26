@@ -25,11 +25,14 @@ export function MatchPrediction({
   onRefused,
   timeZone,
   byPlacement,
+  canPredict = true,
 }: {
   match: BracketMatch;
   timeZone: string;
   // An FFA lobby: its winner only, no exact score
   byPlacement?: boolean;
+  // False for an admin on a tournament they run: no button to predict
+  canPredict?: boolean;
   prediction?: Prediction;
   onSaved: (prediction: Prediction) => void;
   onRefused: () => Promise<void>;
@@ -38,7 +41,7 @@ export function MatchPrediction({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const open = match.predictionLock === null;
-  const showForm = editing && open;
+  const showForm = editing && open && canPredict;
   const formShown = useRef(false);
 
   // The form closed, or a live update locked the match: focus, if it was
@@ -103,7 +106,7 @@ export function MatchPrediction({
           <span className="sr-only"> (heure de {zoneName(timeZone)})</span>
         </p>
       )}
-      {open && (
+      {open && canPredict && (
         <button
           ref={buttonRef}
           type="button"

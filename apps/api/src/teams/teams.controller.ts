@@ -12,7 +12,6 @@ import {
 import { Roles } from '../auth/roles.decorator.js';
 import { uuidParam } from '../common/uuid-param.pipe.js';
 import { AddMemberDto } from './dto/add-member.dto.js';
-import { CreateTeamDto } from './dto/create-team.dto.js';
 import { UpdateTeamDto } from './dto/update-team.dto.js';
 import { TeamsService } from './teams.service.js';
 
@@ -20,11 +19,6 @@ import { TeamsService } from './teams.service.js';
 @Roles('admin')
 export class TeamsController {
   constructor(private readonly teams: TeamsService) {}
-
-  @Post()
-  create(@Body() dto: CreateTeamDto) {
-    return this.teams.create(dto);
-  }
 
   @Get()
   findAll(@Query('search') search?: string) {

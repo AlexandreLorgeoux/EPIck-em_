@@ -39,17 +39,20 @@ export function PlayerList() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="display">Joueurs</h1>
-        <Link href={routes.admin.newPlayer} className="oc-btn oc-btn--primary">
-          Créer un joueur
-        </Link>
-      </div>
+      <h1 className="display">Joueurs</h1>
+      <p className="max-w-3xl text-ink-soft">
+        Les joueurs créent leur profil et leur pseudo depuis « Mon espace joueur
+        », ou un import de participants les ajoute. Tu peux ici consulter leur
+        équipe, modifier un pseudo ou supprimer un joueur.
+      </p>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {!error && !players && <p>Chargement des joueurs…</p>}
       {players?.length === 0 && (
-        <p>Aucun joueur pour l&apos;instant. Crée le premier.</p>
+        <p>
+          Aucun joueur pour l&apos;instant : les joueurs créent leur profil
+          depuis leur espace joueur.
+        </p>
       )}
 
       {!!players?.length && (

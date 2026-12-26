@@ -542,6 +542,11 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
       "Ton profil joueur n'est pas encore activé : rejoins ou crée une équipe d'abord.",
   ],
   [
+    /^An admin cannot predict on a tournament they run$/,
+    () =>
+      "Tu organises ce tournoi : un administrateur ne fait pas de pronostics sur un tournoi qu'il organise.",
+  ],
+  [
     /^You already predicted (.+): change that prediction instead$/,
     ([, match]) =>
       `Tu as déjà un pronostic sur ${match} : modifie-le plutôt que d'en créer un autre.`,

@@ -221,9 +221,9 @@ describe('Demo seed (e2e)', () => {
       game: 'Arène Turbo',
     }).expect(201);
     for (const name of ['Club Alpha', 'Club Bravo']) {
-      const team = await as('/teams', { name }).expect(201);
+      const team = await prisma.team.create({ data: { name } });
       await as(`/tournaments/${own.body.id}/teams`, {
-        teamId: team.body.id,
+        teamId: team.id,
       }).expect(201);
     }
     const bracket = await as(`/tournaments/${own.body.id}/bracket`, {

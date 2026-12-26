@@ -61,4 +61,14 @@ describe("PlayerList", () => {
     await screen.findByText("2 joueurs");
     await expectNoAxeViolations(container);
   });
+
+  it("says players come from their player space, with no creation button", async () => {
+    fakeApi({ "GET /players": [200, []] });
+    render(<PlayerList />);
+    expect(await screen.findByText(/Aucun joueur pour l'instant/)).toBeTruthy();
+    expect(
+      screen.getByText(/Les joueurs créent leur profil et leur pseudo/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Créer/ })).toBeNull();
+  });
 });
