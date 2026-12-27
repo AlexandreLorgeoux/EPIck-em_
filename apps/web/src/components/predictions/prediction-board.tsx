@@ -16,8 +16,10 @@ import { loginPath } from "@/lib/auth/return-path";
 import { useAnnouncer } from "@/lib/live/use-announcer";
 import { useTournamentStream } from "@/lib/live/use-tournament-stream";
 import { routes } from "@/lib/routes";
+import { addSeenResults } from "@/lib/seen-results";
 import { MatchPrediction } from "./match-prediction";
 import { MyPredictions } from "./my-predictions";
+import { announcePredictions } from "./prediction-text";
 
 // A signed-in user's predictions by match
 interface Mine {
@@ -56,6 +58,8 @@ export function PredictionBoard({
   // What was last read, and what listeners were last told about
   const latest = useRef<Bracket | null>(null);
   const said = useRef<Bracket | null>(null);
+  const latestMine = useRef<Mine | null>(null);
+  const saidMine = useRef<Mine | null>(null);
   const loadedFor = useRef<string>(undefined);
   // The stage chosen; the one being played until then
   const stage = useRef<number>(undefined);
@@ -86,10 +90,15 @@ export function PredictionBoard({
       // Nothing to say about the first read: it only replaces a cached copy
       said.current ??= bracket;
       if (userId && predictions) {
-        setMine({
+        const next = {
           userId,
           predictions: new Map(predictions.map((p) => [p.match.id, p])),
-        });
+        };
+        setMine(next);
+        latestMine.current = next;
+        if (saidMine.current?.userId !== userId) saidMine.current = next;
+        // On screen now: not news for the recap of the home page
+        addSeenResults(userId, predictions);
         loadedFor.current = userId;
       }
       setError("");
@@ -122,9 +131,18 @@ export function PredictionBoard({
       setUpdates((count) => count + 1);
       announce(() => {
         if (!said.current || !latest.current) return "";
-        const text = announceChanges(said.current, latest.current);
+        const text = [announceChanges(said.current, latest.current)];
         said.current = latest.current;
-        return text;
+        if (saidMine.current && latestMine.current)
+          text.push(
+            announcePredictions(
+              saidMine.current.predictions,
+              latestMine.current.predictions,
+              latest.current.rounds.flatMap((r) => r.matches),
+            ),
+          );
+        saidMine.current = latestMine.current;
+        return text.filter(Boolean).join(" ");
       });
     }, [read, announce]),
   );
