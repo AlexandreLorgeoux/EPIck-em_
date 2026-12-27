@@ -66,6 +66,9 @@ each sprint.
 - Intro film: 20 seconds that present Oracup over the home page on the first
   visit, with sound where the browser allows it, skippable at any time, and
   a "Revoir le film" button to see it again (#135).
+- Prediction animations: a saved prediction, a right pick, an exact score and
+  a place gained in the ranking are animated, and "Pendant ton absence" sums
+  up on the home page the results missed since the last visit (#137).
 
 ### Changed
 
