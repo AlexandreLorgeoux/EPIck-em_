@@ -5,6 +5,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { IntroFilm, ReplayFilmButton } from "@/components/intro/intro-film";
 import { MatchCard } from "@/components/match/match-card";
 import { TournamentCard } from "@/components/match/tournament-card";
+import { ResultsRecap } from "@/components/predictions/results-recap";
 import { CardsSkeleton } from "@/components/skeleton";
 import { primaryButtonClass } from "@/components/styles";
 import { getPublicFeed, type FeedMatch } from "@/lib/api/public-feed";
@@ -112,6 +113,7 @@ export default function Home() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-10">
       <IntroFilm />
+      <ResultsRecap />
       <div className="flex flex-col items-start gap-4">
         <div className="flex items-center gap-4">
           <LogoMark size={56} />
