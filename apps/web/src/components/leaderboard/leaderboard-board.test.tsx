@@ -17,6 +17,7 @@ import { AuthProvider } from "@/lib/auth/auth-provider";
 import { expectNoAxeViolations } from "@/test/axe";
 import { fakeApi, signedOut, user } from "@/test/fake-api";
 import { FakeEventSource } from "@/test/fake-event-source";
+import { fakeMotion } from "@/test/motion";
 import { LeaderboardBoard } from "./leaderboard-board";
 
 const entry = (
@@ -65,7 +66,10 @@ const rows = () =>
 const announced = () =>
   screen.getByRole("status", { name: "Mises à jour" }).textContent;
 
-beforeEach(() => FakeEventSource.install());
+beforeEach(() => {
+  FakeEventSource.install();
+  localStorage.clear();
+});
 afterEach(cleanup);
 
 describe("LeaderboardBoard", () => {
@@ -145,6 +149,127 @@ describe("LeaderboardBoard", () => {
         "Classement mis à jour. Tu es 1er avec 12 points.",
       ),
     );
+  });
+
+  // Joueur x is first, then I overtake them
+  async function overtake() {
+    const { fake, container } = setup(board());
+    await screen.findByRole("table");
+    const mine = entry(1, user.id, 12, 4);
+    fake.set(PATH, [
+      200,
+      board({ version: "2", entries: [mine, entry(2, "x", 9, 3)], me: mine }),
+    ]);
+    act(() => FakeEventSource.last.change("2"));
+    await waitFor(() => expect(rows()[1][1]).toContain("1 place gagnée"));
+    return { fake, container };
+  }
+
+  // jsdom has no layout: a row is 40 pixels high
+  const layOut = () =>
+    Object.defineProperty(HTMLTableRowElement.prototype, "offsetTop", {
+      configurable: true,
+      get(this: HTMLTableRowElement) {
+        return this.rowIndex * 40;
+      },
+    });
+
+  it("slides the rows and counts my points when I overtake", async () => {
+    const motion = fakeMotion();
+    layOut();
+    try {
+      const { fake, container } = await overtake();
+      // Both rows, each from its old place
+      expect(
+        motion.moved().map((row) => (row as HTMLElement).dataset.user),
+      ).toEqual([user.id, "x"]);
+      expect(motion.animate.mock.calls.map(([frames]) => frames)).toEqual([
+        expect.arrayContaining([{ transform: "translateY(40px)" }]),
+        expect.arrayContaining([{ transform: "translateY(-40px)" }]),
+      ]);
+      // The total is there from the start for a screen reader
+      const points = screen
+        .getByRole("rowheader", { name: /toi/ })
+        .closest("tr")!.cells[2];
+      expect(points.querySelector(".sr-only")?.textContent ?? "12").toBe("12");
+      await waitFor(() => expect(points.textContent).toBe("12"));
+      await expectNoAxeViolations(container);
+
+      // The same ranking again: nothing moves
+      const calls = motion.animate.mock.calls.length;
+      const reads = fake.count(PATH);
+      act(() => FakeEventSource.last.change("3"));
+      await waitFor(() => expect(fake.count(PATH)).toBeGreaterThan(reads));
+      expect(motion.animate).toHaveBeenCalledTimes(calls);
+    } finally {
+      delete (HTMLTableRowElement.prototype as { offsetTop?: number })
+        .offsetTop;
+      motion.restore();
+    }
+  });
+
+  it("climbs from the place last seen when it opens, once", async () => {
+    const mine = entry(1, user.id, 12, 4);
+    const now = board({
+      entries: [mine, entry(2, "x", 9, 3), entry(3, "y", 8)],
+      me: mine,
+      total: 3,
+    });
+    // A first visit: no place to climb from
+    const motion = fakeMotion();
+    layOut();
+    try {
+      const first = setup(now);
+      await screen.findByRole("table");
+      expect(motion.animate).not.toHaveBeenCalled();
+      first.unmount();
+
+      localStorage.setItem(
+        `oc-seen-place:${user.id}:t1`,
+        JSON.stringify({ rank: 2, points: 6 }),
+      );
+      const second = setup(now);
+      await screen.findByRole("table");
+      expect(rows()[1][1]).toContain("1 place gagnée");
+      // Me and the one I passed, not the third
+      expect(
+        motion.moved().map((row) => (row as HTMLElement).dataset.user),
+      ).toEqual([user.id, "x"]);
+      // The first event of the stream does not cut it short
+      const { calls, results } = motion.animate.mock;
+      const played = calls.length;
+      const reads = second.fake.count(PATH);
+      act(() => FakeEventSource.last.sync("1"));
+      await waitFor(() =>
+        expect(second.fake.count(PATH)).toBeGreaterThan(reads),
+      );
+      for (const { value } of results)
+        expect((value as Animation).cancel).not.toHaveBeenCalled();
+      second.unmount();
+
+      setup(now);
+      await screen.findByRole("table");
+      expect(rows()[1][1]).not.toContain("gagnée");
+      expect(motion.animate).toHaveBeenCalledTimes(played);
+    } finally {
+      delete (HTMLTableRowElement.prototype as { offsetTop?: number })
+        .offsetTop;
+      motion.restore();
+    }
+  });
+
+  it("says the places gained without movement with reduced motion", async () => {
+    const motion = fakeMotion({ reduced: true });
+    layOut();
+    try {
+      await overtake();
+      expect(rows()[1][2]).toBe("12");
+      expect(motion.animate).not.toHaveBeenCalled();
+    } finally {
+      delete (HTMLTableRowElement.prototype as { offsetTop?: number })
+        .offsetTop;
+      motion.restore();
+    }
   });
 
   it("recovers what was missed while the connection was down", async () => {
