@@ -11,9 +11,11 @@ import type {
   Prediction,
   PredictionStatus,
 } from "@/lib/api/models";
+import { useOptionalAuth } from "@/lib/auth/auth-provider";
 import { useAnnouncer } from "@/lib/live/use-announcer";
 import { useTournamentStream } from "@/lib/live/use-tournament-stream";
 import { routes } from "@/lib/routes";
+import { addSeenResults } from "@/lib/seen-results";
 import { PredictionBadge } from "./prediction-badge";
 import {
   pickText,
@@ -107,6 +109,16 @@ export function MyPredictionsView({
   const [filter, setFilter] = useState<Filter>("all");
   const { message, announce } = useAnnouncer();
   const filterId = useId();
+  const userId = useOptionalAuth()?.user?.id;
+
+  // On screen now: not news for the recap of the home page
+  useEffect(() => {
+    if (userId && loaded.kind === "ready")
+      addSeenResults(
+        userId,
+        loaded.groups.flatMap((group) => group.predictions),
+      );
+  }, [userId, loaded]);
 
   const read = useCallback(
     () =>

@@ -1,5 +1,6 @@
 import type { IconName } from "@/components/brand/icon";
 import type { BracketMatch, Prediction } from "@/lib/api/models";
+import { isResolved } from "@/lib/seen-results";
 
 export type PredictionState =
   "open" | "soon" | "locked" | "correct" | "wrong" | "cancelled";
@@ -68,3 +69,35 @@ export const pointsText = (points: number) =>
 
 export const totalPoints = (predictions: Prediction[]) =>
   predictions.reduce((sum, { points }) => sum + points, 0);
+
+// The score of the match is the one predicted; an FFA lobby has none
+export const isExactScore = (
+  match: BracketMatch,
+  prediction: Prediction | undefined,
+): boolean =>
+  match.hasResult &&
+  !!prediction?.score?.every((score, i) => score === match.slots[i]?.score);
+
+/**
+ * What became of the user's predictions since it was last said, one
+ * sentence each; empty when no predicted match ended.
+ */
+export function announcePredictions(
+  before: Map<string, Prediction>,
+  after: Map<string, Prediction>,
+  matches: BracketMatch[],
+): string {
+  return [...after.values()]
+    .filter((p) => {
+      const old = before.get(p.match.id);
+      return isResolved(p) && !(old && isResolved(old));
+    })
+    .map((p) => {
+      const pick = `Ton pronostic sur ${p.match.label} est`;
+      if (p.status === "wrong") return `${pick} faux.`;
+      const match = matches.find((m) => m.id === p.match.id);
+      const exact = match && isExactScore(match, p) ? ", score exact" : "";
+      return `${pick} juste${exact}, ${pointsText(p.points)}.`;
+    })
+    .join(" ");
+}

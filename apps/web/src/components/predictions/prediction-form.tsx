@@ -12,11 +12,18 @@ import { api } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import type { BracketMatch, Prediction } from "@/lib/api/models";
 import { useApiForm } from "@/lib/forms/use-api-form";
+import { centerOf, useMotion, type Point } from "@/lib/motion";
 
 const labels = { teamId: "Vainqueur", score: "Score exact" };
 
 // A score left empty is sent as null, so the API says it is missing
 const toScore = (value: string) => (value === "" ? null : Number(value));
+
+// The dot of the picked team, if any
+const pickedDot = (formId: string) =>
+  document
+    .getElementById(formId)
+    ?.querySelector(".oc-pick__input:checked ~ .oc-pick-dot") ?? null;
 
 /**
  * A user's prediction on one match: the winner and, if they want, the
@@ -34,7 +41,8 @@ export function PredictionForm({
   match: BracketMatch;
   byPlacement?: boolean;
   prediction?: Prediction;
-  onSaved: (prediction: Prediction) => void;
+  // pickedAt: where the dot of the picked team is on the screen
+  onSaved: (prediction: Prediction, pickedAt: Point | null) => void;
   // The match locked, or changed, since the page loaded
   onRefused: () => void;
   onCancel: () => void;
@@ -43,6 +51,9 @@ export function PredictionForm({
   const errors = form.fieldErrors;
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  const motion = useMotion();
+  // The dot of the last team picked
+  const dotRef = useRef<Element | null>(null);
 
   useEffect(() => {
     formRef.current
@@ -50,7 +61,28 @@ export function PredictionForm({
         "input[type=radio]:checked, input[type=radio]",
       )
       ?.focus();
-  }, []);
+    dotRef.current = pickedDot(form.id);
+  }, [form.id]);
+
+  // The dot lands on the picked team, from the team picked before
+  function land() {
+    const dot = pickedDot(form.id);
+    if (!dot) return;
+    const before = dotRef.current;
+    dotRef.current = dot;
+    motion.stop();
+    if (before) motion.fly(centerOf(before), dot, 320);
+    else
+      motion.animate(
+        dot,
+        [
+          { opacity: 0, transform: "translateY(-24px) scale(1.6)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 320 },
+      );
+    motion.ring(dot, 40, { duration: 380, delay: before ? 320 : 160 });
+  }
 
   const submit = form.onSubmit(async (values) => {
     const scores = [toScore(values.score1), toScore(values.score2)];
@@ -67,7 +99,8 @@ export function PredictionForm({
             teamId: values.teamId,
             score: score ?? undefined,
           });
-      onSaved(saved);
+      const dot = pickedDot(form.id);
+      onSaved(saved, dot && centerOf(dot));
       return `Pronostic enregistré pour ${match.label}.`;
     } catch (caught) {
       if (
@@ -112,7 +145,9 @@ export function PredictionForm({
                   required
                   defaultChecked={prediction?.team?.id === team.id}
                   className="oc-pick__input"
+                  onChange={land}
                 />
+                <span className="oc-pick-dot" aria-hidden="true" />
                 <span className="oc-pick__name">{team.name}</span>
                 <span className="oc-pick__chosen" aria-hidden="true">
                   <Icon name="check" />

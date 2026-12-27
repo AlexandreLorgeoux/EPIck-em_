@@ -25,6 +25,7 @@ import { AuthProvider } from "@/lib/auth/auth-provider";
 import { expectNoAxeViolations } from "@/test/axe";
 import { ffa, onlyStage } from "@/test/bracket";
 import { FakeEventSource } from "@/test/fake-event-source";
+import { fakeMotion } from "@/test/motion";
 import { fakeApi, signedOut, user } from "@/test/fake-api";
 import { toastMessages, withToasts } from "@/test/toasts";
 import { PredictionBoard } from "./prediction-board";
@@ -548,6 +549,175 @@ describe("PredictionBoard", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Mes pronostics" }),
     );
+  });
+});
+
+describe("Prediction animations", () => {
+  let motion: ReturnType<typeof fakeMotion>;
+  afterEach(() => motion.restore());
+
+  // Match 1 goes from predicted to played, 2 – 1 for Alpha, live
+  async function resultComes(
+    before: Partial<Prediction>,
+    after: Partial<Prediction>,
+  ) {
+    const fake = signedIn([prediction(1, before)]);
+    const view = renderBoard();
+    await screen.findByRole("button", {
+      name: "Modifier mon pronostic, Match 1",
+    });
+    expect(motion.animate).not.toHaveBeenCalled();
+    fake.set("GET /tournaments/t1/bracket", [
+      200,
+      bracketOf(match(1, "played")),
+    ]);
+    fake.set("GET /me/predictions", [
+      200,
+      [prediction(1, { ...before, ...after, locked: true })],
+    ]);
+    act(() => FakeEventSource.last.change("2"));
+    return { fake, ...view };
+  }
+  const announced = () =>
+    screen.getByRole("status", { name: "Mises à jour" }).textContent;
+
+  it("moves the dot to the picked team, then to my prediction", async () => {
+    motion = fakeMotion();
+    signedIn([], { "POST /predictions": [201, prediction(1)] });
+    const { ui } = renderBoard();
+    await ui.click(await predictButton(1));
+    await ui.click(screen.getByRole("radio", { name: "Alpha" }));
+    expect(motion.moved()).toHaveLength(1);
+    expect(motion.moved()[0].closest("label")?.textContent).toContain("Alpha");
+    await ui.click(screen.getByRole("button", { name: "Enregistrer" }));
+    const edit = await screen.findByRole("button", {
+      name: "Modifier mon pronostic, Match 1",
+    });
+    expect(motion.moved().at(-1)?.closest("p")?.textContent).toBe(
+      "Mon pronostic : Alpha",
+    );
+    // The focus follows the page, not the movement
+    expect(document.activeElement).toBe(edit);
+  });
+
+  it("stamps a right winner when its result comes, once", async () => {
+    motion = fakeMotion();
+    const { fake, container } = await resultComes(
+      { score: [3, 1] },
+      { status: "correct", points: 3 },
+    );
+    await waitFor(() => expect(card(1).getByText("Juste")).toBeTruthy());
+    expect(motion.moved()[0].textContent).toBe("Juste");
+    expect(motion.drawn(".oc-motion-ring")).toBe(1);
+    expect(motion.drawn(".oc-pick-dot.oc-motion")).toBe(0);
+    expect(screen.queryByText("Score exact !")).toBeNull();
+    await waitFor(() =>
+      expect(announced()).toContain(
+        "Ton pronostic sur Match 1 est juste, 3 points.",
+      ),
+    );
+    await expectNoAxeViolations(container);
+
+    // Corrected twice, back to right: no second party
+    const calls = motion.animate.mock.calls.length;
+    for (const [version, status] of [
+      ["3", "wrong"],
+      ["4", "correct"],
+    ] as const) {
+      fake.set("GET /me/predictions", [
+        200,
+        [prediction(1, { score: [3, 1], status, locked: true })],
+      ]);
+      act(() => FakeEventSource.last.change(version));
+      await waitFor(() =>
+        expect(
+          card(1).getByText(status === "wrong" ? "Faux" : "Juste"),
+        ).toBeTruthy(),
+      );
+    }
+    expect(motion.animate).toHaveBeenCalledTimes(calls);
+  });
+
+  it("celebrates an exact score more", async () => {
+    motion = fakeMotion();
+    await resultComes({ score: [2, 1] }, { status: "correct", points: 5 });
+    await waitFor(() =>
+      expect(card(1).getByText("Score exact !")).toBeTruthy(),
+    );
+    expect(motion.drawn(".oc-pick-dot.oc-motion")).toBeGreaterThan(5);
+    await waitFor(() =>
+      expect(announced()).toContain(
+        "Ton pronostic sur Match 1 est juste, score exact, 5 points.",
+      ),
+    );
+  });
+
+  it("waits until the match is on screen", async () => {
+    motion = fakeMotion();
+    let scrollTo = () => {};
+    const disconnect = jest.fn();
+    window.IntersectionObserver = class {
+      constructor(seen: (entries: { isIntersecting: boolean }[]) => void) {
+        scrollTo = () => seen([{ isIntersecting: true }]);
+        // What a browser says first, for an element out of sight
+        seen([{ isIntersecting: false }]);
+      }
+      observe() {}
+      disconnect = disconnect;
+    } as unknown as typeof IntersectionObserver;
+    try {
+      await resultComes({ score: [2, 1] }, { status: "correct", points: 5 });
+      // The result itself does not wait
+      await waitFor(() =>
+        expect(card(1).getByText("Score exact !")).toBeTruthy(),
+      );
+      expect(motion.animate).not.toHaveBeenCalled();
+      scrollTo();
+      expect(motion.drawn(".oc-pick-dot.oc-motion")).toBeGreaterThan(5);
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      delete (window as { IntersectionObserver?: unknown })
+        .IntersectionObserver;
+    }
+  });
+
+  it("stays quiet for a wrong prediction", async () => {
+    motion = fakeMotion();
+    await resultComes({ team: bravo }, { status: "wrong" });
+    await waitFor(() => expect(card(1).getByText("Faux")).toBeTruthy());
+    expect(motion.animate).toHaveBeenCalledTimes(1);
+    expect(motion.drawn()).toBe(0);
+    await waitFor(() =>
+      expect(announced()).toContain("Ton pronostic sur Match 1 est faux."),
+    );
+  });
+
+  it("does not play again for a result that is already there", async () => {
+    motion = fakeMotion();
+    signedIn([
+      prediction(3, {
+        score: [2, 1],
+        locked: true,
+        status: "correct",
+        points: 5,
+      }),
+    ]);
+    renderBoard();
+    await waitFor(() =>
+      expect(card(3).getByText("Score exact !")).toBeTruthy(),
+    );
+    expect(motion.animate).not.toHaveBeenCalled();
+  });
+
+  it("shows the same without movement with reduced motion", async () => {
+    motion = fakeMotion({ reduced: true });
+    await resultComes({ score: [2, 1] }, { status: "correct", points: 5 });
+    await waitFor(() =>
+      expect(card(1).getByText("Score exact !")).toBeTruthy(),
+    );
+    expect(card(1).getByText(/5 points/)).toBeTruthy();
+    expect(motion.animate).not.toHaveBeenCalled();
+    expect(motion.drawn()).toBe(0);
   });
 });
 
