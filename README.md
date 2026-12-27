@@ -32,6 +32,11 @@ suisse, FFA), à moitié joués, avec des pronostics. Tout est fictif. Le relanc
 repart de zéro sans rien dupliquer. Détails :
 [docs/database-schema.md](./docs/database-schema.md#demo-data).
 
+Pour voir les animations des pronostics, en local seulement : `docker compose
+up --build -d`, `npm ci`, `npm run build -w apps/api`, puis
+`npm run demo:animations`. La commande crée un tournoi fictif, donne le compte
+à utiliser et entre un résultat à chaque appui sur Entrée.
+
 | Compte | Rôle | Mot de passe en local | En production |
 | --- | --- | --- | --- |
 | `admin@demo.oracup.test` | admin : saisie des résultats | `oracup-admin-demo` | `DEMO_ADMIN_PASSWORD` |
