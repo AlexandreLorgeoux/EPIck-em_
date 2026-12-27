@@ -4,6 +4,10 @@ import { pointsText } from "@/components/predictions/prediction-text";
 // "1er", "2e"
 export const rankText = (rank: number) => (rank === 1 ? "1er" : `${rank}e`);
 
+// "1 place gagnée", "2 places gagnées"
+export const placesText = (places: number) =>
+  places > 1 ? `${places} places gagnées` : `${places} place gagnée`;
+
 const placeText = ({ rank, points }: LeaderboardEntry) =>
   `Tu es ${rankText(rank)} avec ${pointsText(points)}.`;
 
