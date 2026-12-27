@@ -57,7 +57,10 @@ Oracup organise des tournois, importe ceux de la communauté et fait pronostique
 
 ## Mouvement
 
-- Un seul mouvement : la pulsation du point du badge En direct.
+- En continu, un seul mouvement : la pulsation du point du badge En direct.
+- Aux moments forts d'un pronostic, un mouvement court (moins d'une seconde), joué une fois : pronostic enregistré, résultat juste, score exact, dépassement au classement, récap au retour. Un pronostic faux reste discret.
+- La pastille du pronostic est jaune, toujours cerclée de `on-signal`. Le cercle qui part d'elle est en `brand`, jamais en `signal`.
+- La page montre tout de suite son état final : un mouvement ne retarde aucune information, ne bloque aucun clic et ne déplace pas le focus.
 - Respecte `prefers-reduced-motion` : sans préférence de réduction seulement, l'animation joue. Sinon le point reste fixe.
 - Les mises à jour en direct d'un score ou d'un classement s'annoncent aux lecteurs d'écran par une zone `aria-live="polite"`, sans submerger.
 

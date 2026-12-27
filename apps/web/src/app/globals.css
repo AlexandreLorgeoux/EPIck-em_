@@ -481,3 +481,60 @@ label.oc-btn:has(input:focus-visible) {
   outline: var(--stroke-focus) solid var(--focus);
   outline-offset: 2px;
 }
+
+/* The dot of the user's prediction (docs/CHARTE.md, Mouvement): signal
+   yellow, always ringed so it shows on a light surface. In the form it is
+   on the picked team only. */
+.oc-pick-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--on-signal);
+  border-radius: 50%;
+  background: var(--signal);
+  vertical-align: -2px;
+}
+.oc-pick > .oc-pick-dot {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  opacity: 0;
+}
+.oc-pick > .oc-pick__input:checked ~ .oc-pick-dot {
+  opacity: 1;
+}
+.oc-pick > .oc-pick-dot ~ .oc-pick__name {
+  padding-right: 24px;
+}
+
+/* Drawn over the page for one movement (lib/motion.ts) */
+.oc-motion {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.oc-motion-ring {
+  border: 3px solid var(--brand);
+  border-radius: 50%;
+}
+
+/* The lines of the recap come one after the other */
+@media (prefers-reduced-motion: no-preference) {
+  .oc-recap > li {
+    animation: oc-recap-in 320ms ease-out backwards;
+  }
+  .oc-recap > li:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  .oc-recap > li:nth-child(3) {
+    animation-delay: 240ms;
+  }
+}
+@keyframes oc-recap-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
