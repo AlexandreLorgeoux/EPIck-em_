@@ -5,6 +5,7 @@
     "apps/*"
   ],
   "scripts": {
+    "demo:animations": "node demo/animations.mjs",
     "dev:web": "npm run dev -w apps/web",
     "dev:api": "npm run start:dev -w apps/api",
     "build": "npm run build --workspaces",
