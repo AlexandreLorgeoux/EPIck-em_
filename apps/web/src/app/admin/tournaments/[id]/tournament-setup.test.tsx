@@ -103,6 +103,32 @@ const listed = () =>
     .map((item) => item.firstChild?.textContent);
 
 describe("TournamentSetup", () => {
+  it("says an imported tournament is read-only, and offers no change", async () => {
+    const { container } = setup([entry("Alpha"), entry("Bravo")], {
+      ...draft,
+      status: "published",
+      origin: "imported",
+      readOnly: true,
+      source: {
+        name: "startgg",
+        label: "start.gg",
+        url: "https://www.start.gg/tournament/coupe-test",
+      },
+    });
+    const note = await screen.findByRole("note");
+    expect(note.textContent).toMatch(/importé de start.gg/);
+    expect(
+      within(note)
+        .getByRole("link", { name: /start.gg/ })
+        .getAttribute("href"),
+    ).toBe("https://www.start.gg/tournament/coupe-test");
+    expect(note.textContent).toMatch(/seulement régler le barème/);
+    // Nothing to add, seed or publish
+    expect(screen.queryByLabelText("Équipe à ajouter")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    await expectNoAxeViolations(container);
+  });
+
   it("shows the status in words", async () => {
     setup([]);
     const status = await screen.findByText("Statut :");
