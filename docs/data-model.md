@@ -101,7 +101,8 @@ Not all raw data can be append-only. This table says what is allowed, so nobody 
 | SourceImport, SourceRecord | Records never. An import row only moves forward (previewed, running, then succeeded or failed, possibly undone). | New import. |
 | ManualResolution, ResultDeclaration | Never. | New version, or a new declaration. |
 | Registration | Yes (status, seed). | `AuditLog` and an `OutboxEvent`. |
-| Prediction, Answer, BracketPick | Yes, until the question or the stage locks. After that, never. | `AuditLog`. |
+| Prediction, BracketPick | Yes, until the match or the stage locks. After that, never. | `AuditLog`. |
+| Answer | Never: a change before the lock is a new version. | New version of `Answer`. |
 | Dispute | Only its status and decision. | `AuditLog`. |
 | RegistrationMember | Yes, until check-in closes. | `AuditLog`. |
 
@@ -584,6 +585,8 @@ The slot says **where the participant comes from**. The participant itself is de
 
 `admin_status`, `voided_*` are **raw inputs** (a human decision). They are the only raw fields stored on a setup table, and changes are written to `AuditLog`.
 
+> **As built (ticket #145).** `points` is on the question itself, instead of a `scoring_rule_id`, and `kind` stays on the template. The subject is a real reference rather than `resolver_params`: `registration_id` (whose final place) or `stat_id` (which statistic). `voided_at` alone says whether the question is cancelled. `match_id`, `stage_id`, `opens_at`, `resolve_by` and `on_missing_data` are not stored: no template needs them yet. The lock is described in [database-schema.md](./database-schema.md#pickem-questions).
+
 #### QuestionOption
 
 | Field | Type | Meaning |
@@ -738,6 +741,8 @@ Answered requests are kept, so the player sees the answer in their player space.
 | requires | jsonb | Data the template needs to be resolvable (`{"stat_value_kind":"choice"}`, `{"round_stats":true}`). The builder compares it to the tournament's data and offers only resolvable questions. |
 | params_schema | jsonb | Parameters the administrator fills in (statistic, thresholds). |
 
+> **As built (ticket #145).** Adds `picks` (how many options an answer picks: two finalists) and `position`; `params_schema` is not stored, as the code knows what each template asks for.
+
 #### Badge
 
 | Field | Type | Meaning |
@@ -858,6 +863,8 @@ Scores are in `RoundScore`, one row per slot, so that a round can have any numbe
 | submitted_at | timestamptz | Server time of the last accepted change. Used by tie-breaks. |
 
 An answer can change until `Question.locks_at`. The check is done in the database (trigger comparing `now()` to `locks_at`), not only in the API.
+
+> **As built (ticket #145).** Append-only instead of updated in place: `version` is unique with the question and the user, and the highest one counts. The answer names its `user_id` directly, since `prediction` is a match prediction, and its options are in `answer_choice`, one row per option. The lock is checked by the API, as it can depend on the first match concerned; triggers keep answers append-only and answered questions frozen.
 
 #### ManualResolution
 

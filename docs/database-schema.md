@@ -64,6 +64,18 @@ erDiagram
   registration ||--o{ prediction : "is picked in"
   tournament ||--o| scoring_config : "scores with"
   user |o--o{ scoring_config : "last changed"
+
+  question_template ||--o{ question : "is built from"
+  tournament ||--o{ question : asks
+  registration |o--o{ question : "is about"
+  game_stat |o--o{ question : "is about"
+  user |o--o{ question : cancelled
+  question ||--o{ question_option : offers
+  registration |o--o{ question_option : "stands for"
+  question ||--o{ answer : "answered by"
+  user ||--o{ answer : gives
+  answer ||--o{ answer_choice : picks
+  question_option ||--o{ answer_choice : "picked in"
   tournament ||--o{ score_audit_log : "logs changes of"
   match |o--o{ score_audit_log : concerns
   user |o--o{ score_audit_log : "acted in"
@@ -261,6 +273,48 @@ erDiagram
     timestamptz updated_at
     timestamptz resolved_at
   }
+  question_template {
+    uuid id PK
+    text code UK
+    text name
+    enum kind "most_chosen, ranking, number_total"
+    int picks
+    jsonb requires
+    int position UK
+  }
+  question {
+    uuid id PK
+    uuid tournament_id FK
+    uuid template_id FK
+    text prompt
+    int points
+    timestamptz locks_at "null: first match concerned"
+    uuid registration_id FK
+    uuid stat_id FK
+    timestamptz created_at
+    timestamptz voided_at
+    text voided_reason
+    uuid voided_by FK
+  }
+  question_option {
+    uuid id PK
+    uuid question_id FK
+    int position
+    text label
+    uuid registration_id FK
+    jsonb condition
+  }
+  answer {
+    uuid id PK
+    uuid question_id FK
+    uuid user_id FK
+    int version
+    timestamptz submitted_at
+  }
+  answer_choice {
+    uuid answer_id PK
+    uuid option_id PK
+  }
   scoring_config {
     uuid tournament_id PK
     int points_correct_pick
@@ -293,13 +347,13 @@ erDiagram
 
 Every table is one of the kinds defined in [data-model.md, section 3](./data-model.md#3-raw-setup-derived-history).
 
-| Kind     | Tables                                                                                                                                 | Who writes                                                               |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Setup    | `game`, `game_stat`, `source`, `user`, `tournament`, `stage`, `team`, `player`, `team_member`, `match`, `match_slot`, `scoring_config` | The API, on organizer actions                                            |
-| Raw      | `registration`, `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`, `prediction` (pick and exact score)      | The API, on result entry, import or a user's prediction                  |
-| Derived  | `slot_assignment`, `match_outcome`, and the outcome columns of `prediction` (`status`, `points`, `resolved_at`)                        | The recalculation job only                                               |
-| History  | `score_audit_log`                                                                                                                      | The API, on each change that moves points; never edited                  |
-| Sessions | `session`                                                                                                                              | The API, on sign-in, refresh and sign-out (outside the data model kinds) |
+| Kind     | Tables                                                                                                                                                                                                                 | Who writes                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Setup    | `game`, `game_stat`, `source`, `user`, `tournament`, `stage`, `team`, `player`, `team_member`, `match`, `match_slot`, `scoring_config`, `question_template` (written by the migrations), `question`, `question_option` | The API, on organizer actions                                            |
+| Raw      | `registration`, `match_result`, `match_result_entrant`, `round`, `round_score`, `round_stat`, `prediction` (pick and exact score), `answer`, `answer_choice`                                                           | The API, on result entry, import or a user's prediction                  |
+| Derived  | `slot_assignment`, `match_outcome`, and the outcome columns of `prediction` (`status`, `points`, `resolved_at`)                                                                                                        | The recalculation job only                                               |
+| History  | `score_audit_log`                                                                                                                                                                                                      | The API, on each change that moves points; never edited                  |
+| Sessions | `session`                                                                                                                                                                                                              | The API, on sign-in, refresh and sign-out (outside the data model kinds) |
 
 A match slot says **where** its participant comes from (seed 3, winner of match 5). Who actually sits there is derived (`slot_assignment`), so correcting a result moves the bracket without touching the setup.
 
@@ -321,6 +375,9 @@ These rules live in the migration, not only in the API code:
 | An exact score has both sides, and no score or points is negative                                               | `CHECK` constraints on `prediction` and `scoring_config`                                                                                                                                                        |
 | A prediction is inserted `pending`; its status, points and resolution date change only in the recalculation     | Trigger `guard_prediction_outcome`, same `app.recompute` setting as derived tables                                                                                                                              |
 | The score audit log is never edited or deleted                                                                  | Trigger `reject_history_mutation` on `score_audit_log`; the same `app.purge` exception for the demo reset                                                                                                       |
+| An answered question never changes, except to be cancelled                                                      | Trigger `guard_answered_question` on `question`                                                                                                                                                                 |
+| Answers are never edited: a change is a new version                                                             | Trigger `reject_history_mutation` on `answer` and `answer_choice`, with the `app.purge` exception, and a unique index on `answer (question_id, user_id, version)`                                               |
+| A question is worth 1 to 100 points, and a cancelled one gives its reason                                       | `CHECK` constraints on `question`                                                                                                                                                                               |
 
 Writing derived rows from the job, with Prisma:
 
@@ -341,7 +398,7 @@ The API shows a `status` of `draft`, `published`, `running` or `finished`, but o
 
 ## Duplicating a tournament
 
-`POST /tournaments/:id/duplicate` (ticket #114, admin, owner only) creates a new draft for the next edition, with an optional `name` (3 to 80 characters, "Copie de <source>" by default, cut to 80) and its own slug. It copies the game, `description`, `rulesText`, the place, the time zone, the registration settings (`visibility`, `capacity`, `registrationMode`, team sizes), the participant kind and the `scoring_config`, and sets `duplicated_from_id`. It copies no dates, registrations, invitations, stages, matches, results, predictions or audit entries, and never changes the source. An admin who does not own the source gets a 403 (`Only the owner of this tournament can duplicate it`).
+`POST /tournaments/:id/duplicate` (ticket #114, admin, owner only) creates a new draft for the next edition, with an optional `name` (3 to 80 characters, "Copie de <source>" by default, cut to 80) and its own slug. It copies the game, `description`, `rulesText`, the place, the time zone, the registration settings (`visibility`, `capacity`, `registrationMode`, team sizes), the participant kind and the `scoring_config`, and sets `duplicated_from_id`. It copies no dates, registrations, invitations, stages, matches, results, predictions, Pick'em questions or audit entries, and never changes the source. An admin who does not own the source gets a 403 (`Only the owner of this tournament can duplicate it`).
 
 The stages need the teams, so they are not copied: `GET /tournaments/:id/bracket/plan` (admin) gives `{ source, plan }`, the settings of the tournament's own stages once its bracket exists, or else those of the tournament it was copied from (`source` is then `{ id, name }`). `plan` has the shape `POST /tournaments/:id/bracket` takes: `format`, `seeding`, `bestOf` (of the first round), and as the format needs `grandFinalReset`, `rounds`, `groups`, `points`, `lobbySize`, `placementPoints`, `cuts` and `finalStage` (`format`, `seeding`, `bestOf`, `perGroup`, `grandFinalReset`); null when there is no stage. Named templates (`is_template`) are not used yet.
 
@@ -555,6 +612,39 @@ The version of a tournament is the id of its latest `score_audit_log` entry, so 
 - `scoring_config`: the points of a tournament. A correct pick in round r is worth `points_correct_pick + (r - 1) * round_increment`, plus `exact_score_bonus` for the exact score. Without a row, the defaults apply: 3, 2 and 1. It is removed with a deleted draft.
 - `score_audit_log`: who did what that moves points, when, with the old and new values as JSON snapshots and the reason of a correction.
 
+## Pick'em questions
+
+Ticket #145, module `apps/api/src/questions`; the rules are pure functions in `apps/api/src/engine/questions.ts`. Resolution and points earned come with ticket #146: until then an answer is worth nothing yet, and the ranking ignores it.
+
+The rows of `question_template` are written by the migrations. `requires` says what a tournament must have for the question to be resolvable:
+
+| Template             | Question                                    | Options                                                                  | Requires                                                                                   |
+| -------------------- | ------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `tournament_winner`  | Who wins                                    | The participants                                                         | `singleRanking`: one final order (not several groups with nothing after them)              |
+| `finalists`          | The two finalists (2 picks)                 | The participants                                                         | `finalMatch`: the last stage is a bracket of more than 2                                   |
+| `final_place`        | The place of one participant                | The places, those a bracket does not separate together ("3e à 4e place") | `singleRanking`                                                                            |
+| `last_round_matches` | How many matches go to their last round     | Counts, or ranges past 6                                                 | `bestOf`: matches in a best of 3 or more                                                   |
+| `most_chosen_stat`   | The most frequent value of a game statistic | The values of the statistic                                              | `choiceStat`: a visible `choice` statistic, in duels, on a tournament that is not imported |
+
+Every template needs the bracket: participants and matches are fixed from then on. The options are fixed when the question is created.
+
+**Lock.** A question takes answers until `locks_at`, or until the first match concerned starts or has a result, whichever comes first, by the server clock. The matches concerned are all of them, those of the participant for `final_place`, or those in a best of 3 or more for `last_round_matches`. An admin can lock a question earlier, never later: nobody answers knowing part of the results. The lock follows the schedule when it changes.
+
+**Changes.** The points and the lock change, and the question can be deleted, until someone answers; a trigger refuses it afterwards. Then it can only be cancelled (`voided_at`, with a reason shown to everyone). A change locks the question's row, so it cannot cross an answer.
+
+**Answers** are append-only: changing one adds a version, and the highest counts. An admin does not answer on a tournament they own (#108).
+
+| Endpoint                                  | Access    | Does                                                                            |
+| ----------------------------------------- | --------- | ------------------------------------------------------------------------------- |
+| `GET /tournaments/:id/questions`          | public    | The questions with their options and lock                                       |
+| `GET /tournaments/:id/question-templates` | admin     | The templates the tournament can resolve and not started yet                    |
+| `POST /tournaments/:id/questions`         | admin     | `{ template, participantId?, statId?, points, locksAt? }`, points from 1 to 100 |
+| `PATCH /questions/:id`                    | admin     | `{ points?, locksAt? }`; 409 once answered                                      |
+| `DELETE /questions/:id`                   | admin     | 409 once answered                                                               |
+| `POST /questions/:id/cancel`              | admin     | `{ reason }`                                                                    |
+| `PUT /questions/:id/answer`               | signed in | `{ optionIds }`; 409 with `code: question_locked` and a `reason` once locked    |
+| `GET /me/answers?tournament=`             | signed in | The user's current answers, with their questions                                |
+
 ## Demo data
 
 `npm run db:seed -w apps/api` replaces the demo in the database in `DATABASE_URL` (ticket #88). Everything is fictitious: invented games, animal teams, pseudonyms and `.test` addresses. Teams and players are written directly, as an import does; the rest goes through the API services (`apps/api/src/seed/demo.ts`), so it follows the same rules as the admin screens; only the match times are written directly, since the schedule service refuses a time already passed.
@@ -585,7 +675,7 @@ With Docker, after `docker compose up`: `docker compose --profile demo run --rm 
 
 Left out of the sprint 2 slice, to be added with the tickets that need them:
 
-- Tables: `season`, `station`, `source_import`, `source_record`, `dispute`, the Pick'em questions of the data model (`question`, `answer`, `bracket_pick`), leaderboards (sprint 3 computes the ranking from `prediction.points`) and recalculation history (`outbox_event`, `recompute_run`).
+- Tables: `season`, `station`, `source_import`, `source_record`, `dispute`, `bracket_pick`, the resolution of the Pick'em questions (`question_resolution`, `answer_score`, `manual_resolution`, ticket #146), leaderboards (sprint 3 computes the ranking from `prediction.points`) and recalculation history (`outbox_event`, `recompute_run`).
 - Columns pointing to those tables: `tournament.season_id`, `match.station_id`, `match_slot.feeder_pool_id`, `registration.source_record_id`, `match_result.source_record_id`, `match_result.dispute_id`.
 - A separate database role for the API (section 6.7 of the data model). The triggers already block writes to derived tables.
 

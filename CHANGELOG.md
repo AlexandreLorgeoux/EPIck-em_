@@ -69,6 +69,12 @@ each sprint.
 - Prediction animations: a saved prediction, a right pick, an exact score and
   a place gained in the ranking are animated, and "Pendant ton absence" sums
   up on the home page the results missed since the last visit (#137).
+- Pick'em questions: an admin asks them from five templates (winner,
+  finalists, final place of a participant, matches decided in their last
+  round, most frequent choice of a game statistic), only those the tournament
+  can resolve, with their points and lock; signed-in users answer until the
+  lock on the new "Pick'em" tab and find their answers in "Mes pronostics"
+  (#145).
 
 ### Changed
 
@@ -87,6 +93,8 @@ each sprint.
   only when its content overflows.
 - The login form moves focus to the first invalid field, and the shared field
   wrapper keeps its label, hint and error linked for screen readers (#118).
+- The schedule of a tournament shows on its setup page as soon as the bracket is
+  generated, without reloading the page.
 - Cancelled predictions no longer count in the "Bons pronostics" total of the
   tournament and overall leaderboards (#109).
 
