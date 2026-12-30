@@ -37,6 +37,8 @@ describe('Demo seed (e2e)', () => {
     users: await prisma.user.count(),
     results: await prisma.matchResult.count(),
     predictions: await prisma.prediction.count(),
+    questions: await prisma.question.count(),
+    answers: await prisma.answer.count(),
     audit: await prisma.scoreAuditLog.count(),
   });
 
@@ -44,10 +46,30 @@ describe('Demo seed (e2e)', () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
     summary = await seedDemo(app);
-  });
+    // The whole demo: close to the default 10 s on a slow machine
+  }, 20_000);
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("asks Pick'em questions, answered or still open", async () => {
+    const res = await Promise.all(
+      [slugOf(0), slugOf(1)].map(async (slug) => {
+        const { id } = await bySlug(slug);
+        return (await request(server()).get(`/tournaments/${id}/questions`))
+          .body as { template: string; answered: boolean; lock: object }[];
+      }),
+    );
+    expect(res[0]).toMatchObject([
+      { template: 'final_place', answered: false, lock: { reason: null } },
+    ]);
+    expect(res[1].map((q) => q.template)).toEqual([
+      'tournament_winner',
+      'finalists',
+      'most_chosen_stat',
+    ]);
+    expect(res[1].every((q) => q.answered)).toBe(true);
   });
 
   it('creates a running tournament of each format', async () => {
@@ -249,5 +271,6 @@ describe('Demo seed (e2e)', () => {
     await expect(prisma.matchResult.deleteMany()).rejects.toThrow(
       /append-only/,
     );
-  });
+    // The whole demo again: longer than the default 5 s on a slow machine
+  }, 20_000);
 });

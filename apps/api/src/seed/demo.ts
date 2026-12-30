@@ -3,6 +3,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { PasswordService } from '../auth/password.service.js';
 import { GamesService } from '../games/games.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { QuestionsService } from '../questions/questions.service.js';
 import { TeamsService } from '../teams/teams.service.js';
 import { BracketService } from '../tournaments/bracket.service.js';
 import type { GenerateBracketDto } from '../tournaments/dto/generate-bracket.dto.js';
@@ -96,6 +97,7 @@ async function context(app: INestApplicationContext) {
     results: get(MatchResultsService),
     placements: get(MatchPlacementsService),
     rounds: get(SwissRoundsService),
+    questions: get(QuestionsService),
     admin: { id: organizer.id, role: 'admin' } as AuthUser,
     // Who predicts: the synthetic users, and the demo spectator once
     // it exists, so "Mes pronostics" is filled when signing in
@@ -245,6 +247,54 @@ async function predict(demo: Demo, matches: OpenMatch[], score?: Score) {
     }
   }
   return count;
+}
+
+// Asks the Pick'em questions about the whole tournament, before its first
+// result, and answers them for everybody.
+async function askQuestions(demo: Demo, tournamentId: string) {
+  const { templates } = await demo.questions.offers(tournamentId, demo.admin);
+  for (const { template, stats } of templates) {
+    if (template === 'final_place') continue;
+    const question = await demo.questions.create(
+      tournamentId,
+      { template, statId: stats[0]?.id, points: 5 },
+      demo.admin,
+    );
+    const answers = await demo.prisma.answer.createManyAndReturn({
+      data: demo.predictors.map((userId) => ({
+        questionId: question.id,
+        userId,
+        version: 1,
+      })),
+      select: { id: true },
+    });
+    await demo.prisma.answerChoice.createMany({
+      data: answers.flatMap(({ id: answerId }) => {
+        const left = question.options.map((o) => o.id);
+        return Array.from({ length: question.picks }, () => ({
+          answerId,
+          optionId: left.splice(Math.floor(demo.draw() * left.length), 1)[0],
+        }));
+      }),
+    });
+  }
+}
+
+// One question still open, that nobody answered: the place of a team that
+// has not played yet
+async function askOpenQuestion(demo: Demo, tournamentId: string) {
+  const { templates } = await demo.questions.offers(tournamentId, demo.admin);
+  const place = templates.find((t) => t.template === 'final_place');
+  if (!place) return;
+  await demo.questions.create(
+    tournamentId,
+    {
+      template: 'final_place',
+      participantId: place.participants[0].id,
+      points: 5,
+    },
+    demo.admin,
+  );
 }
 
 // The better seed wins about two times in three
@@ -427,6 +477,7 @@ async function groupsThenFinal(demo: Demo): Promise<Played> {
       finalStage: { format: 'double_elim', seeding: 'auto', perGroup: 2 },
     },
   });
+  await askQuestions(demo, created.id);
   let predictions = 0;
   let results = 0;
   const play = async (matches: OpenMatch[]) => {
@@ -574,6 +625,7 @@ export async function seedDemo(
   }
   const single = await singleElimination(demo, 2);
   await schedule(demo, single.id);
+  await askOpenQuestion(demo, single.id);
   const tournaments = [
     {
       slug: single.slug,
