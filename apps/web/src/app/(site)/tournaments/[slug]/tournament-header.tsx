@@ -50,6 +50,19 @@ export async function TournamentHeader({ slug }: { slug: string }) {
         <p className="text-ink-soft break-words">
           {venueText(tournament)} · {participantsText(tournament)}
         </p>
+        {tournament.source && (
+          <p className="text-ink-soft">
+            Tournoi importé de{" "}
+            <a
+              href={tournament.source.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline underline-offset-4"
+            >
+              {tournament.source.label} (nouvel onglet)
+            </a>
+          </p>
+        )}
         {tournament.description && (
           <p className="body-lg max-w-3xl">{tournament.description}</p>
         )}

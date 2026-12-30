@@ -41,6 +41,9 @@ const tournament: Tournament = {
   timezone: "Europe/Paris",
   status: "running",
   owner: { id: "u0", displayName: "admin" },
+  origin: "internal",
+  readOnly: false,
+  source: null,
 };
 
 const ranking: Leaderboard = {

@@ -133,6 +133,22 @@ export function RegistrationPanel({
   }
 
   const invited = !!inviteToken;
+  // An imported tournament is only followed: its entrants come from its source
+  if (tournament.readOnly) {
+    return (
+      <section aria-labelledby="rules-heading" className="flex flex-col gap-3">
+        <h2 id="rules-heading" className="title">
+          Inscription
+        </h2>
+        <p>
+          Ce tournoi a été importé
+          {tournament.source ? ` de ${tournament.source.label}` : ""} : on ne
+          s&apos;y inscrit pas ici, ses participants viennent de la source. Tu
+          peux le suivre et pronostiquer sur ses matchs.
+        </p>
+      </section>
+    );
+  }
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="rules-heading" className="flex flex-col gap-3">

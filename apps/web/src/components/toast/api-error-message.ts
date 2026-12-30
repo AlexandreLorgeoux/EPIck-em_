@@ -24,6 +24,18 @@ export function apiErrorMessage(
   if (caught.code === "prediction_locked") {
     return lockedPrediction[caught.reason ?? ""] ?? lockedPrediction.started;
   }
+  if (caught.code === "read_only") {
+    return "Ce tournoi vient d'une autre source : ses participants, son arbre, ses horaires et ses résultats ne se modifient pas ici. Tu peux seulement régler le barème des pronostics.";
+  }
+  if (caught.code === "not_configured") {
+    return "L'import n'est pas configuré sur ce serveur : la clé d'accès à la source manque. Préviens la personne qui gère le serveur.";
+  }
+  if (caught.code === "rate_limited") {
+    return "La source limite le nombre de demandes. Réessaie dans une minute.";
+  }
+  if (caught.code === "unreachable" || caught.code === "refused") {
+    return "La source ne répond pas comme prévu. Réessaie dans un instant.";
+  }
   if (caught.status === 401) {
     return "Ta session a expiré : reconnecte-toi pour continuer.";
   }

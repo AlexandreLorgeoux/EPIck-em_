@@ -34,6 +34,9 @@ const draft: Tournament = {
   timezone: "Europe/Paris",
   status: "draft",
   owner: { id: "u1", displayName: "admin" },
+  origin: "internal",
+  readOnly: false,
+  source: null,
 };
 
 const rules: RegistrationSummary = {

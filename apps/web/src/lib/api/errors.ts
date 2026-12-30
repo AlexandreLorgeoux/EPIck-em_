@@ -6,6 +6,8 @@ interface ErrorBody {
   errors?: Record<string, string[]>;
   code?: string;
   reason?: string;
+  // Problems of an import the API refused (422), one by one
+  issues?: unknown[];
 }
 
 export class ApiError extends Error {
@@ -18,6 +20,7 @@ export class ApiError extends Error {
     // Machine-readable kind of error, when the API gives one
     readonly code?: string,
     readonly reason?: string,
+    readonly issues: unknown[] = [],
   ) {
     super(messages[0] ?? `The request failed (status ${status})`);
     this.name = "ApiError";
@@ -46,6 +49,7 @@ export class ApiError extends Error {
       body.errors ?? {},
       body.code,
       body.reason,
+      body.issues,
     );
   }
 

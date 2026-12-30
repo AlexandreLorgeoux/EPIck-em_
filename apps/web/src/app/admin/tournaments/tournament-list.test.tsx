@@ -27,6 +27,9 @@ const tournament = (name: string, status: Tournament["status"]) =>
     timezone: "Europe/Paris",
     status,
     owner: { id: "u1", displayName: "admin" },
+    origin: "internal",
+    readOnly: false,
+    source: null,
   }) satisfies Tournament;
 
 describe("TournamentList", () => {

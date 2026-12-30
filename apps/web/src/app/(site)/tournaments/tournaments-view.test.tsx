@@ -28,6 +28,9 @@ const base: Tournament = {
   timezone: "Europe/Paris",
   status: "running",
   owner: { id: "u1", displayName: "Organisatrice" },
+  origin: "internal",
+  readOnly: false,
+  source: null,
 };
 
 const tournaments: Tournament[] = [

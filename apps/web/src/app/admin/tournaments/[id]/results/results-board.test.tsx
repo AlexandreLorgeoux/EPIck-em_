@@ -40,6 +40,9 @@ const tournament: Tournament = {
   timezone: "Europe/Paris",
   status: "running",
   owner: { id: "u1", displayName: "admin" },
+  origin: "internal",
+  readOnly: false,
+  source: null,
 };
 
 const slot = (
