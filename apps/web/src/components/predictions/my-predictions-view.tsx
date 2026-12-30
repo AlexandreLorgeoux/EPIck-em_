@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ErrorMessage } from "@/components/messages";
+import { QuestionBadge } from "@/components/questions/question-badge";
+import {
+  answerText,
+  questionState,
+} from "@/components/questions/question-text";
 import { buttonClass } from "@/components/styles";
 import { apiErrorMessage } from "@/components/toast/api-error-message";
 import { api } from "@/lib/api/client";
 import type {
   Leaderboard,
+  MyAnswer,
   Prediction,
   PredictionStatus,
 } from "@/lib/api/models";
@@ -37,6 +43,8 @@ const filters: { value: Filter; label: string }[] = [
 interface Group {
   tournament: Prediction["tournament"];
   predictions: Prediction[];
+  // Answers to its Pick'em questions
+  answers: MyAnswer[];
   // The user's place in the tournament leaderboard; null when unknown
   rank: number | null;
 }
@@ -46,24 +54,41 @@ type Loaded =
   | { kind: "error"; message: string }
   | { kind: "ready"; groups: Group[] };
 
-// Each tournament's predictions, newest tournament first (the API gives
+// An answer waits for its result, unless its question is cancelled
+const answerStatus = ({ question }: MyAnswer): PredictionStatus =>
+  questionState(question) === "cancelled" ? "cancelled" : "pending";
+
+const statusesOf = (group: Group) => [
+  ...group.predictions.map((p) => p.status),
+  ...group.answers.map(answerStatus),
+];
+
+// Each tournament's predictions and answers, newest tournament first (the API gives
 // the oldest first), with the user's rank
 async function load(tournament?: string): Promise<Group[]> {
-  const predictions = await api.get<Prediction[]>("/me/predictions", {
-    query: tournament ? { tournament } : undefined,
-  });
+  const query = tournament ? { tournament } : undefined;
+  const [predictions, answers] = await Promise.all([
+    api.get<Prediction[]>("/me/predictions", { query }),
+    api.get<MyAnswer[]>("/me/answers", { query }),
+  ]);
   const groups = new Map<string, Group>();
-  for (const prediction of predictions) {
-    const { id } = prediction.tournament;
-    const group = groups.get(id) ?? {
-      tournament: prediction.tournament,
+  const groupOf = (of: Prediction["tournament"]) => {
+    const group = groups.get(of.id) ?? {
+      tournament: of,
       predictions: [],
+      answers: [],
       rank: null,
     };
-    group.predictions.push(prediction);
-    groups.set(id, group);
-  }
-  const list = [...groups.values()].reverse();
+    groups.set(of.id, group);
+    return group;
+  };
+  for (const prediction of predictions)
+    groupOf(prediction.tournament).predictions.push(prediction);
+  for (const answer of answers) groupOf(answer.tournament).answers.push(answer);
+  // Ids grow with time
+  const list = [...groups.values()].sort((a, b) =>
+    a.tournament.id < b.tournament.id ? 1 : -1,
+  );
   // The rank is a bonus: a failed read leaves it out, not the predictions
   await Promise.all(
     list.map(async (group) => {
@@ -176,7 +201,8 @@ export function MyPredictionsView({
   }
 
   const all = loaded.groups.flatMap((g) => g.predictions);
-  if (!all.length) {
+  const statuses = loaded.groups.flatMap(statusesOf);
+  if (!statuses.length) {
     return (
       <div className="oc-card justify-items-start">
         <p>
@@ -204,13 +230,16 @@ export function MyPredictionsView({
       predictions: group.predictions.filter(
         (p) => filter === "all" || p.status === filter,
       ),
+      answers: group.answers.filter(
+        (a) => filter === "all" || answerStatus(a) === filter,
+      ),
     }))
-    .filter((group) => group.predictions.length > 0);
+    .filter((group) => statusesOf(group).length > 0);
 
   return (
     <div className="flex flex-col gap-6">
       {loaded.groups
-        .filter((g) => g.predictions.some((p) => p.status === "pending"))
+        .filter((g) => statusesOf(g).includes("pending"))
         .map((g) => (
           <FollowTournament
             key={g.tournament.id}
@@ -232,8 +261,8 @@ export function MyPredictionsView({
           {filters.map(({ value, label }) => {
             const count =
               value === "all"
-                ? all.length
-                : all.filter((p) => p.status === value).length;
+                ? statuses.length
+                : statuses.filter((status) => status === value).length;
             return (
               <label
                 key={value}
@@ -270,7 +299,7 @@ export function MyPredictionsView({
 }
 
 function TournamentPredictions({
-  group: { tournament, predictions, rank },
+  group: { tournament, predictions, answers, rank },
   titled,
 }: {
   group: Group;
@@ -307,56 +336,110 @@ function TournamentPredictions({
           )}
         </p>
       </div>
-      <div
-        role="region"
-        aria-label={`Tableau des pronostics, ${tournament.name}`}
-        tabIndex={0}
-        className="relative overflow-x-auto"
-      >
-        <table className="oc-table max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
-          <thead>
-            <tr>
-              {["Match", "Pronostic", "Statut", "Points"].map((title) => (
-                <th key={title} scope="col">
-                  {title}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {predictions.map((prediction) => (
-              <tr key={prediction.id} className="align-top">
-                <th scope="row" className="text-ink">
-                  {prediction.match.label}
-                  <span className="block font-normal">
-                    {prediction.match.teams
-                      .map((team) => team?.name ?? "À déterminer")
-                      .join(" contre ")}
-                  </span>
-                </th>
-                <td>
-                  {pickText(prediction)}
-                  {!prediction.locked && prediction.status === "pending" && (
-                    <Link
-                      href={routes.tournamentBracket(tournament.slug)}
-                      className="block underline underline-offset-4"
-                      aria-label={`Modifier mon pronostic sur ${prediction.match.label}`}
-                    >
-                      Modifier
-                    </Link>
-                  )}
-                </td>
-                <td>
-                  <PredictionBadge
-                    state={predictionState(prediction, prediction.locked)}
-                  />
-                </td>
-                <td className="tabular">{prediction.points}</td>
+      {predictions.length > 0 && (
+        <div
+          role="region"
+          aria-label={`Tableau des pronostics, ${tournament.name}`}
+          tabIndex={0}
+          className="relative overflow-x-auto"
+        >
+          <table className="oc-table max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
+            <thead>
+              <tr>
+                {["Match", "Pronostic", "Statut", "Points"].map((title) => (
+                  <th key={title} scope="col">
+                    {title}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {predictions.map((prediction) => (
+                <tr key={prediction.id} className="align-top">
+                  <th scope="row" className="text-ink">
+                    {prediction.match.label}
+                    <span className="block font-normal">
+                      {prediction.match.teams
+                        .map((team) => team?.name ?? "À déterminer")
+                        .join(" contre ")}
+                    </span>
+                  </th>
+                  <td>
+                    {pickText(prediction)}
+                    {!prediction.locked && prediction.status === "pending" && (
+                      <Link
+                        href={routes.tournamentBracket(tournament.slug)}
+                        className="block underline underline-offset-4"
+                        aria-label={`Modifier mon pronostic sur ${prediction.match.label}`}
+                      >
+                        Modifier
+                      </Link>
+                    )}
+                  </td>
+                  <td>
+                    <PredictionBadge
+                      state={predictionState(prediction, prediction.locked)}
+                    />
+                  </td>
+                  <td className="tabular">{prediction.points}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {answers.length > 0 && (
+        <div
+          role="region"
+          aria-label={`Tableau des réponses Pick'em, ${tournament.name}`}
+          tabIndex={0}
+          className="relative overflow-x-auto"
+        >
+          <table className="oc-table max-sm:[&_td]:px-1 max-sm:[&_th]:px-1">
+            <thead>
+              <tr>
+                {["Question", "Ta réponse", "Statut"].map((title) => (
+                  <th key={title} scope="col">
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {answers.map(({ question, optionIds }) => (
+                <tr key={question.id} className="align-top">
+                  <th scope="row" className="text-ink">
+                    {question.prompt}
+                    <span className="block font-normal">
+                      {pointsText(question.points)} à gagner
+                    </span>
+                  </th>
+                  <td>
+                    {answerText({ question, optionIds })}
+                    {questionState(question) === "open" && (
+                      <Link
+                        href={routes.tournamentQuestions(tournament.slug)}
+                        className="block underline underline-offset-4"
+                        aria-label={`Modifier ma réponse : ${question.prompt}`}
+                      >
+                        Modifier
+                      </Link>
+                    )}
+                  </td>
+                  <td>
+                    <QuestionBadge question={question} />
+                    {question.cancelledReason && (
+                      <span className="body-sm block text-ink-soft">
+                        {question.cancelledReason}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
