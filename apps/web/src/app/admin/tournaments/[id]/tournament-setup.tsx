@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -543,7 +544,9 @@ export function TournamentSetup({
         </section>
       </div>
 
-      {children}
+      {/* Read again once the bracket exists: the schedule and the questions
+          depend on it */}
+      <Fragment key={editable ? "setup" : "started"}>{children}</Fragment>
 
       {editable && (
         <section
