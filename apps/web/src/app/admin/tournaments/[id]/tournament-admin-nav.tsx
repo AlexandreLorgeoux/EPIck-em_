@@ -6,12 +6,13 @@ export const adminSections = {
   participants: "participants",
   schedule: "horaires",
   scoring: "bareme",
+  questions: "pickem",
   bracket: "arbre",
 } as const;
 
 // The admin pages of one tournament, and the sections of its setup page,
 // in the same bar on each page so the admin never loses the tournament.
-// The schedule and the results only exist once the bracket is generated;
+// The schedule, the questions and the results only exist once the bracket is generated;
 // before that, the bracket section is where it starts.
 export function TournamentAdminNav({
   id,
@@ -31,6 +32,7 @@ export function TournamentAdminNav({
       ? [
           { label: "Horaires", href: section(adminSections.schedule) },
           { label: "Barème", href: section(adminSections.scoring) },
+          { label: "Pick'em", href: section(adminSections.questions) },
           {
             label: "Résultats",
             href: routes.admin.results(id),

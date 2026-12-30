@@ -812,6 +812,7 @@ describe("TournamentSetup next step and navigation (#115)", () => {
       "Participants",
       "Horaires",
       "Barème",
+      "Pick'em",
       "Résultats",
     ]);
   });
