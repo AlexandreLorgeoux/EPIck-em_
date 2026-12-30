@@ -19,7 +19,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Prediction } from "@/lib/api/models";
+import type { MyAnswer, Prediction, Question } from "@/lib/api/models";
 import { SETTLE_MS } from "@/lib/live/use-tournament-stream";
 import { expectNoAxeViolations } from "@/test/axe";
 import { fakeApi } from "@/test/fake-api";
@@ -74,8 +74,34 @@ const board = (rank: number) => ({
   },
 });
 
-function api(predictions = mine) {
+const winnerAnswer = (
+  tournament: MyAnswer["tournament"],
+  lock: Question["lock"],
+  cancelledReason: string | null = null,
+): MyAnswer => ({
+  tournament,
+  question: {
+    id: `q-${tournament.id}`,
+    template: "tournament_winner",
+    prompt: "Qui va remporter le tournoi ?",
+    points: 5,
+    picks: 1,
+    options: [
+      { id: "o1", label: "Alpha" },
+      { id: "o2", label: "Bravo" },
+    ],
+    locksAt: null,
+    lock,
+    answered: true,
+    cancelledReason,
+  },
+  optionIds: ["o2"],
+  submittedAt: "2026-12-30T10:00:00.000Z",
+});
+
+function api(predictions = mine, answers: MyAnswer[] = []) {
   return fakeApi({
+    "GET /me/answers": [200, answers],
     "GET /me/predictions": [200, predictions],
     "GET /tournaments/t1/leaderboard": [200, board(2)],
     "GET /tournaments/t2/leaderboard": [200, board(1)],
@@ -147,6 +173,39 @@ describe("MyPredictionsView", () => {
     ).toBeTruthy();
   });
 
+  it("lists Pick'em answers, with a way to change an open one", async () => {
+    api(
+      [mine[0]],
+      [
+        winnerAnswer(winter, { reason: null, at: null }),
+        winnerAnswer(
+          spring,
+          { reason: "cancelled", at: null },
+          "Question en double",
+        ),
+      ],
+    );
+    const { container } = await renderView();
+    const open = section(/Coupe d'hiver/);
+    expect(open.getByText("Bravo")).toBeTruthy();
+    expect(
+      open
+        .getByRole("link", {
+          name: "Modifier ma réponse : Qui va remporter le tournoi ?",
+        })
+        .getAttribute("href"),
+    ).toBe("/tournaments/hiver/questions");
+    const cancelled = section(/Coupe de printemps/);
+    expect(cancelled.getByText("Annulée")).toBeTruthy();
+    expect(cancelled.getByText("Question en double")).toBeTruthy();
+    await act(() => expectNoAxeViolations(container));
+
+    // The filters count them too
+    await userEvent.setup().click(screen.getByLabelText("Annulés (1)"));
+    expect(screen.queryByRole("heading", { name: /hiver/ })).toBeNull();
+    expect(screen.getByLabelText("En attente (1)")).toBeTruthy();
+  });
+
   it("says what to do when there is no prediction yet", async () => {
     api([]);
     await renderView();
@@ -183,7 +242,10 @@ describe("MyPredictionsView", () => {
   });
 
   it("explains a failed read and retries", async () => {
-    const fake = fakeApi({ "GET /me/predictions": [503, { message: "Down" }] });
+    const fake = fakeApi({
+      "GET /me/predictions": [503, { message: "Down" }],
+      "GET /me/answers": [200, []],
+    });
     await renderView();
     expect(screen.getByRole("alert")).toBeTruthy();
     fake.set("GET /me/predictions", [200, []]);
