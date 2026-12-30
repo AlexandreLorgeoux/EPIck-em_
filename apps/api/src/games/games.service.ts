@@ -28,7 +28,7 @@ const statFields = {
   options: true,
   position: true,
   hidden: true,
-  _count: { select: { values: true } },
+  _count: { select: { values: true, questions: true } },
 } as const;
 
 type GameRow = {
@@ -49,7 +49,7 @@ type StatRow = {
   options: string[];
   position: number;
   hidden: boolean;
-  _count: { values: number };
+  _count: { values: number; questions: number };
 };
 
 const toGame = ({ _count, ...game }: GameRow) => ({
@@ -57,11 +57,11 @@ const toGame = ({ _count, ...game }: GameRow) => ({
   tournaments: _count.tournaments,
 });
 
-// inUse: results record it, so it can only be hidden, and its type and
-// scope are fixed
+// inUse: results record it or a Pick'em question asks about it, so it can
+// only be hidden, and its type and scope are fixed
 const toStat = ({ _count, ...stat }: StatRow) => ({
   ...stat,
-  inUse: _count.values > 0,
+  inUse: _count.values + _count.questions > 0,
 });
 
 const SAME_NAME = 'name is already used by another game';
@@ -177,7 +177,7 @@ export class GamesService {
 
   async updateStat(gameId: string, statId: string, dto: UpdateGameStatDto) {
     const stat = await this.getStatOrThrow(gameId, statId);
-    const inUse = stat._count.values > 0;
+    const { inUse } = toStat(stat);
     if (inUse && dto.type !== undefined && dto.type !== stat.type) {
       throw fieldException(
         'type',
@@ -221,6 +221,11 @@ export class GamesService {
     if (stat._count.values > 0) {
       throw new ConflictException(
         `${stat.name} is used by match results: hide it instead of deleting it`,
+      );
+    }
+    if (stat._count.questions > 0) {
+      throw new ConflictException(
+        `${stat.name} is used by Pick'em questions: hide it instead of deleting it`,
       );
     }
     await this.prisma.gameStat.delete({ where: { id: statId } });

@@ -36,12 +36,13 @@ export async function signedInAs(app: INestApplication, role: UserRole) {
   return { user, cookie: `${ACCESS_COOKIE}=${token}` };
 }
 
-// Empties every table between tests. TRUNCATE skips the row triggers that
+// Empties every table between tests, but the question templates: rows the
+// migrations write, not data. TRUNCATE skips the row triggers that
 // make results append-only, which is what a reset needs.
 export async function resetDatabase(prisma: PrismaService) {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables
-    WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+    WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'question_template')`;
   const list = tables.map((t) => `"${t.tablename}"`).join(', ');
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`,
