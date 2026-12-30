@@ -474,7 +474,7 @@ account's profiles (ticket #112).
 | team_max_starters | int | Maximum starters. |
 | team_max_substitutes | int | Maximum substitutes. |
 | participant_kind | enum | `team` or `player` for this tournament, set when it is created; null (tournaments created before it) follows the game's `participant_kind`. It cannot change once someone is registered. |
-| origin | enum | `internal` or `imported`. |
+| origin | enum | `internal` or `imported`. An imported tournament is read-only (`read_only`): the server refuses changes to its entrants, bracket, schedule and results, and only the prediction points can be set. |
 | read_only | bool | True for imported tournaments: results come from the source and cannot be edited here. |
 | is_template | bool | A template for recurring tournaments. |
 | duplicated_from_id | uuid | Tournament or template this one was copied from. |
@@ -755,7 +755,8 @@ Answered requests are kept, so the player sees the answer in their player space.
 | --- | --- | --- |
 | id | uuid | Primary key. |
 | source_id | uuid | Source queried. |
-| tournament_id | uuid | Tournament being imported. |
+| tournament_id | uuid | Tournament created by the import. Null while it runs or when the import failed, and again if that tournament is deleted: the records stay. |
+| external_ref | text | What was asked at the source (an event's slug). |
 | requested_by | uuid | User who started it. |
 | status | enum | `previewed` (file validated, nothing applied yet), `running`, `succeeded`, `failed`, `undone`. |
 | started_at | timestamptz | Start. |

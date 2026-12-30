@@ -321,6 +321,7 @@ These rules live in the migration, not only in the API code:
 | An exact score has both sides, and no score or points is negative                                               | `CHECK` constraints on `prediction` and `scoring_config`                                                                                                                                                        |
 | A prediction is inserted `pending`; its status, points and resolution date change only in the recalculation     | Trigger `guard_prediction_outcome`, same `app.recompute` setting as derived tables                                                                                                                              |
 | The score audit log is never edited or deleted                                                                  | Trigger `reject_history_mutation` on `score_audit_log`; the same `app.purge` exception for the demo reset                                                                                                       |
+| What a source answered is never edited or deleted                                                               | Trigger `reject_raw_mutation` on `source_record`; the same `app.purge` exception for the demo reset                                                                                                             |
 
 Writing derived rows from the job, with Prisma:
 
@@ -467,6 +468,22 @@ An admin who owns a tournament loads its teams and players from a CSV or JSON fi
 
 An admin who owns a tournament loads match results from a CSV or JSON file (ticket #117): `POST /tournaments/:id/import/results/preview` runs the whole import and rolls it back, answering each change and every problem; `POST /tournaments/:id/import/results` runs it for real, in one transaction under the tournament's lock. Each line goes through the code behind `POST /matches/:id/result` (the checks, the raw write, the audit entry, the recomputation), so a match that waits for an earlier one is tried again after the others, and a match that has a result needs a `reason` and becomes a new version. A non-owner gets 403, a tournament with no bracket 409, a file with a problem 422 (nothing is kept). The import adds one `score_audit_log` entry, `results_imported`. The format, the checks and the rules are in [import-results.md](./import-results.md).
 
+## start.gg import
+
+An admin finds a public start.gg tournament by its link or its name and imports one of its events (ticket #143), through a connector: the import service only knows the `TournamentSource` interface (`apps/api/src/sources`), and start.gg is the one class that implements it. The server reads the token from `STARTGG_API_TOKEN`; without it the endpoints answer 503 with the code `not_configured`, and the token never appears in a log, an error or a response.
+
+| Endpoint                              | What                                                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /import/sources`                 | The sources, and whether the server can reach them (admin).                                                                                                         |
+| `POST /import/sources/:source/search` | `{ query }`: a link or words. The tournaments found, each event with its phases, `importable`, its `problems` and `imported` (the tournament already made from it). |
+| `POST /import/sources/:source/events` | `{ ref }`: imports the event. 201 with the tournament and a summary; 409 `already_imported`; 422 `import_refused` with `issues` (nothing is kept).                  |
+
+The import creates the tournament (`origin = imported`, `read_only = true`, `lifecycle = published`, `source_id`, `external_ref` = the event's slug), its game, players and teams (found again by their id at the source), its registrations with their seeds, its stage, its groups and matches (planned by the engine from the seeds), and the results that are known, each through `MatchResultsService.recordWithin` (so `match_result.source_id` is set), all in one transaction. A run is a `source_import` row, `failed` with its problems when it is refused; what the source answered is kept in `source_record`. One `score_audit_log` entry, `tournament_imported`. An event with no phase (`phases: []`) is imported as upcoming, with its entrants and no stage.
+
+**Read-only.** A global guard (`ReadOnlyGuard`, after `RolesGuard`) refuses with 409 and the code `read_only` every write under `/tournaments/:id` and `/matches/:id` of a read-only tournament, unless the route carries `@AllowWhenReadOnly()`: the points of the predictions (`PUT /tournaments/:id/scoring`) and the copy (`POST /tournaments/:id/duplicate`). Predictions, which live under `/predictions`, are not affected. The tournament response has `origin`, `readOnly` and `source` (`name`, `label`, `url`).
+
+The rules, the formats and the limits are in [import-startgg.md](./import-startgg.md).
+
 ## Team roster
 
 A player creates a team and its captain manages the roster (ticket #106). Everything is under `/me` and open to any signed-in user; the server reads the player profile from the database, then checks that the user is a member (to read) or the captain (to change). A user without a player profile gets 403, a player who is not the captain gets 403, an unknown team 404.
@@ -585,8 +602,8 @@ With Docker, after `docker compose up`: `docker compose --profile demo run --rm 
 
 Left out of the sprint 2 slice, to be added with the tickets that need them:
 
-- Tables: `season`, `station`, `source_import`, `source_record`, `dispute`, the Pick'em questions of the data model (`question`, `answer`, `bracket_pick`), leaderboards (sprint 3 computes the ranking from `prediction.points`) and recalculation history (`outbox_event`, `recompute_run`).
-- Columns pointing to those tables: `tournament.season_id`, `match.station_id`, `match_slot.feeder_pool_id`, `registration.source_record_id`, `match_result.source_record_id`, `match_result.dispute_id`.
+- Tables: `season`, `station`, `dispute`, the Pick'em questions of the data model (`question`, `answer`, `bracket_pick`), leaderboards (sprint 3 computes the ranking from `prediction.points`) and recalculation history (`outbox_event`, `recompute_run`).
+- Columns pointing to those tables: `tournament.season_id`, `match.station_id`, `match_slot.feeder_pool_id`, `match_result.dispute_id`. Imported rows point to their source with `source_id` (registration, match result, team, player), not to one record.
 - A separate database role for the API (section 6.7 of the data model). The triggers already block writes to derived tables.
 
 ## Changing the schema

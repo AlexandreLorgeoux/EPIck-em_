@@ -9,6 +9,13 @@ each sprint.
 
 ### Added
 
+- start.gg import: an admin finds a public tournament by its link or its name,
+  sees its events, phases and entrants, and imports one as a read-only
+  tournament with its seeds, bracket and known results (single and double
+  elimination, round robin). The source sits behind a connector interface, an
+  event without a bracket yet is imported as upcoming, the page names its
+  source as a text link, and the server refuses any change to an imported
+  tournament except the prediction points (#143).
 - Contributing guide, code of conduct, changelog, issue and pull request
   templates.
 - Size (`S`, `M`, `L`) and priority (`high`, `medium`, `low`) labels on every
