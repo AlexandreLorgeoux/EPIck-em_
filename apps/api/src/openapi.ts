@@ -21,6 +21,7 @@ const TAGS: [segment: string, tag: string, description: string][] = [
   ],
   ['matches', 'Matches', 'Results, corrections and schedule of a match'],
   ['predictions', 'Predictions', 'Predictions of the signed-in user'],
+  ['questions', 'Questions', "Pick'em questions and their answers"],
   ['leaderboard', 'Leaderboards', 'Overall ranking of predictors'],
   ['teams', 'Teams', 'Teams and their rosters'],
   ['team-invites', 'Teams', ''],

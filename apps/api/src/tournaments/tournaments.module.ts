@@ -65,5 +65,6 @@ import { TournamentsService } from './tournaments.service.js';
     LeaderboardService,
     TournamentEventsService,
   ],
+  exports: [TournamentsService, BracketRecomputeService],
 })
 export class TournamentsModule {}

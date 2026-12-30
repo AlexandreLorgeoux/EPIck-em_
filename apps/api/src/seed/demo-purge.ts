@@ -26,6 +26,10 @@ export async function purgeDemoTournaments(
     await tx.$executeRaw`SELECT set_config('app.purge', 'on', true)`;
     await tx.$executeRaw`SELECT set_config('app.recompute', 'on', true)`;
     // Children first, the foreign keys refuse orphans
+    const ofQuestion = { question: { tournamentId: { in: ids } } };
+    await tx.answerChoice.deleteMany({ where: { answer: ofQuestion } });
+    await tx.answer.deleteMany({ where: ofQuestion });
+    await tx.question.deleteMany({ where: { tournamentId: { in: ids } } });
     await tx.prediction.deleteMany({ where: ofMatch });
     await tx.scoreAuditLog.deleteMany({ where: { tournamentId: { in: ids } } });
     await tx.matchOutcome.deleteMany({ where: ofMatch });

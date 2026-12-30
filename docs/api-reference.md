@@ -7,7 +7,7 @@ The API describes itself with OpenAPI (ticket #22), read from its controllers an
 
 ## What the document says
 
-- Routes are grouped by tag from their first path segment (`apps/api/src/openapi.ts`): Auth, Tournaments, Matches, Predictions, Leaderboards, Teams, Player space, Players, Games, Users.
+- Routes are grouped by tag from their first path segment (`apps/api/src/openapi.ts`): Auth, Tournaments, Matches, Predictions, Questions, Leaderboards, Teams, Player space, Players, Games, Users.
 - Each route starts its description with who may call it, read from `@Public` and `@Roles`: `Public.` (no cookie needed), `Role: admin.`, or `Signed-in users.`. The server checks it; the document only repeats it.
 - Bodies come from the DTOs: types, required fields and limits from class-validator, and descriptions and examples from JSDoc comments (`/** ... @example ... */`), added at build time by the Nest CLI plugin (`apps/api/nest-cli.json`). A route's JSDoc comment becomes its summary.
 - The Sprint 5 bodies have examples: registration, invitations and decisions, imports, team roster, player space, profiles and tournament creation. Values are fictitious.
