@@ -15,11 +15,15 @@ export interface DoubleEliminationOptions {
   // Replay the grand final when the losers bracket side wins it, so the
   // winners bracket side also loses twice before being out
   grandFinalReset: boolean;
+  // Where the losers of an odd winners round drop in: shifted by half the
+  // round (ours), or reversed first and then shifted (what brackets imported
+  // from another source do, see docs/import-startgg.md)
+  oddDrops?: 'half_shift' | 'reverse_half_shift';
 }
 
 export function planDoubleElimination(
   participants: number,
-  { grandFinalReset }: DoubleEliminationOptions,
+  { grandFinalReset, oddDrops = 'half_shift' }: DoubleEliminationOptions,
 ): PlannedMatch[] {
   const winners = planSingleElimination(participants);
   const winnersRounds = Math.max(...winners.map((m) => m.round));
@@ -61,10 +65,12 @@ export function planDoubleElimination(
       // so a dropped participant does not meet again soon the part of the
       // bracket it came from
       const count = countIn(w);
+      const shifted = (p: number) =>
+        ((p - 1 + Math.floor(count / 2)) % count) + 1;
       const drop = (p: number) =>
         w % 2 === 0
           ? count + 1 - p
-          : ((p - 1 + Math.floor(count / 2)) % count) + 1;
+          : shifted(oddDrops === 'reverse_half_shift' ? count + 1 - p : p);
       round++;
       const dropRound = round;
       add(

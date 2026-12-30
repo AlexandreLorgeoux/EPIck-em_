@@ -266,3 +266,30 @@ describe('scoringRound', () => {
     expect(scoringRound({ bracket: 'grand_final', round: 2 }, 3)).toBe(4);
   });
 });
+
+describe('oddDrops', () => {
+  const dropsOf = (oddDrops?: 'half_shift' | 'reverse_half_shift') =>
+    planDoubleElimination(16, { grandFinalReset: true, oddDrops })
+      .filter((m) => m.key.startsWith('lr4'))
+      .map((m) =>
+        m.slots
+          .filter((f) => f.kind === 'loser')
+          .map((f) => (f.kind === 'loser' ? f.match : '')),
+      );
+
+  it('shifts the losers of an odd round by half, by default', () => {
+    expect(dropsOf()).toEqual([['r3m2'], ['r3m1']]);
+  });
+
+  it('reverses them first when asked, as an imported bracket does', () => {
+    expect(dropsOf('reverse_half_shift')).toEqual([['r3m1'], ['r3m2']]);
+  });
+
+  it('leaves the even rounds alone', () => {
+    const even = (oddDrops?: 'half_shift' | 'reverse_half_shift') =>
+      planDoubleElimination(16, { grandFinalReset: true, oddDrops })
+        .filter((m) => m.key.startsWith('lr2'))
+        .map((m) => m.slots);
+    expect(even('reverse_half_shift')).toEqual(even());
+  });
+});
