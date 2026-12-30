@@ -296,7 +296,8 @@ export function TournamentSetup({
       : auth.user?.id === tournament.owner.id
     : true;
   // Until the bracket exists: a draft, or published and open for registration
-  const editable = draft || tournament.status === "published";
+  const readOnly = tournament.readOnly;
+  const editable = (draft || tournament.status === "published") && !readOnly;
   const registered = new Set(teams.map((t) => t.id));
   const available = allTeams.filter((t) => !registered.has(t.id));
   const ordered = order
@@ -350,12 +351,36 @@ export function TournamentSetup({
 
       <TournamentAdminNav id={id} current="setup" started={!editable} />
 
-      <NextStep
-        tournament={tournament}
-        teams={teams.length}
-        pending={pending}
-        onPublish={publish}
-      />
+      {readOnly && (
+        <p role="note" className="oc-card">
+          Ce tournoi a été importé
+          {tournament.source && (
+            <>
+              {" de "}
+              <a
+                href={tournament.source.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="underline underline-offset-4"
+              >
+                {tournament.source.label} (nouvel onglet)
+              </a>
+            </>
+          )}
+          . Ses participants, son arbre, ses horaires et ses résultats viennent
+          de la source et ne se modifient pas ici : tu peux seulement régler le
+          barème des pronostics.
+        </p>
+      )}
+
+      {!readOnly && (
+        <NextStep
+          tournament={tournament}
+          teams={teams.length}
+          pending={pending}
+          onPublish={publish}
+        />
+      )}
 
       {/* Reordering the seeds is not saved yet: said here, not by a toast */}
       <p role="status" className="sr-only">

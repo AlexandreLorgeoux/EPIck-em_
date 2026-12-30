@@ -30,12 +30,20 @@ export function TournamentList() {
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-16">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="display">Tournois</h1>
-        <Link
-          href={routes.admin.newTournament}
-          className="oc-btn oc-btn--primary"
-        >
-          Créer un tournoi
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={routes.admin.importTournament}
+            className="oc-btn oc-btn--secondary"
+          >
+            Importer de start.gg
+          </Link>
+          <Link
+            href={routes.admin.newTournament}
+            className="oc-btn oc-btn--primary"
+          >
+            Créer un tournoi
+          </Link>
+        </div>
       </div>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}

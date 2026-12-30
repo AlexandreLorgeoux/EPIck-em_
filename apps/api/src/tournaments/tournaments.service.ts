@@ -8,6 +8,7 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { firstFreeSlug, slugify } from '../common/slug.js';
 import { fieldException } from '../common/validation-errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { sourceLink } from '../sources/source-link.js';
 import { CreateTournamentDto } from './dto/create-tournament.dto.js';
 import { DuplicateTournamentDto } from './dto/duplicate-tournament.dto.js';
 import { ListTournamentsQuery } from './dto/list-tournaments.query.js';
@@ -25,6 +26,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const withRelations = {
   game: { select: { id: true, name: true, participantKind: true } },
   owner: { select: { id: true, displayName: true } },
+  source: { select: { kind: true } },
 } as const;
 
 type TournamentRow = {
@@ -43,8 +45,12 @@ type TournamentRow = {
   endsAt: Date | null;
   timezone: string;
   lifecycle: 'draft' | 'published' | 'archived';
+  origin: 'internal' | 'imported';
+  readOnly: boolean;
+  externalRef: string | null;
   game: { id: string; name: string; participantKind: 'team' | 'player' };
   owner: { id: string; displayName: string };
+  source: { kind: string } | null;
 };
 
 const toResponse = (row: TournamentRow, progress?: MatchProgress) => ({
@@ -65,6 +71,10 @@ const toResponse = (row: TournamentRow, progress?: MatchProgress) => ({
   timezone: row.timezone,
   status: tournamentStatus(row.lifecycle, progress),
   owner: row.owner,
+  origin: row.origin,
+  readOnly: row.readOnly,
+  // Where an imported tournament comes from, named as text and linked
+  source: row.source && sourceLink(row.source.kind, row.externalRef),
 });
 
 const NAME_MAX = 80;
@@ -344,7 +354,7 @@ export class TournamentsService {
     });
   }
 
-  private async freeSlug(name: string, exceptId?: string) {
+  async freeSlug(name: string, exceptId?: string) {
     const base = slugify(name) || 'tournament';
     const taken = await this.prisma.tournament.findMany({
       where: {

@@ -17,6 +17,7 @@ import { CreateTournamentDto } from './dto/create-tournament.dto.js';
 import { DuplicateTournamentDto } from './dto/duplicate-tournament.dto.js';
 import { ListTournamentsQuery } from './dto/list-tournaments.query.js';
 import { UpdateTournamentDto } from './dto/update-tournament.dto.js';
+import { AllowWhenReadOnly } from './read-only.guard.js';
 import { TournamentsService } from './tournaments.service.js';
 
 @Controller('tournaments')
@@ -49,6 +50,8 @@ export class TournamentsController {
    * A new draft with the settings, the points and the stage plan of one
    * the admin owns
    */
+  // Copying an imported tournament starts a new tournament of our own
+  @AllowWhenReadOnly()
   @Roles('admin')
   @Post(':id/duplicate')
   duplicate(

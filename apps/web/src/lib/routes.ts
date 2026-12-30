@@ -49,6 +49,7 @@ export const routes = {
     player: (id: string) => `/admin/players/${id}`,
     tournaments: "/admin/tournaments",
     newTournament: "/admin/tournaments/new",
+    importTournament: "/admin/tournaments/import",
     tournament: (id: string) => `/admin/tournaments/${id}`,
     results: (id: string) => `/admin/tournaments/${id}/results`,
     users: "/admin/users",

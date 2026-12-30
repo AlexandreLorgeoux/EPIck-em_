@@ -239,7 +239,7 @@ export class BracketService {
 
   // Saves the matches of a stage and the slots that feed them. A final
   // stage's first round is fed by ranks in the groups of `ranksFrom`.
-  private async saveMatches(
+  async saveMatches(
     tx: Tx,
     stageId: string,
     plan: PlannedMatch[],

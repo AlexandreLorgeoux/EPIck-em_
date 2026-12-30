@@ -29,6 +29,9 @@ const tournament: Tournament = {
   timezone: "Europe/Paris",
   status: "finished",
   owner: { id: "u1", displayName: "admin" },
+  origin: "internal",
+  readOnly: false,
+  source: null,
 };
 
 function setup(canDuplicate: boolean | null = true) {

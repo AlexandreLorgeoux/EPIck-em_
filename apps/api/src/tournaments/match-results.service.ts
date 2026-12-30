@@ -171,13 +171,15 @@ export class MatchResultsService {
   }
 
   // The same write, for several results in one transaction (the import
-  // of a results file): the caller holds the tournament's lock and decides
-  // when to publish. Returns the audit entry of the result.
+  // of a results file or of a tournament): the caller holds the
+  // tournament's lock and decides when to publish. `sourceId` says where an
+  // imported result comes from. Returns the audit entry of the result.
   async recordWithin(
     tx: Tx,
     matchId: string,
     dto: RecordResultDto,
     user: AuthUser,
+    sourceId?: string,
   ) {
     const match = await tx.match.findUnique({
       where: { id: matchId },
@@ -196,6 +198,7 @@ export class MatchResultsService {
     return this.saveResult(tx, matchId, dto, user, {
       tournamentId: match.stage.tournamentId,
       gameId: match.stage.tournament.gameId,
+      sourceId,
     });
   }
 
@@ -236,7 +239,11 @@ export class MatchResultsService {
     matchId: string,
     dto: RecordResultDto,
     user: AuthUser,
-    { tournamentId, gameId }: { tournamentId: string; gameId: string },
+    {
+      tournamentId,
+      gameId,
+      sourceId,
+    }: { tournamentId: string; gameId: string; sourceId?: string },
   ) {
     const [first, second] = dto.scores;
     const current = await tx.match.findUniqueOrThrow({
@@ -343,6 +350,7 @@ export class MatchResultsService {
         version: (previous?.version ?? 0) + 1,
         supersedesId: previous?.id,
         reason: dto.reason,
+        sourceId,
         outcomeKind: 'played',
         declaredWinnerSlot: dto.winnerSlot,
         reportedById: user.id,

@@ -1946,6 +1946,92 @@
         "description": "Role: admin."
       }
     },
+    "/import/sources": {
+      "get": {
+        "operationId": "SourceImportController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "The sources this server can import from, and whether it can reach them",
+        "tags": [
+          "SourceImport"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/import/sources/{source}/search": {
+      "post": {
+        "operationId": "SourceImportController_search",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchSourceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Looks a tournament up by its link or its name, with its events",
+        "tags": [
+          "SourceImport"
+        ],
+        "description": "Role: admin."
+      }
+    },
+    "/import/sources/{source}/events": {
+      "post": {
+        "operationId": "SourceImportController_importEvent",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "Imports one event as a read-only tournament",
+        "tags": [
+          "SourceImport"
+        ],
+        "description": "Role: admin."
+      }
+    },
     "/tournaments/{id}/bracket": {
       "get": {
         "operationId": "BracketController_get",
@@ -3221,6 +3307,36 @@
         "required": [
           "content",
           "format"
+        ]
+      },
+      "SearchSourceDto": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "A link to the tournament or to one of its events, or part of its name",
+            "example": "https://www.start.gg/tournament/coupe-test",
+            "minLength": 3,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "ImportEventDto": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "The event, as the search named it (its `ref`)",
+            "example": "tournament/coupe-test/event/principal",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "ref"
         ]
       },
       "CutDto": {

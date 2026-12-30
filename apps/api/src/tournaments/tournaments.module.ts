@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SourcesModule } from '../sources/sources.module.js';
 import { BracketRecomputeService } from './bracket-recompute.service.js';
 import { BracketController } from './bracket.controller.js';
 import { BracketPlanService } from './bracket-plan.service.js';
@@ -22,6 +23,8 @@ import { ScoringService } from './scoring.service.js';
 import { TournamentEventsService } from './tournament-events.service.js';
 import { ResultImportController } from './result-import.controller.js';
 import { ResultImportService } from './result-import.service.js';
+import { SourceImportController } from './source-import.controller.js';
+import { SourceImportService } from './source-import.service.js';
 import { ParticipantImportController } from './participant-import.controller.js';
 import { ParticipantImportService } from './participant-import.service.js';
 import { TournamentRegistrationController } from './tournament-registration.controller.js';
@@ -32,12 +35,14 @@ import { TournamentsController } from './tournaments.controller.js';
 import { TournamentsService } from './tournaments.service.js';
 
 @Module({
+  imports: [SourcesModule],
   controllers: [
     TournamentsController,
     TournamentTeamsController,
     TournamentRegistrationController,
     ParticipantImportController,
     ResultImportController,
+    SourceImportController,
     BracketController,
     MatchResultsController,
     MatchPlacementsController,
@@ -52,6 +57,7 @@ import { TournamentsService } from './tournaments.service.js';
     TournamentRegistrationService,
     ParticipantImportService,
     ResultImportService,
+    SourceImportService,
     BracketService,
     BracketPlanService,
     BracketRecomputeService,

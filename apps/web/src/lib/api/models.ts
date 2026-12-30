@@ -293,6 +293,11 @@ export interface Tournament {
   timezone: string;
   status: TournamentStatus;
   owner: { id: string; displayName: string };
+  // "imported": built from another source, and read-only
+  origin: "internal" | "imported";
+  readOnly: boolean;
+  // Where an imported tournament comes from, to name and link
+  source: { name: string; label: string; url: string } | null;
 }
 
 // A team taking part in a tournament, with its seed once set
