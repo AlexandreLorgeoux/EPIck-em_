@@ -80,6 +80,17 @@ enum RegistrationMode {
   @@map("registration_mode")
 }
 
+// How far an import run went: it only moves forward
+enum SourceImportStatus {
+  previewed
+  running
+  succeeded
+  failed
+  undone
+
+  @@map("source_import_status")
+}
+
 enum TournamentOrigin {
   internal
   imported
@@ -212,6 +223,8 @@ enum ScoreAuditAction {
   participants_imported
   // An admin loaded match results from a file
   results_imported
+  // An admin imported a tournament from another source (start.gg)
+  tournament_imported
 
   @@map("score_audit_action")
 }
@@ -303,8 +316,56 @@ model Source {
   players       Player[]
   registrations Registration[]
   matchResults  MatchResult[]
+  imports       SourceImport[]
+  records       SourceRecord[]
 
   @@map("source")
+}
+
+// One run of an import from a source. It only moves forward: running, then
+// succeeded or failed.
+model SourceImport {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  sourceId      String             @map("source_id") @db.Uuid
+  // Null once the tournament it created is deleted: the records stay
+  tournamentId  String?            @map("tournament_id") @db.Uuid
+  requestedById String             @map("requested_by") @db.Uuid
+  // What was asked at the source, for example an event's slug
+  externalRef   String             @map("external_ref")
+  status        SourceImportStatus @default(running)
+  startedAt     DateTime           @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt    DateTime?          @map("finished_at") @db.Timestamptz(6)
+  rowErrors     Json?              @map("row_errors")
+  error         String?
+
+  source      Source         @relation(fields: [sourceId], references: [id])
+  tournament  Tournament?    @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  requestedBy User           @relation(fields: [requestedById], references: [id])
+  records     SourceRecord[]
+
+  @@index([tournamentId])
+  @@map("source_import")
+}
+
+// What the source answered, exactly as received and never changed (trigger
+// in the migration), so an import can be replayed
+model SourceRecord {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  importId    String   @map("import_id") @db.Uuid
+  sourceId    String   @map("source_id") @db.Uuid
+  // set, entrant, event...
+  entityType  String   @map("entity_type")
+  externalId  String   @map("external_id")
+  payload     Json
+  payloadHash String   @map("payload_hash")
+  fetchedAt   DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  import SourceImport @relation(fields: [importId], references: [id])
+  source Source       @relation(fields: [sourceId], references: [id])
+
+  @@unique([sourceId, entityType, externalId, payloadHash])
+  @@index([importId])
+  @@map("source_record")
 }
 
 model User {
@@ -329,6 +390,7 @@ model User {
   predictions      Prediction[]
   scoringUpdates   ScoringConfig[]
   auditEntries     ScoreAuditLog[]
+  sourceImports    SourceImport[]
 
   @@map("user")
 }
@@ -394,6 +456,7 @@ model Tournament {
   invites        TournamentInvite[]
   scoringConfig  ScoringConfig?
   auditEntries   ScoreAuditLog[]
+  sourceImports  SourceImport[]
 
   @@index([gameId])
   @@index([ownerUserId])
