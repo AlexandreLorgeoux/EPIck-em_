@@ -216,6 +216,18 @@ enum ScoreAuditAction {
   @@map("score_audit_action")
 }
 
+// What a question asks for, whoever wins: the family of its template
+enum QuestionKind {
+  // The value seen most often (most played character)
+  most_chosen
+  // A place in the final order (winner, finalists, place of a team)
+  ranking
+  // A count over the tournament
+  number_total
+
+  @@map("question_kind")
+}
+
 // ---------------------------------------------------------------------------
 // Setup: configuration chosen by an organizer
 // ---------------------------------------------------------------------------
@@ -284,8 +296,9 @@ model GameStat {
   hidden    Boolean   @default(false)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  game   Game        @relation(fields: [gameId], references: [id])
-  values RoundStat[]
+  game      Game        @relation(fields: [gameId], references: [id])
+  values    RoundStat[]
+  questions Question[]
 
   @@unique([gameId, name])
   @@map("game_stat")
@@ -329,6 +342,8 @@ model User {
   predictions      Prediction[]
   scoringUpdates   ScoringConfig[]
   auditEntries     ScoreAuditLog[]
+  answers          Answer[]
+  voidedQuestions  Question[]
 
   @@map("user")
 }
@@ -394,6 +409,7 @@ model Tournament {
   invites        TournamentInvite[]
   scoringConfig  ScoringConfig?
   auditEntries   ScoreAuditLog[]
+  questions      Question[]
 
   @@index([gameId])
   @@index([ownerUserId])
@@ -674,6 +690,77 @@ model ScoringConfig {
   @@map("scoring_config")
 }
 
+// A model of Pick'em question. The rows are reference data, written by the
+// migrations: the code resolves each `code` its own way.
+model QuestionTemplate {
+  id       String       @id @default(uuid(7)) @db.Uuid
+  code     String       @unique
+  name     String
+  kind     QuestionKind
+  // How many options an answer picks (two finalists)
+  picks    Int          @default(1)
+  // What a tournament must have for the question to be resolvable
+  // (QuestionRequirements in src/engine/questions.ts)
+  requires Json         @default("{}")
+  // Order in the builder
+  position Int          @unique
+
+  questions Question[]
+
+  @@map("question_template")
+}
+
+// A Pick'em question of a tournament. Frozen once someone answered it,
+// except to cancel it (trigger in the migration).
+model Question {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tournamentId   String    @map("tournament_id") @db.Uuid
+  templateId     String    @map("template_id") @db.Uuid
+  prompt         String
+  points         Int
+  // Null means the start of the first match concerned
+  locksAt        DateTime? @map("locks_at") @db.Timestamptz(6)
+  // The participant it is about ("which place for this team?")
+  registrationId String?   @map("registration_id") @db.Uuid
+  // The game statistic it is about
+  statId         String?   @map("stat_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  // Set together when an admin cancels it
+  voidedAt       DateTime? @map("voided_at") @db.Timestamptz(6)
+  voidedReason   String?   @map("voided_reason")
+  voidedById     String?   @map("voided_by") @db.Uuid
+
+  tournament   Tournament       @relation(fields: [tournamentId], references: [id])
+  template     QuestionTemplate @relation(fields: [templateId], references: [id])
+  registration Registration?    @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  stat         GameStat?        @relation(fields: [statId], references: [id], onDelete: Restrict)
+  voidedBy     User?            @relation(fields: [voidedById], references: [id])
+  options      QuestionOption[]
+  answers      Answer[]
+
+  @@index([tournamentId])
+  @@map("question")
+}
+
+// An allowed answer, fixed when the question is created
+model QuestionOption {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  questionId     String  @map("question_id") @db.Uuid
+  position       Int
+  label          String
+  // Winner and finalists: the participant this option stands for
+  registrationId String? @map("registration_id") @db.Uuid
+  // Places and counts: { "min": 3, "max": 4 }, max null when open-ended
+  condition      Json?
+
+  question     Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  registration Registration?  @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  answers      AnswerChoice[]
+
+  @@unique([questionId, position])
+  @@map("question_option")
+}
+
 // ---------------------------------------------------------------------------
 // Raw: facts entered or imported. Results are append-only (see migration
 // triggers): a correction is a new MatchResult version.
@@ -704,6 +791,9 @@ model Registration {
   wins            MatchOutcome[]       @relation("OutcomeWinner")
   losses          MatchOutcome[]       @relation("OutcomeLoser")
   picks           Prediction[]
+  // Pick'em questions about this participant, and options standing for it
+  questions       Question[]
+  questionOptions QuestionOption[]
 
   @@unique([tournamentId, teamId])
   @@unique([tournamentId, playerId])
@@ -831,6 +921,37 @@ model Prediction {
   @@index([matchId])
   @@index([pickedRegistrationId])
   @@map("prediction")
+}
+
+// One version of a user's answer to a Pick'em question, append-only like
+// results: changing an answer adds a version, the highest one counts
+model Answer {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  questionId  String   @map("question_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  version     Int
+  submittedAt DateTime @default(now()) @map("submitted_at") @db.Timestamptz(6)
+
+  question Question       @relation(fields: [questionId], references: [id])
+  user     User           @relation(fields: [userId], references: [id])
+  choices  AnswerChoice[]
+
+  @@unique([questionId, userId, version])
+  @@index([userId])
+  @@map("answer")
+}
+
+// An option picked in an answer: one, or two for the finalists
+model AnswerChoice {
+  answerId String @map("answer_id") @db.Uuid
+  optionId String @map("option_id") @db.Uuid
+
+  answer Answer         @relation(fields: [answerId], references: [id])
+  option QuestionOption @relation(fields: [optionId], references: [id])
+
+  @@id([answerId, optionId])
+  @@index([optionId])
+  @@map("answer_choice")
 }
 
 // ---------------------------------------------------------------------------
