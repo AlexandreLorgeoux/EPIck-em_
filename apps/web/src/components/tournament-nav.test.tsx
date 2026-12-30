@@ -28,6 +28,7 @@ describe("TournamentNav", () => {
   it.each([
     ["/tournaments/coupe", "Aperçu"],
     ["/tournaments/coupe/bracket", "Arbre"],
+    ["/tournaments/coupe/questions", "Pick'em"],
     ["/tournaments/coupe/leaderboard", "Classement"],
   ])("on %s marks %s as the current tab", async (path, tab) => {
     const nav = await renderAt(path);
@@ -41,12 +42,13 @@ describe("TournamentNav", () => {
     expect(links.map((link) => link.textContent)).toEqual([
       "Aperçu",
       "Arbre",
+      "Pick'em",
       "Classement",
       "Inscription",
       "Mes pronostics",
     ]);
-    expect(links[4].getAttribute("aria-current")).toBe("page");
-    expect(links[4].getAttribute("href")).toBe(
+    expect(links[5].getAttribute("aria-current")).toBe("page");
+    expect(links[5].getAttribute("href")).toBe(
       "/tournaments/coupe/predictions",
     );
   });

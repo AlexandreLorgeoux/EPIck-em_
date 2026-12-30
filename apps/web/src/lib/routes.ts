@@ -11,6 +11,8 @@ export const routes = {
   tournament: (slug: string) => `/tournaments/${encodeURIComponent(slug)}`,
   tournamentBracket: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/bracket`,
+  tournamentQuestions: (slug: string) =>
+    `/tournaments/${encodeURIComponent(slug)}/questions`,
   tournamentPredictions: (slug: string) =>
     `/tournaments/${encodeURIComponent(slug)}/predictions`,
   tournamentRegistration: (slug: string) =>

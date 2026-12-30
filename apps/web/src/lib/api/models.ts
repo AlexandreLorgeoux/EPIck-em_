@@ -530,6 +530,54 @@ export interface Prediction {
   locked: boolean;
 }
 
+// GET /tournaments/:id/questions: the Pick'em questions
+export type QuestionTemplate =
+  | "tournament_winner"
+  | "finalists"
+  | "final_place"
+  | "last_round_matches"
+  | "most_chosen_stat";
+
+export type QuestionLock = "cancelled" | "closed" | "started" | "played";
+
+export interface Question {
+  id: string;
+  template: QuestionTemplate;
+  prompt: string;
+  points: number;
+  // How many options an answer picks
+  picks: number;
+  options: { id: string; label: string }[];
+  // The time the admin chose; null follows the first match concerned
+  locksAt: string | null;
+  // reason is null while it takes answers; at is null without a known time
+  lock: { reason: QuestionLock | null; at: string | null };
+  // Someone answered: it can only be cancelled
+  answered: boolean;
+  cancelledReason: string | null;
+}
+
+// GET /tournaments/:id/question-templates: what the builder can ask
+export interface QuestionOffers {
+  hasBracket: boolean;
+  templates: {
+    template: QuestionTemplate;
+    name: string;
+    // final_place: who it can be about
+    participants: { id: string; name: string }[];
+    // most_chosen_stat: which statistic
+    stats: { id: string; name: string }[];
+  }[];
+}
+
+// GET /me/answers
+export interface MyAnswer {
+  tournament: { id: string; slug: string; name: string };
+  question: Question;
+  optionIds: string[];
+  submittedAt: string;
+}
+
 // GET and PUT /tournaments/:id/scoring
 export interface Scoring {
   pointsCorrectPick: number;
