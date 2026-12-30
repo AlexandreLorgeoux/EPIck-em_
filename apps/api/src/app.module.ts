@@ -6,6 +6,7 @@ import { GamesModule } from './games/games.module.js';
 import { PlayersModule } from './players/players.module.js';
 import { PredictionsModule } from './predictions/predictions.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReadOnlyGuard } from './tournaments/read-only.guard.js';
 import { TeamsModule } from './teams/teams.module.js';
 import { TournamentsModule } from './tournaments/tournaments.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -22,6 +23,10 @@ import { UsersModule } from './users/users.module.js';
     PredictionsModule,
   ],
   controllers: [],
-  providers: [{ provide: APP_GUARD, useClass: RolesGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: RolesGuard },
+    // After RolesGuard, so a visitor is refused before anything is looked up
+    { provide: APP_GUARD, useClass: ReadOnlyGuard },
+  ],
 })
 export class AppModule {}

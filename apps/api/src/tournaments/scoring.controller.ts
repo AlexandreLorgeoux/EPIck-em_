@@ -4,6 +4,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public, Roles } from '../auth/roles.decorator.js';
 import { uuidParam } from '../common/uuid-param.pipe.js';
 import { SetScoringDto } from './dto/set-scoring.dto.js';
+import { AllowWhenReadOnly } from './read-only.guard.js';
 import { ScoringService } from './scoring.service.js';
 
 @Controller('tournaments/:id/scoring')
@@ -17,6 +18,8 @@ export class ScoringController {
     return this.scoring.get(id, user);
   }
 
+  // The only thing an admin still sets on an imported tournament
+  @AllowWhenReadOnly()
   @Roles('admin')
   @Put()
   set(
