@@ -9,6 +9,7 @@ import { routes } from "@/lib/routes";
 const tabsOf = (slug: string, signedIn: boolean) => [
   { label: "Aperçu", href: routes.tournament(slug) },
   { label: "Arbre", href: routes.tournamentBracket(slug) },
+  { label: "Pick'em", href: routes.tournamentQuestions(slug) },
   { label: "Classement", href: routes.leaderboard(slug) },
   { label: "Inscription", href: routes.tournamentRegistration(slug) },
   ...(signedIn

@@ -222,6 +222,39 @@ const fieldRules: {
     explain: () =>
       "Ce match a déjà un résultat : explique en quelques mots pourquoi il change.",
   },
+  // Pick'em questions (#145)
+  {
+    pattern: /^template (must be one of|cannot be resolved)/,
+    explain: () =>
+      "Ce tournoi ne peut pas répondre à cette question : choisis-en une autre dans la liste.",
+  },
+  {
+    pattern: /^participantId (is required|must be a participant)/,
+    explain: () => "Choisis un participant du tournoi.",
+  },
+  {
+    pattern: /^statId (is required|must be a statistic)/,
+    explain: () => "Choisis une statistique de la liste.",
+  },
+  {
+    pattern: /^locksAt must be in the future/,
+    explain: (_, label) =>
+      `«${label}» est déjà passé : choisis une heure à venir, ou laisse le champ vide.`,
+  },
+  {
+    pattern: /^locksAt must not be after the start/,
+    explain: (_, label) =>
+      `«${label}» doit être avant le début du premier match concerné : choisis une heure plus tôt, ou laisse le champ vide.`,
+  },
+  {
+    pattern: /^optionIds must have exactly (\d+)/,
+    explain: ([, picks]) =>
+      `Choisis exactement ${plural(Number(picks), "réponse")}.`,
+  },
+  {
+    pattern: /^optionIds must list the options/,
+    explain: () => "Choisis d'abord ta réponse.",
+  },
   // Games and their statistics (#74)
   {
     pattern: /^\w+ must be (\d+) characters or fewer$/,
@@ -545,6 +578,52 @@ const messageRules: [RegExp, (match: RegExpMatchArray) => string][] = [
     /^An admin cannot predict on a tournament they run$/,
     () =>
       "Tu organises ce tournoi : un administrateur ne fait pas de pronostics sur un tournoi qu'il organise.",
+  ],
+  [
+    /^This question is cancelled/,
+    () => "Réponse refusée : cette question a été annulée.",
+  ],
+  [
+    /^The time to answer this question is over$/,
+    () => "Réponse refusée : l'heure limite est passée.",
+  ],
+  [
+    /^The first match of this question has started: answers/,
+    () =>
+      "Réponse refusée : le premier match concerné a commencé, les réponses sont verrouillées.",
+  ],
+  [
+    /^A match of this question is played/,
+    () => "Réponse refusée : un match concerné est déjà joué.",
+  ],
+  [
+    /^Your answer was changed at the same time/,
+    () =>
+      "Ta réponse a changé au même moment, dans un autre onglet peut-être : vérifie-la et réessaie.",
+  ],
+  [/^No question /, () => "Cette question n'existe plus : recharge la page."],
+  [
+    /^This question has answers/,
+    () =>
+      "Quelqu'un a déjà répondu à cette question : elle ne peut plus changer, seulement être annulée.",
+  ],
+  [
+    /^This question is already asked$/,
+    () => "Cette question est déjà posée dans ce tournoi.",
+  ],
+  [
+    /^This question is already cancelled$/,
+    () => "Cette question est déjà annulée.",
+  ],
+  [
+    /^The first match of this question has started: it can/,
+    () =>
+      "Le premier match concerné a commencé : cette question ne peut plus être posée.",
+  ],
+  [
+    /^(.+) is used by Pick'em questions: hide it instead of deleting it$/,
+    ([, stat]) =>
+      `${stat} sert à des questions Pick'em : masque-la plutôt que de la supprimer.`,
   ],
   [
     /^You already predicted (.+): change that prediction instead$/,

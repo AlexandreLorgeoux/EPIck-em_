@@ -24,6 +24,8 @@ export function apiErrorMessage(
   if (caught.code === "prediction_locked") {
     return lockedPrediction[caught.reason ?? ""] ?? lockedPrediction.started;
   }
+  // The message says why the question takes no answer
+  if (caught.code === "question_locked") return explainMessage(caught.message);
   if (caught.status === 401) {
     return "Ta session a expiré : reconnecte-toi pour continuer.";
   }
